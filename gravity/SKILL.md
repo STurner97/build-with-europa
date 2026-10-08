@@ -1,0 +1,222 @@
+---
+name: gravity
+description: The development workflow router — load this FIRST for any multi-phase build work, before any other gravity-* skill. Use when starting, resuming, or putting down a piece of work: "let's build X", "I have an idea for", "what's next", "where were we", "pick up where we left off", "continue the build", "resume", or any mention of a build id, a phase (requirements, design, development, review, publish), a MoSCoW list, an acceptance, a version, or a sign-off. Also use unprompted in any repository containing docs/development/, and whenever a request implies a feature large enough to need scoping before coding.
+---
+
+# Gravity
+
+A build is put-downable: any phase can be stopped and picked up later, by anyone, without losing
+context. Three things make that true rather than aspirational — a state file that is always
+current, a gate the architect passes at every phase, and a validator that notices when the
+documents stop matching the work.
+
+## Do this first, always
+
+```
+~/.claude/skills/gravity/scripts/gravity status
+```
+
+That answers the resume question in one call: what build, what phase, what is blocked, what is
+next. **Then read the state file of the build you are working on, before any other file in it.**
+Never infer where a build stands from the code or from conversation history.
+
+If the repo has no builds **and has never used gravity** — no `docs/project.md`, little or no
+documentation, maybe not even a repository yet — this is an initial build: go to `gravity-init`.
+
+If the project is already set up and the architect is describing something to build, go to
+`gravity-requirements`. If they are describing a one-line fix, do not open a build at all — see
+*Scale the ceremony* below.
+
+## Who does what
+
+| Role | Who | Owns |
+|---|---|---|
+| **Architect** — also project lead and manager | The human | Scope, priorities, design choices, acceptance, every sign-off |
+| **Developer** | The agent | Research, proposals, code, tests, running every check, keeping the documents true |
+
+The architect decides; you make deciding easy. Put choices to them as options with a
+recommendation and the trade-off, then build what they chose. They do only what needs a person —
+a judgement, an action in the running app, a look at a screen. Everything you can run, you run.
+
+## What owns what
+
+The rule the whole framework follows. Breaking it is how a cross-project workflow becomes a
+project-specific one:
+
+| Category | Example | Lives in |
+|---|---|---|
+| Process | Scaffold a build, advance a phase, validate, report status | **These skills** |
+| Project facts | The stack, the test command, how to deploy, ground rules | **`docs/project.md`** |
+| Judgement | Must or Should, is this design sound, what to research | **Architect and agent** |
+
+Never put a test command, build command or deploy command in a skill. Read it with
+`gravity project test`. If the brief does not record it, ask the architect and write it there.
+
+## Principles
+
+**Write for people.** All code and documentation is human-readable and documented for future
+development — people first, agents second.
+
+**Explain the decisions.** At every gate, name the decisions that shaped the work, the reasoning,
+and the alternative not taken, so the architect ends each phase understanding the build well
+enough to change it.
+
+**Evidence, not assertion.** Any claim about a system you do not control must quote the command
+and output that prove it. Use `gravity evidence <command>`; it captures the output verbatim,
+including failures. Agents assert confidently and wrongly.
+
+**Read before you write.** In an existing codebase, read its documentation and recorded decisions
+before the first conversation. **A recorded decision is binding until the architect changes it.**
+Never dismiss existing documentation as legacy.
+
+**Scale the ceremony to the build.** A build is `small` — one state file, no phase documents —
+or `standard`. The architect decides at `new` time and you ask rather than assume. Some work is
+too small for a build at all; say so and just do it.
+
+**Resist scope creep.** The Won't-have list is the only mechanism here that does this. A new idea
+mid-build goes into the Won't-have list of the current build with a destination. It does not get
+quietly built.
+
+## The phases
+
+| # | Phase | Skill | Deliverable | Gate — the architect passes it, not you |
+|---|---|---|---|---|
+| 1 | `1-requirements` | `gravity-requirements` | Agreed MoSCoW list, Won't-have included | Architect agrees the list |
+| 2 | `2-design` | `gravity-design` | Evidence-backed design and a **slice plan** | Architect approves, including any revised MoSCoW |
+| 3 | `3-development` | `gravity-develop` | **The accepted commit**, every Must with a real verdict | Architect accepts the build |
+| 4 | `4-review` | `gravity-review` | Every document true to the build, a **final acceptance test**, **next steps** | Architect passes the final acceptance |
+| 5 | `5-publish` | `gravity-publish` | A distributable at a version and stage — alpha, beta or full — or "nothing to publish yet" | Architect install-tests it; tags `build/<NN>-<slug>` and `v<version>` |
+
+Development is cycled — tests, implement, acceptance with the architect, triage the feedback,
+repeat — because running the thing finds what unit tests cannot, and those findings change the
+code. Sign-off is **not a phase**. It is the gate on every phase, run with `gravity-signoff`.
+
+**Releasing is out of scope.** Publishing produces the distributable; putting it in front of the
+public is the architect's act. The dispatcher refuses phase names containing `release`.
+
+Keep builds and versions apart. A **build** is a unit of work, and its phase 3 deliverable is an
+*accepted commit*. A **version** is what users download and can contain several builds; its stage
+is **alpha** (more builds required, not public), **beta** (mostly complete, one or two builds left,
+may be public) or **full** (feature complete). Never call a build's accepted commit a beta.
+
+Builds started under the earlier five-phase model (`3-implementation`, `4-testing`, `5-review`)
+are migrated by hand: see [reference/migration.md](reference/migration.md).
+
+## Models per phase
+
+Judgement phases on Opus, building and packaging on Sonnet:
+
+| Phase | Model |
+|---|---|
+| `1-requirements`, `2-design`, `4-review` | **opus** |
+| `3-development`, `5-publish` | **sonnet** |
+
+**One session per phase.** Decided by Scott, 8 October 2026. A phase boundary is a session
+boundary: the state file is built so a build can be put down and picked up with nothing lost, so
+`gravity status` and one file are all a fresh session needs. After a sign-off, the architect ends
+the session and starts the next phase in a fresh one on its model —
+`claude --model sonnet` for development and publish, `claude --model opus` otherwise. `gravity
+signoff` prints the exact command.
+
+Within a session, `/model <name>` also switches durably; use it when a phase must continue in the
+same session. You cannot switch the session yourself, so say when it is needed.
+
+As a backstop, each phase skill pins its model in its frontmatter — but **only for the turn it
+loads in**; Claude Code does not keep a skill's model for later turns. `gravity phase` prints the
+phase's model too.
+
+**Starting a fresh session on a phase:** run `gravity status`, read the build's state file, load
+`gravity` and the phase's skill, and carry on from `next`. Do not rely on anything from the
+previous session that is not written down.
+
+## Commits
+
+You make them, small and often, in caveman format: see **`gravity-git`**. Every phase from
+development on is signed off against a commit, so its sign-off refuses a dirty tree.
+
+## Never cross a gate on your own
+
+When a phase's work is done, **stop and ask**. Set `status: awaiting-signoff` and put the question
+to the architect. Do not start the next phase because the current one looks finished.
+
+The dispatcher enforces this — `gravity phase` refuses to enter a phase whose predecessor is
+unsigned — and a `Stop` hook refuses to let a turn end with the bookkeeping adrift. Both are
+backstops. The gate is yours to respect.
+
+## When scope changes mid-build
+
+It will: acceptance testing is where the architect discovers what they actually want. Every change
+goes one of two ways, and never into the code silently:
+
+- **Deferred** — into the Won't-have list with a destination.
+- **Requirement changed** — the row in `1-requirements.md` is amended in place with the date and
+  the reason, and the architect re-agrees it. A signed-off phase is not reopened for this; the
+  amendment and the re-agreement are the record.
+
+## Documents describe the present
+
+A phase document describes the build **as it is now**. When something changes, rewrite the
+section; do not stack corrections under it, strike rows through, or renumber lists out of order.
+
+History lives in one place per document: its **Edit log**, at the end — when the document changed
+and what changed, one dated line each (`- **2026-10-08** — M4 narrowed to what is feasible`).
+Every phase document has one, and `check` refuses a sign-off without a dated entry. The state
+file's *what changed during the build* is the build-level history. A document that reads as a
+log is one nobody reads.
+
+## The state file
+
+`docs/development/<NN>-<slug>/0-build.md`. Read first, written continuously. Flat `key: value`
+front matter, then prose for people. Full reference: [reference/state-file.md](reference/state-file.md).
+
+The one line that matters most is `next`. "Phase 2, in progress" tells a returning reader nothing.
+"Scott reviews the M4 split" tells them where to put their hands. Keep it true.
+
+Keep `blocked_on` honest too: if you are waiting on an answer, record the question as `O<n>` in
+the state file's open questions and name it in `blocked_on`.
+
+## The dispatcher
+
+`~/.claude/skills/gravity/scripts/gravity` — bookkeeping only; it never writes content.
+Full reference: [reference/dispatcher.md](reference/dispatcher.md).
+
+| Command | Use |
+|---|---|
+| `status [build]` | Where everything stands. Run first, always |
+| `new <slug> [--small] [--title "…"]` | Scaffold a build. Ask about size first |
+| `phase <name> [--reopen]` | Advance, and print the phase's model. Refuses unsigned predecessors; `--reopen` goes back, unsigning that phase and later ones |
+| `next "<text>"` | Set the immediate next action |
+| `signoff` | Record the architect's sign-off of the current phase |
+| `check` | Validate. Run before asking for sign-off |
+| `evidence <command…>` | Run a command under bash and quote it verbatim into the phase document |
+| `index` | Regenerate the development index and navigation |
+| `project [fact]` | Read a project fact — `test`, `build`, `lint`, `deploy`, `publish`, `stack` |
+| `hook --install` | Install the sign-off gate (once per machine) |
+
+`check` is text matching, so documents must keep their shape: requirement rows start `| M1 |`,
+open questions are `O<n>`, acceptance rows start with the requirement id. The templates already do
+this — fill them in, do not restructure them.
+
+**A green `check` means the bookkeeping is consistent, not that the documents are right.** It
+cannot see a design contradicting itself, a stale paragraph, or a file that should be ignored.
+Those are yours to catch.
+
+## Writing style for every document
+
+- Hard wrap at 95 columns, breaking at clause boundaries. Review happens in diffs, and a reflowed
+  paragraph is an unreviewable diff.
+- Fill in the templates' HTML comments and delete them. Never leave a prompt in a finished
+  document.
+- Never leave `TODO` or `TBD` in a phase you are about to have signed off; `check` rejects it.
+- Links between documents in a build are bare filenames: `[2-design.md](2-design.md)`.
+
+## First run in a project
+
+A project gravity has never seen needs setting up before build 01 can be scoped: the repository,
+the brief, the gate, and the choice of how small the first build should be. **`gravity-init` owns
+that**, and it is the one skill that runs before `gravity-requirements`.
+
+For an existing project that simply lacks a brief, `gravity-docs project` is enough: read whatever
+documentation already exists — README, `docs/`, CONTRIBUTING — propose the brief from what you
+found, confirm each fact with the architect, and **link to existing documents rather than
+duplicating them**.

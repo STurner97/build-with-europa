@@ -1,0 +1,79 @@
+"""Workflow vocabulary. The one place any of it is spelled out."""
+
+PHASES = ["1-requirements", "2-design", "3-development", "4-review", "5-publish"]
+
+# Releasing -- putting a published version in front of the public -- is the architect's act and
+# out of scope. Any phase name ending in it is refused by name, so the refusal can say why.
+RESERVED = ["release"]
+
+# A published version's stage. Alpha: more builds needed, not public. Beta: mostly complete, may
+# be public. Full: feature complete.
+STAGES = ["alpha", "beta", "full"]
+
+# The model each phase is best done with. Judgement phases on Opus; building and packaging on
+# Sonnet. Advisory: the dispatcher prints it, the skills pin it for the turn they load in, and the
+# architect switches the session with /model.
+PHASE_MODELS = {
+    "1-requirements": "opus",
+    "2-design": "opus",
+    "3-development": "sonnet",
+    "4-review": "opus",
+    "5-publish": "sonnet",
+}
+
+# Phases signed off against a commit, so their sign-off refuses a dirty tree.
+CLEAN_TREE_PHASES = ["3-development", "4-review", "5-publish"]
+
+# Phase names from the five-phase model, mapped to where their work now lives. Implementation and
+# testing became one cycled development phase, because acceptance testing found what unit tests
+# could not and kept feeding back into the code.
+RETIRED = {
+    "3-implementation": "3-development",
+    "4-testing": "3-development",
+    "5-review": "4-review",
+}
+STATUSES = ["in-progress", "awaiting-signoff", "blocked", "signed-off", "abandoned"]
+SIZES = ["small", "standard"]
+
+REQUIRED_KEYS = ["build", "phase", "status", "size", "gate", "next", "updated"]
+OPTIONAL_KEYS = ["signed_off", "blocked_on", "forced", "accepted", "reopened", "version", "stage"]
+LIST_KEYS = ["signed_off", "blocked_on", "forced", "reopened"]
+
+# MoSCoW section letter -> requirement id prefix. Drives the id/section match check.
+MOSCOW = {"must": "M", "should": "S", "could": "C", "wont": "W"}
+
+GATES = {
+    "1-requirements": "architect agrees the MoSCoW list, Won't-have included",
+    "2-design": "architect approves the design and slice plan, including any revised MoSCoW",
+    "3-development": "architect accepts the build: every Must accepted, tests passing, "
+                     "clean tree",
+    "4-review": "documents match reality, final acceptance passed, next steps written",
+    "5-publish": "architect confirms the distributable installs and runs; version and stage "
+                 "recorded, or nothing to publish",
+}
+
+PHASE_TITLES = {
+    "1-requirements": "Requirements",
+    "2-design": "Design",
+    "3-development": "Development",
+    "4-review": "Review",
+    "5-publish": "Publish",
+}
+
+# The phase whose sign-off records the accepted commit. Deliberately not called a beta: alpha,
+# beta and full are stages of a released version, which can span several builds.
+ACCEPT_PHASE = "3-development"
+
+
+def is_reserved(name):
+    return name.split("-")[-1] in RESERVED
+
+
+def phase_index(phase):
+    """Position in PHASES, or -1."""
+    return PHASES.index(phase) if phase in PHASES else -1
+
+
+def phases_before(phase):
+    i = phase_index(phase)
+    return PHASES[:i] if i > 0 else []
