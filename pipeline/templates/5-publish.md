@@ -30,8 +30,11 @@
 
 ## Install test
 
-<!-- The developer installs the distributable as a user would and runs it. The agent drives what it
-     can; the developer does what needs a person. Real results. -->
+<!-- The developer installs the distributable as a user would, following its install notes, and
+     runs it. The agent drives what it can; the developer does what needs a person. A shortcut,
+     such as a deploy script instead of the notes, needs the developer's agreement and is recorded
+     as "Pass with a limit". Every requirement 4-review.md owes to publish gets a row naming its id.
+     Real results. -->
 
 | # | Check | Result |
 |---|---|---|

@@ -109,8 +109,13 @@ class Base(unittest.TestCase):
         self.commit()
         return self.run_cmd("signoff")
 
-    def review(self, acceptance=True, next_steps=True, verdict="Pass"):
+    def review(self, acceptance=True, next_steps=True, verdict="Pass", met="Pass", owed="—"):
         self.run_cmd("phase", "4-review")
+        header = ("| # | Requirement | At development | Now | Owed to publish |\n"
+                  "|---|---|---|---|---|")
+        if met is not None:
+            self.patch(REVIEW, header, header + "\n| M1 | Do the thing | Pass | %s | %s |"
+                       % (met, owed))
         if acceptance:
             self.patch(REVIEW, "| # | Check | How | Result |\n|---|---|---|---|",
                        "| # | Check | How | Result |\n|---|---|---|---|\n"
@@ -648,6 +653,41 @@ class TestReview(Base):
         self.assertNotIn("build/01-thing", tags)
         fm, _ = state.read(STATE)
         self.assertEqual(fm["next"], "advance to 5-publish")
+
+
+class TestRequirementsMet(Base):
+    def test_c24_every_requirement_needs_a_row(self):
+        self.through_development()
+        self.review(met=None)
+        text = self.run_cmd("check")[1]
+        self.assertIn("C24", text)
+        self.assertIn("M1 has no row", text)
+
+    def test_c24_needs_a_verdict_now(self):
+        self.through_development()
+        self.review(met="Not yet run")
+        self.assertIn("no verdict for the build as reviewed", self.run_cmd("check")[1])
+
+    def test_c24_a_met_build_passes(self):
+        self.through_development()
+        self.review()
+        self.assertNotIn("C24", self.run_cmd("check")[1])
+
+    def test_c25_what_review_owes_publish_must_be_install_tested(self):
+        self.through_development()
+        self.review(owed="Install from the notes alone")
+        self.commit()
+        self.run_cmd("signoff")
+        self.publish_phase()
+        self.assertIn("install test has no row", self.run_cmd("check")[1])
+        self.patch(PUBLISH, "| # | Check | Result |\n|---|---|---|",
+                   "| # | Check | Result |\n|---|---|---|\n| 1 | M1 from the notes | Pass |")
+        self.assertNotIn("C25", self.run_cmd("check")[1])
+
+    def test_c25_nothing_owed_needs_nothing(self):
+        self.through_review()
+        self.publish_phase()
+        self.assertNotIn("C25", self.run_cmd("check")[1])
 
 
 class TestPublish(Base):

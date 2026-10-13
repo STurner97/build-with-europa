@@ -11,6 +11,9 @@ model: opus
 This is the phase that makes the next build cheaper. Everything here is written for whoever picks
 this project up in six months, including you with no memory of today.
 
+A fresh session reads the state file, `1-requirements.md` and `3-development.md` first; then
+each document as it comes to check it.
+
 ## Deploy
 
 Deployment is an ordinary act performed with the project's own command, never one invented here:
@@ -36,6 +39,25 @@ that quietly lies is worse than none.
 
 This is the condition that makes sign-off mean something. An agent that skips it turns the whole
 workflow into paperwork.
+
+## Requirements met
+
+Then go back to the agreed list itself. Every Must, Should and Could in `1-requirements.md` gets
+a row in **Requirements met**: its verdict at development, its verdict **now**, on the reviewed
+build, after any fix made here, and anything **owed to publish**.
+
+| # | Requirement | At development | Now | Owed to publish |
+|---|---|---|---|---|
+
+- *Now* is a real verdict, as in development: `Pass`, `Pass with a limit`, `Failed`, or `Not
+  built` for a Should or Could left out. "Should still pass" is not a verdict.
+- *Owed to publish* names what only an install can prove: following the install notes on a
+  clean machine, a first run as a user. Development often writes "that is the publish phase's
+  test"; this column is where that promise is kept, and `check` makes publish's install test
+  carry a row for each one (C25). A dash when nothing is owed.
+- A Must that is not met is a defect, not a footnote: size it under *Issues found in review*.
+
+`check` refuses the sign-off while any requirement has no row or no verdict now (C24).
 
 ## Bring the existing documentation up to date
 
@@ -93,7 +115,8 @@ test** on the reviewed commit: the developer runs the build as it now stands and
 way as in development. You drive every command; they do what needs a person.
 
 Cover, at least: every fix made in review, anything development recorded as never exercised live,
-and a smoke test of the build's main path. Record each in the **Final acceptance** table with a real
+every requirement whose verdict changed in *Requirements met*, and a smoke test of the build's
+main path. Record each in the **Final acceptance** table with a real
 verdict. `check` refuses the sign-off on blanks or "not yet run".
 
 ## Next steps

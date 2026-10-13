@@ -33,6 +33,9 @@ GATE_ONLY = {"C7", "C8", "C9", "C10", "C16", "C17", "C19", "C20", "C21", "C22", 
 EDIT_LOG_HEADING = re.compile(r"^#{2,4}\s+Edit log\b", re.I)
 DATED_ENTRY = re.compile(r"^\s*[-*]\s+[*_]*\d{4}-\d{2}-\d{2}")
 FINAL_ACCEPTANCE_HEADING = re.compile(r"^#{2,4}\s+Final acceptance\b", re.I)
+REQUIREMENTS_MET_HEADING = re.compile(r"^#{2,4}\s+Requirements met\b", re.I)
+INSTALL_TEST_HEADING = re.compile(r"^#{2,4}\s+Install test\b", re.I)
+NOTHING_OWED = re.compile(r"^(no|none|nothing)$", re.I)
 NEXT_STEPS_HEADING = re.compile(r"^#{2,4}\s+Next steps\b", re.I)
 
 # A verdict that records a check not yet passed. Acceptance means a real result.
@@ -90,6 +93,8 @@ def validate(root, build):
         problems += _acceptance(root, build, fm)
         problems += _edit_logs(root, build, fm)
         problems += _review(root, build, fm)
+        problems += _requirements_met(root, build, fm)
+        problems += _owed_to_publish(root, build, fm)
         problems += _publish(root, build, fm)
     problems += _questions(root, build, fm, body)
     problems += _no_todos(root, build, fm, small)
@@ -412,6 +417,68 @@ def _review(root, build, fm):
     steps = _section(text, NEXT_STEPS_HEADING)
     if not steps or not "".join(steps).strip():
         problems.append(("C20", "4-review.md has no Next steps: say what the next build should be"))
+    return problems
+
+
+def _met_rows(root, build):
+    """The review's Requirements met table, as {id: cells}."""
+    path = layout.phase_path(root, build, "4-review")
+    if not os.path.exists(path):
+        return None
+    lines = _section(_read(path), REQUIREMENTS_MET_HEADING)
+    if lines is None:
+        return None
+    rows = {}
+    for row in _rows(lines):
+        match = ROW_ID.match(row)
+        if match:
+            rows[match.group(1)] = _cells(row)
+    return rows
+
+
+def _requirements_met(root, build, fm):
+    """C24 (format 2): review states, requirement by requirement, whether the build meets it.
+
+    A requirement whose proof was handed on and never paid is invisible without this table.
+    """
+    if _format(fm) < 2 or model.phase_index(fm.get("phase")) < model.phase_index("4-review"):
+        return []
+    req = layout.phase_path(root, build, "1-requirements")
+    if not os.path.exists(req):
+        return []
+    met = _met_rows(root, build)
+    if met is None:
+        return [("C24", "4-review.md has no Requirements met table")]
+    problems = []
+    for rid in _requirement_rows(_read(req)):
+        cells = met.get(rid)
+        if cells is None:
+            problems.append(("C24", "%s has no row in Requirements met" % rid))
+        elif len(cells) < 4 or not _real(cells[3]):
+            problems.append(("C24", "%s has no verdict for the build as reviewed" % rid))
+    return problems
+
+
+def _owed_to_publish(root, build, fm):
+    """C25 (format 2): what review owes to publish is proven by the install test."""
+    if _format(fm) < 2 or fm.get("phase") != "5-publish":
+        return []
+    met = _met_rows(root, build) or {}
+    owed = [rid for rid, cells in met.items() if len(cells) > 4 and _real(cells[4])
+            and not NOTHING_OWED.match(cells[4].strip())]
+    if not owed:
+        return []
+    path = layout.phase_path(root, build, "5-publish")
+    lines = _section(_read(path), INSTALL_TEST_HEADING) if os.path.exists(path) else None
+    rows = _rows(lines or [])
+    problems = []
+    for rid in owed:
+        proving = [r for r in rows if re.search(r"\b%s\b" % rid, r)]
+        if not proving:
+            problems.append(("C25", "review owes %s to publish, but the install test has no row "
+                                    "for it" % rid))
+        elif not any(_real(_cells(r)[-1]) for r in proving):
+            problems.append(("C25", "%s's install test row has no result yet" % rid))
     return problems
 
 

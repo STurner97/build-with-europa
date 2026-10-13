@@ -57,8 +57,15 @@ now, what changed, what is known not to work. Draw them from the builds included
 acceptance tables and known issues.
 
 Then the **install test**: the developer installs the distributable fresh, the way a user would,
-and runs it. You drive everything you can; they do what needs a person. Record real results. A
-distributable that only works from the source tree has not been published.
+**following its install notes**, and runs it. You drive everything you can; they do what needs a
+person. Record real results. A distributable that only works from the source tree has not been
+published.
+
+- A shortcut — a deploy script instead of the notes, an install over a previous one instead of a
+  clean one — is not the user's path. Use one only with the developer's agreement, and record
+  the row as `Pass with a limit`, saying what was not exercised.
+- Every requirement `4-review.md` owes to publish gets a row naming its id, with a real result.
+  `check` refuses the sign-off without it (C25).
 
 Record **how to withdraw it** if it proves wrong.
 

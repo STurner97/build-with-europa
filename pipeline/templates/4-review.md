@@ -16,6 +16,18 @@
 | Document | Matches | Corrected |
 |---|---|---|
 
+## Requirements met
+
+<!-- Every Must, Should and Could from 1-requirements.md, and whether the build as reviewed meets
+     it. At development: the verdict from 3-development.md's acceptance table ("Not built" for a
+     Should or Could left out). Now: the verdict after review's fixes, real only. Owed to publish:
+     anything that can only be proven by installing the distributable, such as following the
+     install notes on a clean machine; publish's install test must carry a row for it. A dash when
+     nothing is owed. check reads this table. -->
+
+| # | Requirement | At development | Now | Owed to publish |
+|---|---|---|---|---|
+
 ## Existing documentation brought up to date
 
 <!-- Every document in the project that the build made untrue -- README, docs/, the brief, code
