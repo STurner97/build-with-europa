@@ -82,8 +82,9 @@ decides whether it is acceptable.
 - **Defer it** — a new idea. It goes into the Won't-have list with a destination (`W<n>`, "a
   future build"). It is not built because it was small and you were already in the file.
 - **Change a requirement** — the agreed scope was wrong. Amend the row in `1-requirements.md` in
-  place, with the date and why, and ask the developer to re-agree it. A new Must, a narrowed Must
-  or a promoted Could all go this way. Do not reopen phase 1 for it.
+  place, set its Agreed cell back to `proposed`, put the old wording and why in the edit log, and
+  ask the developer to re-agree it; `check` refuses the next sign-off until they do. A new Must, a
+  narrowed Must or a promoted Could all go this way. Do not reopen phase 1 for it.
 
 Ask, with a recommendation; the developer chooses. If the answer is not available yet, record an
 `O<n>` and carry on with everything that does not depend on it.

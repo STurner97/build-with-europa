@@ -165,9 +165,10 @@ It will: acceptance testing is where the developer discovers what they actually 
 goes one of two ways, and never into the code silently:
 
 - **Deferred** — into the Won't-have list with a destination.
-- **Requirement changed** — the row in `1-requirements.md` is amended in place with the date and
-  the reason, and the developer re-agrees it. A signed-off phase is not reopened for this; the
-  amendment and the re-agreement are the record.
+- **Requirement changed** — the row in `1-requirements.md` is amended in place, its Agreed cell
+  goes back to `proposed`, and the edit log says what changed and why. The developer re-agrees
+  it, and the cell takes the new date. A signed-off phase is not reopened for this; the amendment
+  and the re-agreement are the record.
 
 ## Documents describe the present
 
