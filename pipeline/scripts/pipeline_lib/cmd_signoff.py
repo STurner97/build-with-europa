@@ -59,20 +59,28 @@ def run(args, out):
     else:
         signed.append(phase)
         fm["signed_off"] = sorted(set(signed), key=model.phase_index)
+        # who, from git rather than prose: documents name roles, but a team needs to know which
+        # developer approved
+        fm["signed_off_by"] = fm.get("signed_off_by", []) + ["%s=%s" % (phase, _signer(root))]
         out.say("signed off %s" % phase)
     fm["status"] = "signed-off"
 
     if would_complete:
-        tag = "build/%s" % build
-        if not _tag_exists(root, tag):
-            subprocess.run(["git", "-C", root, "tag", tag], check=True)
-            out.say("tagged %s" % tag)
+        tags = ["build/%s" % build]
+        if not _tag_exists(root, tags[0]):
+            subprocess.run(["git", "-C", root, "tag", tags[0]], check=True)
+            out.say("tagged %s" % tags[0])
         version = (fm.get("version") or "").strip()
         if version and version != model.NO_VERSION:
             vtag = "v%s" % version
+            tags.append(vtag)
             if not _tag_exists(root, vtag):
                 subprocess.run(["git", "-C", root, "tag", vtag], check=True)
                 out.say("tagged %s (%s)" % (vtag, fm.get("stage", "")))
+        # git push sends no tags, and a pushed tag is not a GitHub Release; both have surprised
+        # a developer looking for the version on the forge
+        out.say("push the tags: git push origin %s" % " ".join(tags))
+        out.say("tags are not releases: making a GitHub Release from a tag is the developer's act")
         fm["next"] = "build complete"
     else:
         remaining = [p for p in model.PHASES if p not in fm["signed_off"]]
@@ -95,6 +103,12 @@ def _flag(args, name):
         if i + 1 < len(args):
             return args[i + 1]
     return None
+
+
+def _signer(root):
+    found = subprocess.run(["git", "-C", root, "config", "user.name"],
+                           capture_output=True, text=True)
+    return found.stdout.strip().replace(",", " ") or "unknown"
 
 
 def _dirty(root):

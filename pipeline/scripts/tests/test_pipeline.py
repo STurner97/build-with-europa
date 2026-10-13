@@ -534,6 +534,21 @@ class TestSignoff(Base):
         self.assertEqual(fm["signed_off"], ["1-requirements"])
         self.assertEqual(fm["status"], "signed-off")
 
+    def test_records_who_signed(self):
+        self.through_requirements()
+        fm, _ = state.read(STATE)
+        self.assertEqual(fm["signed_off_by"], ["1-requirements=t"])
+
+    def test_completion_says_how_to_push_the_tags(self):
+        self.through_review()
+        self.publish_phase()
+        self.plan_version("0.1.0-alpha", "alpha")
+        self.commit()
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 0, text)
+        self.assertIn("git push origin build/01-thing v0.1.0-alpha", text)
+        self.assertIn("not releases", text)
+
     def test_is_idempotent(self):
         self.through_requirements()
         before = self.read(STATE)

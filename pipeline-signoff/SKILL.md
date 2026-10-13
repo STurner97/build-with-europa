@@ -49,8 +49,8 @@ likely to break.
 ~/.claude/skills/pipeline/scripts/pipeline signoff
 ```
 
-This refuses on any `check` failure, records the phase in `signed_off`, and sets `next` to the
-phase that follows. Entering the next phase is a separate, deliberate step: `pipeline phase <name>`.
+This refuses on any `check` failure, records the phase in `signed_off` and who signed it in
+`signed_off_by` (from `git config user.name`), and sets `next` to the phase that follows. Entering the next phase is a separate, deliberate step: `pipeline phase <name>`.
 
 **Then end the session.** Each phase runs in its own session on its own model (see `pipeline`,
 *Models per phase*). Commit the state file the sign-off rewrote, make sure `next` says exactly where
@@ -101,4 +101,6 @@ commit the state file and index it rewrote.
 ## Completing a build
 
 The fifth sign-off, of `5-publish`, completes the build and creates the tag `build/<NN>-<slug>`,
-plus `v<version>` when a version was recorded. Tell the developer the tags.
+plus `v<version>` when a version was recorded (not for `version: none`). Tell the developer the
+tags and the push command `signoff` printed: `git push` alone sends no tags. Pushing them, and
+making a GitHub Release from the version tag, are the developer's acts; a tag is not a Release.

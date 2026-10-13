@@ -41,9 +41,9 @@ STATUSES = ["in-progress", "awaiting-signoff", "blocked", "signed-off", "abandon
 SIZES = ["small", "standard"]
 
 REQUIRED_KEYS = ["build", "phase", "status", "size", "gate", "next", "updated"]
-OPTIONAL_KEYS = ["format", "signed_off", "blocked_on", "forced", "accepted", "reopened",
-                 "version", "stage"]
-LIST_KEYS = ["signed_off", "blocked_on", "forced", "reopened"]
+OPTIONAL_KEYS = ["format", "signed_off", "signed_off_by", "blocked_on", "forced", "accepted",
+                 "reopened", "version", "stage"]
+LIST_KEYS = ["signed_off", "signed_off_by", "blocked_on", "forced", "reopened"]
 
 # MoSCoW section letter -> requirement id prefix. Drives the id/section match check.
 MOSCOW = {"must": "M", "should": "S", "could": "C", "wont": "W"}
