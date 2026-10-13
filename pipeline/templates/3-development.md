@@ -45,10 +45,10 @@
 
 ## Feedback and triage
 
-<!-- Every piece of feedback from acceptance testing, and where it went. Actioned now (and how),
-     deferred to the Won't-have list with a destination (W<n>), or a requirement changed (amended
-     in 1-requirements.md with the date and the developer's re-agreement). Nothing is built
-     because it was small and you were already there. -->
+<!-- Every piece of feedback from acceptance testing, and where it went, in caveman rows.
+     Actioned now (and how), deferred to the Won't-have list with a destination (W<n>), or a
+     requirement changed (amended in 1-requirements.md, set back to proposed until the developer
+     re-agrees it). Nothing is built because it was small and you were already there. -->
 
 | Feedback | Decision | Where |
 |---|---|---|
@@ -65,7 +65,8 @@
 
 ## Edit log
 
-<!-- When this document changed and what changed, newest last, one line each. The only append-only section:
+<!-- When this document changed and what changed, newest last, one caveman line each. The only
+     append-only section:
      - **YYYY-MM-DD** — what changed, and why if it is not obvious.
      check requires at least one dated entry before sign-off. -->
 

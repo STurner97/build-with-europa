@@ -6,7 +6,8 @@ model: opus
 
 # Phase 4 — Review
 
-**Load the `pipeline` skill first if you have not.** Development must be signed off: the build accepted.
+**Load the `pipeline` skill first if you have not.** Development must be signed off: the build
+accepted.
 
 This is the phase that makes the next build cheaper. Everything here is written for whoever picks
 this project up in six months, including you with no memory of today.
@@ -113,6 +114,9 @@ to delete it will survive forever unless it is named here.
 Review changes things — documents, and sometimes code. So it ends with a **final user acceptance
 test** on the reviewed commit: the developer runs the build as it now stands and judges it, the same
 way as in development. You drive every command; they do what needs a person.
+
+Run it on throwaway data where a step can delete or overwrite: a campaign, account or record made
+for the test, never the developer's own unless they have a backup and say so.
 
 Cover, at least: every fix made in review, anything development recorded as never exercised live,
 every requirement whose verdict changed in *Requirements met*, and a smoke test of the build's

@@ -18,7 +18,11 @@ build: 01-save-management
 phase: 2-design
 status: awaiting-signoff
 size: standard
+format: 2
 signed_off: 1-requirements
+signed_off_by: 1-requirements=Alex Example
+version: 0.2.0-alpha
+stage: alpha
 gate: developer approves the design and feature plan, including any revised MoSCoW
 next: the developer reviews the M4 split and the M8 tie-breaker
 blocked_on: O1
@@ -32,13 +36,15 @@ updated: 2026-10-07
 | `phase` | yes | `1-requirements`, `2-design`, `3-development`, `4-review`, `5-publish` | The phase in progress, not the last completed |
 | `status` | yes | `in-progress`, `awaiting-signoff`, `blocked`, `signed-off`, `abandoned` | Describes the **current phase**, not the build |
 | `size` | yes | `small`, `standard` | Drives the size gate |
+| `format` | no | an integer | The template format the build was written to; absent means 1. Checks added in a later format apply only from that format on. `pipeline format --upgrade` moves a build |
 | `signed_off` | no | comma-separated phases | Recorded, not derived: sign-off is the developer's act |
+| `signed_off_by` | no | comma-separated `<phase>=<name>` | Written by `signoff` from `git config user.name`: which developer approved each phase, so prose never needs a name |
 | `gate` | yes | free text | The condition for leaving this phase. Never empty |
 | `next` | yes | free text | One sentence, the immediate next action. The most valuable line in the file |
 | `blocked_on` | no | comma-separated `O<n>` | Each must exist in the body's open questions |
 | `forced` | no | comma-separated phases | Written only when `--force` skipped a gate. An audit trail of a shortcut |
-| `version` | no | e.g. `0.1.0-alpha.1` | Recorded in `5-publish`; tagged `v<version>` when the build completes |
-| `stage` | no | `alpha`, `beta`, `full` | The published version's stage |
+| `version` | no | e.g. `0.1.0-alpha`, or `none` | Planned in `2-design` (C23), confirmed in `5-publish`; tagged `v<version>` when the build completes. `none`: the build publishes nothing of its own |
+| `stage` | no | `alpha`, `beta`, `full` | The version's stage; not set for `none` |
 | `reopened` | no | comma-separated phases | Written when `phase --reopen` went back to a phase. An audit trail of rework |
 | `accepted` | no | a commit id | Written by the `3-development` sign-off: the exact commit the developer accepted. `check` confirms it exists |
 | `updated` | yes | `YYYY-MM-DD` | Rewritten by any command that touches the file |
@@ -53,7 +59,8 @@ Prose, for humans, below the front matter:
 1. **What this build is** — one paragraph.
 2. **Why it is this build** — what it unblocks, or why now.
 3. **What changed during the build** — decisions that moved the shape of the work, added as they
-   happen, so a returning reader is not surprised by the documents.
+   happen, so a returning reader is not surprised by the documents. One dated line each, pointing
+   at where the detail lives; the detail itself is written once, there.
 4. **Open questions** — a table of `O<n>`, the question, and its status. Every `O<n>` mentioned
    anywhere in the build must appear here.
 5. **Notes for whoever picks this up.**

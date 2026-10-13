@@ -8,7 +8,8 @@ knowledge. It resolves its own directory, so it works wherever the skill is inst
 Every subcommand: prints what it changed, one line per change, so you learn the result without
 re-reading files; is idempotent, so running it twice is running it once; exits `0` success, `1`
 validation failure, `2` usage error; touches only front matter, never prose, except `evidence`
-which appends; and **never invents content** — a script that writes requirements is a worse
+which appends and `format`, which moves whole sections and adds marked empty ones; and **never
+invents content** — a script that writes requirements is a worse
 agent, not a better script.
 
 ## Subcommands
@@ -51,10 +52,14 @@ because `phase` writes a placeholder and patching that by hand means guessing it
 Runs `check` and refuses on any failure. Records the phase in `signed_off`, sets
 `status: signed-off`, sets `next` to the following phase, regenerates the index.
 
+Records who signed in `signed_off_by`, from `git config user.name`.
+
 Signing off `3-development`, `4-review` or `5-publish` requires a clean working tree — each is
 signed off against a commit. `3-development` records `HEAD` as `accepted:`. `5-publish` completes
-the build and creates the tag `build/<NN>-<slug>`, and `v<version>` when a version is recorded — namespaced so build tags never collide with release versioning. On a
-dirty tree it records nothing and says so.
+the build and creates the tag `build/<NN>-<slug>`, and `v<version>` when a version other than
+`none` is recorded — namespaced so build tags never collide with release versioning. It then
+prints the `git push origin <tags>` command, since `git push` sends no tags, and notes that a tag
+is not a GitHub Release. It never pushes. On a dirty tree it records nothing and says so.
 
 ### `check [build]`
 
@@ -83,7 +88,11 @@ to approve something that fails.
 | C18 | A recorded `accepted` commit exists |
 | C19 | Every signed-off phase document, and the current one, has an **Edit log** with a dated entry |
 | C20 | In review, the **Final acceptance** table has real verdicts and **Next steps** is written |
-| C21 | When the brief records a `publish` command, `5-publish` records a `version` and a `stage`; a stage is alpha, beta or full |
+| C21 | Until publish is signed off: when the brief records a `publish` command, a `version` (or `none`) and a `stage` are recorded, and the version is not already tagged; a stage is alpha, beta or full |
+| C22 | Format 2: every M, S and C row says how it is **accepted** and is **agreed** — a date or `fix`, not blank or `proposed` |
+| C23 | Format 2, from design: a `version` (or `none`) is planned, with a `stage` |
+| C24 | Format 2, from review: **Requirements met** has a row for every M, S and C, with a real verdict now |
+| C25 | Format 2, in publish: every requirement review owes to publish has an install test row with a real result |
 
 C8 and C10 are the two worth most: C8 is the only mechanical resistance to scope creep in the
 whole workflow, and C10 is the only thing making evidence-not-assertion more than a hope.
@@ -91,7 +100,8 @@ whole workflow, and C10 is the only thing making evidence-not-assertion more tha
 HTML comments, fenced blocks and inline code spans are stripped before checking, so template
 prompts, commented examples and illustrative links never read as content.
 
-**C7–C10, C16, C17 and C19–C21 are completeness checks**: a phase in progress is supposed to fail them.
+**C7–C10, C16, C17 and C19–C25 are completeness checks**: a phase in progress is supposed to
+fail them.
 `signoff` always enforces every code, but the `Stop` hook ignores these while a phase is
 `in-progress` or `blocked`, so an unfinished document never blocks a turn. They apply from the
 moment a phase claims to be done.
@@ -107,9 +117,28 @@ Output longer than 60 lines is truncated with a count.
 
 ### `index`
 
-Regenerates `docs/development/README.md` and every navigation header, from the state files. Only
-fenced generated regions (`<!-- pipeline:nav -->`, `<!-- pipeline:index -->`) are rewritten; prose
-is never touched. `new`, `phase` and `signoff` run it for you.
+Regenerates `docs/development/README.md`, `docs/development/VERSIONS.md` and every navigation
+header, from the state files. Only fenced generated regions (`<!-- pipeline:nav -->`,
+`<!-- pipeline:index -->`, `<!-- pipeline:versions -->`) are rewritten; prose is never touched.
+`VERSIONS.md` is created once a build records a version or the brief records `publish`, with the
+default scheme from [versioning.md](versioning.md) below its fence for the project to own. Fences
+written as `gravity:` before the skill was renamed are renamed in place. `new`, `phase` and
+`signoff` run it for you.
+
+### `candidates [build] [--all]`
+
+Read-only. Quotes what the last finished build left for the next: Won't-have rows not yet settled
+(dropped, moved or outside the workflow are skipped), review issues sized outside the build, and
+review's next steps. `--all` covers every finished build. The start of the requirements
+conversation; it decides nothing.
+
+### `format [build] [--upgrade] [--dry-run]`
+
+Brings documents to the current templates' layout: known sections in template order, renamed
+headings (`Slice plan` to `Feature plan`) renamed, missing required sections added with
+`_Not recorded: added by pipeline format._`. Unknown sections stay after the one they followed;
+optional ones are never added; text is never changed. `--upgrade` also sets `format:` to the
+current format. `--dry-run` prints and writes nothing. See [migration.md](migration.md).
 
 ### `project [fact]`
 

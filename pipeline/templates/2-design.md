@@ -72,7 +72,7 @@
 
 ## Edit log
 
-<!-- When this document changed and what changed, newest last, one line each:
+<!-- When this document changed and what changed, newest last, one caveman line each:
      - **YYYY-MM-DD** — what changed, and why if it is not obvious.
      check requires at least one dated entry before sign-off. -->
 

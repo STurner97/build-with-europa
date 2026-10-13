@@ -26,7 +26,8 @@ updated: __DATE__
 ## What changed during the build
 
 <!-- Decisions that moved the shape of the work, so a returning reader is not surprised by the
-     documents. Added to as the build goes, not at the end. -->
+     documents. One dated line each, pointing at where the detail lives (a requirement id, an
+     edit log, an O<n>); never retell it here. Added to as the build goes, not at the end. -->
 
 ## Open questions
 

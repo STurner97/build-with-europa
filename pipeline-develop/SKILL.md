@@ -14,6 +14,9 @@ changing the first. So the phase loops until the developer signs off **the accep
 code they have accepted, requirement by requirement. (Not a "beta": alpha, beta and full are stages
 of a released version, which can span several builds. Releasing is out of scope here.)
 
+A fresh session reads the state file, `2-design.md`'s feature plan and the parts of it the next
+feature touches, and `3-development.md` if development has begun.
+
 ## Who does what
 
 | | The developer | The agent (you) |
@@ -60,6 +63,11 @@ do not control, honour the design's seam: the adapter stays thin and gets a manu
 
 When a test fails, decide which is wrong before touching either. A wrong expectation is fixed in
 the test, and the development document says so; a wrong behaviour is fixed in the code.
+
+**Protect the developer's data.** Acceptance runs on the developer's real system, so a command
+that deletes or overwrites — a limit that evicts, a restore that replaces, a cleanup — runs on
+throwaway data made for the test, or after a backup you have taken and named. Say which before
+you run it. A test that destroys the data it was meant to protect has cost more than the bug.
 
 **3. Acceptance with the developer.** Run the feature for real. You drive: build it, start it, issue
 every command, read every result. The developer does the human parts and tells you what they see.

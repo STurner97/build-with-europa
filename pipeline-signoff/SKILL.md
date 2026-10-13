@@ -50,7 +50,8 @@ likely to break.
 ```
 
 This refuses on any `check` failure, records the phase in `signed_off` and who signed it in
-`signed_off_by` (from `git config user.name`), and sets `next` to the phase that follows. Entering the next phase is a separate, deliberate step: `pipeline phase <name>`.
+`signed_off_by` (from `git config user.name`), and sets `next` to the phase that follows.
+Entering the next phase is a separate, deliberate step: `pipeline phase <name>`.
 
 **Then end the session.** Each phase runs in its own session on its own model (see `pipeline`,
 *Models per phase*). Commit the state file the sign-off rewrote, make sure `next` says exactly where

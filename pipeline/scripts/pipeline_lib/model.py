@@ -6,8 +6,8 @@ PHASES = ["1-requirements", "2-design", "3-development", "4-review", "5-publish"
 # out of scope. Any phase name ending in it is refused by name, so the refusal can say why.
 RESERVED = ["release"]
 
-# A published version's stage. Alpha: more builds needed, not public. Beta: mostly complete, may
-# be public. Full: feature complete.
+# A published version's stage. Alpha: developer testing, more builds needed, not public. Beta:
+# public or third-party testing, mostly complete. Full: the public final release, a new major.
 STAGES = ["alpha", "beta", "full"]
 
 # The model each phase is best done with. Judgement phases on Opus; building and packaging on

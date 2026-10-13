@@ -11,6 +11,10 @@ model: sonnet
 Publishing turns the source into something a user can install. **Releasing it** — uploading it,
 announcing it, putting it in front of the public — is the developer's act, outside the workflow.
 
+A fresh session reads the state file, `4-review.md`'s *Requirements met* and *Next steps*, and
+`docs/development/VERSIONS.md`. Release notes draw on the acceptance tables of the builds the
+version includes.
+
 ## Builds and versions
 
 A build is a unit of work; a version is what users install, and one version can contain several
@@ -18,9 +22,9 @@ builds. Each version has a stage:
 
 | Stage | Means | Public? |
 |---|---|---|
-| **alpha** | In progress. More builds are required | No |
-| **beta** | Mostly feature complete. One or two more builds may be needed | May be |
-| **full** | Feature complete | Likely, depending on the project |
+| **alpha** | For developer testing. In progress; more builds are required | No |
+| **beta** | For public or third-party testing. Mostly feature complete; one or two builds may remain | For testing |
+| **full** | The public, final release of a major version. Feature complete; always `X.0.0` | Yes |
 
 **The stage is judged against the project, not the build**: against the list of what *full*
 means — the project's roadmap or agreed scope. Read it, propose the stage with the reason, and let

@@ -9,6 +9,9 @@ model: opus
 **Load the `pipeline` skill first if you have not.** Requirements must be signed off; `pipeline
 phase 2-design` refuses otherwise, and that refusal is correct.
 
+A fresh session reads the state file, `1-requirements.md` (its research list above all) and
+`docs/project.md`. Earlier builds only where a research topic points at them.
+
 ## Research comes first
 
 Take the research topics from `1-requirements.md` and work through them before designing

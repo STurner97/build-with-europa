@@ -7,8 +7,9 @@
 
 <!-- The version and its stage, also recorded in the state file as version: and stage:. Design
      planned it; say here if publish revised it, and why.
-     alpha: more builds needed, not public. beta: mostly complete, may be public. full: feature
-     complete. If the project has nothing to publish yet, say so here and why; no version. -->
+     alpha: developer testing, not public. beta: public or third-party testing. full: the public,
+     final release, a new major version. If this build publishes nothing, say so here and why,
+     and record version: none. -->
 
 | | |
 |---|---|
@@ -45,7 +46,7 @@
 
 ## Edit log
 
-<!-- When this document changed and what changed, newest last, one line each:
+<!-- When this document changed and what changed, newest last, one caveman line each:
      - **YYYY-MM-DD** — what changed, and why if it is not obvious.
      check requires at least one dated entry before sign-off. -->
 
