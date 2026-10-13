@@ -841,6 +841,79 @@ class TestVersions(Base):
                       self.read(VERSIONS))
 
 
+class TestFormat(Base):
+    def old_build(self):
+        """A format 1 build, as an earlier version of the templates wrote it."""
+        self.through_design()
+        self.patch(DESIGN, "### Feature plan", "### Slice plan")
+        self.patch(DESIGN, "### Version\n", "### Retired heading\n")
+        fm, body = state.read(STATE)
+        del fm["format"]
+        state.write(STATE, fm, body)
+
+    def test_renames_and_adds_sections_without_touching_prose(self):
+        self.old_build()
+        self.patch(DESIGN, "### Data\n", "### Data\n\nWe keep it in one file.\n")
+        code, text = self.run_cmd("format")
+        self.assertEqual(code, 0, text)
+        design = self.read(DESIGN)
+        self.assertIn("renamed ### Slice plan -> Feature plan", text)
+        self.assertEqual(design.count("### Feature plan"), 1)
+        self.assertNotIn("Slice plan", design)
+        self.assertIn("### Version\n\n_Not recorded: added by pipeline format._", design)
+        self.assertIn("We keep it in one file.", design)
+        self.assertIn("### Retired heading", design, "an unknown section is kept")
+        self.assertLess(design.index("### What this build retires"), design.index("### Version"))
+
+    def test_optional_sections_are_not_added(self):
+        self.old_build()
+        self.patch(DESIGN, "### User interface / front end\n", "")
+        self.run_cmd("format")
+        self.assertNotIn("User interface", self.read(DESIGN))
+
+    def test_unknown_sections_stay_after_the_one_they_followed(self):
+        self.old_build()
+        self.patch(DESIGN, "## Edit log\n", "## Edit log\n\n- **2026-10-08** — x\n\n## Notes\n\nmine\n")
+        self.run_cmd("format")
+        design = self.read(DESIGN)
+        self.assertLess(design.index("## Edit log"), design.index("## Notes"))
+        self.assertLess(design.index("## Notes"), design.index("## Evidence"))
+
+    def test_sections_are_put_in_template_order(self):
+        self.through_design()
+        self.write(DESIGN, self.read(DESIGN).replace("## Edit log", "## Swap")
+                   .replace("## Evidence", "## Edit log").replace("## Swap", "## Evidence"))
+        code, text = self.run_cmd("format")
+        self.assertIn("template order", text)
+        design = self.read(DESIGN)
+        self.assertLess(design.index("## Edit log"), design.index("## Evidence"))
+
+    def test_running_twice_changes_nothing(self):
+        self.old_build()
+        self.run_cmd("format")
+        before = {p: self.read(p) for p in (STATE, REQS, DESIGN)}
+        code, text = self.run_cmd("format")
+        self.assertIn("already in the current layout", text)
+        self.assertEqual(before, {p: self.read(p) for p in before})
+
+    def test_dry_run_writes_nothing(self):
+        self.old_build()
+        before = self.read(DESIGN)
+        code, text = self.run_cmd("format", "--dry-run")
+        self.assertIn("renamed", text)
+        self.assertEqual(before, self.read(DESIGN))
+
+    def test_upgrade_moves_the_build_to_the_current_format(self):
+        from pipeline_lib import model
+        self.old_build()
+        self.run_cmd("format")
+        self.assertNotIn("format", state.read(STATE)[0])
+        self.assertIn("pipeline format 01-thing --upgrade", self.run_cmd("status")[1])
+        self.run_cmd("format", "--upgrade")
+        self.assertEqual(state.read(STATE)[0]["format"], str(model.FORMAT))
+        self.assertNotIn("older format", self.run_cmd("status")[1])
+
+
 class TestModels(Base):
     def test_signoff_says_to_start_the_next_phase_in_a_fresh_session(self):
         self.through_requirements()

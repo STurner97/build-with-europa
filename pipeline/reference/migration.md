@@ -29,3 +29,28 @@ has not completed simply continues: after `4-review` is signed off, `pipeline ph
 Before signing anything else off, add an `## Edit log` section with at least one dated entry to
 each existing phase document, and the **Final acceptance** and **Next steps** sections to
 `4-review.md` (see the templates).
+
+## Formats, and format 1 to 2
+
+A build's state file records the template **format** it was written to (`format:`; none means
+1). Checks added in a later format apply only to builds of that format or newer, so a finished
+build is judged by the rules it was written under and never starts failing because the skill
+moved on.
+
+Format 2 added: the requirement tables' **Accepted by** and **Agreed** columns (C22), the
+design's **Version** section and a planned `version:` (C23), the review's **Requirements met**
+table (C24) and the install test rows it owes publish (C25). It renamed *Slice plan* to
+*Feature plan* and *Slices* to *Features*.
+
+Moving a build across is a script, not hand work:
+
+```
+pipeline format <build> --dry-run     # what would change
+pipeline format <build>               # layout only: order, renamed headings, missing sections
+pipeline format <build> --upgrade     # also set format: 2, so the new checks apply
+```
+
+`format` adds a missing section with the line `_Not recorded: added by pipeline format._` and
+changes no sentence anyone wrote. Upgrade an in-progress build, then fill in what the new
+checks ask for; leave finished builds on their own format. `pipeline status` notes any
+unfinished build still on an older format.

@@ -8,8 +8,8 @@ a worse agent, not a better script.
 
 import sys
 
-from . import (cmd_candidates, cmd_check, cmd_evidence, cmd_hook, cmd_index, cmd_new, cmd_next,
-               cmd_phase, cmd_project, cmd_signoff, cmd_status, layout, state)
+from . import (cmd_candidates, cmd_check, cmd_evidence, cmd_format, cmd_hook, cmd_index,
+               cmd_new, cmd_next, cmd_phase, cmd_project, cmd_signoff, cmd_status, layout, state)
 
 COMMANDS = {
     "new": (cmd_new, "scaffold a build, before anything else happens"),
@@ -20,6 +20,7 @@ COMMANDS = {
     "candidates": (cmd_candidates, "what earlier builds left for the next one to consider"),
     "check": (cmd_check, "validate the bookkeeping and the documents"),
     "evidence": (cmd_evidence, "run a command and quote it verbatim into the phase document"),
+    "format": (cmd_format, "bring documents to the current templates' layout"),
     "index": (cmd_index, "regenerate the development index and navigation headers"),
     "project": (cmd_project, "read a fact from the project's own documentation"),
     "hook": (cmd_hook, "install or remove the sign-off gate"),

@@ -16,9 +16,13 @@ def run(args, out):
     if wanted:
         return _detail(root, wanted[0], out)
 
-    rows = []
+    rows, behind = [], []
     for build in all_builds:
         fm, _ = _safe_read(root, build)
+        finished = all(p in fm.get("signed_off", []) for p in model.PHASES)
+        if not finished and fm.get("status") not in ("abandoned", "unreadable") \
+                and str(fm.get("format", "1")) != str(model.FORMAT):
+            behind.append(build)
         rows.append((
             build,
             fm.get("phase", "?"),
@@ -33,6 +37,9 @@ def run(args, out):
     out.say("  ".join(h.ljust(widths[i]) for i, h in enumerate(header)).rstrip())
     for row in rows:
         out.say("  ".join(c.ljust(widths[i]) for i, c in enumerate(row)).rstrip())
+    for build in behind:
+        out.say("note: %s is written to an older format than %s; to take on the current rules: "
+                "pipeline format %s --upgrade" % (build, model.FORMAT, build))
     return 0
 
 

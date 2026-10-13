@@ -37,6 +37,12 @@ RETIRED = {
 # judged by the rules they were written under; `pipeline format --upgrade` moves a build on.
 FORMAT = 2
 
+# Template sections a build may leave out, so `pipeline format` never adds them.
+OPTIONAL_SECTIONS = {"User interface / front end", "Push-back on the requirements"}
+
+# Headings the templates have renamed, old to new. `pipeline format` renames them in place.
+HEADING_ALIASES = {"Slice plan": "Feature plan", "Slices": "Features"}
+
 STATUSES = ["in-progress", "awaiting-signoff", "blocked", "signed-off", "abandoned"]
 SIZES = ["small", "standard"]
 

@@ -89,7 +89,8 @@ def _link(label, root, build, phase):
 
 def upgrade_legacy(text):
     """Rename legacy fences to pipeline's. Only the markers change, never a word between them."""
-    return re.sub(r"<!-- (/?)%s(\w+) -->" % re.escape(LEGACY_PREFIX), r"<!-- \1pipeline:\2 -->", text)
+    legacy = r"<!-- (/?)%s(\w+) -->" % re.escape(LEGACY_PREFIX)
+    return re.sub(legacy, r"<!-- \1pipeline:\2 -->", text)
 
 
 def replace_region(text, open_marker, close_marker, replacement):
