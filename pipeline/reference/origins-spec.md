@@ -7,7 +7,7 @@
 **Status:** draft for review, 7 October 2026. Specification only; nothing implemented.
 **Scope:** two things, specified together because they are interdependent — the state file that
 makes a build resumable, and the scripts the skill ships to read and write it.
-**Out of scope:** platform support and packaging (deferred, Scott's call); anything
+**Out of scope:** platform support and packaging (deferred, the developer's call); anything
 project-specific.
 
 ## Why these are one spec
@@ -68,7 +68,7 @@ phase: 2-design
 status: awaiting-review
 size: standard
 gate: design approved, including the revised MoSCoW
-next: Scott reviews the M4 split and the M8 tie-breaker
+next: the developer reviews the M4 split and the M8 tie-breaker
 blocked_on: O1
 updated: 2026-10-07
 ---
@@ -93,7 +93,7 @@ updated: 2026-10-07
 ### Why `next` is required
 
 It is the field that makes the promise in the workflow's opening real. "Phase 2, in progress"
-tells a returning developer nothing they could not infer. "Scott reviews the M4 split" tells
+tells a returning developer nothing they could not infer. "The developer reviews the M4 split" tells
 them where to put their hands.
 
 ## 1.3 Body
@@ -175,7 +175,7 @@ The resume question, answered in one call. Reads front matter across all builds:
 
 ```
 BUILD                 PHASE             STATUS           BLOCKED  NEXT
-01-save-management    2-design          awaiting-review  O1       Scott reviews the M4 split
+01-save-management    2-design          awaiting-review  O1       developer reviews the M4 split
 02-web-panel          1-requirements    blocked          O7       Waiting on build 01 sign-off
 ```
 

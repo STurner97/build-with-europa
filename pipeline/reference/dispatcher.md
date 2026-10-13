@@ -19,7 +19,7 @@ Allocates the next build number, creates the folder and state file at `phase: 1-
 scaffolds `docs/project.md` if the project has no brief, and regenerates the index. Refuses a
 slug already in use.
 
-**Ask the architect about size before running this.**
+**Ask the developer about size before running this.**
 
 ### `status [build]`
 
@@ -58,7 +58,7 @@ dirty tree it records nothing and says so.
 
 ### `check [build]`
 
-Validates everything below. Run it before asking for sign-off, so the architect is never asked
+Validates everything below. Run it before asking for sign-off, so the developer is never asked
 to approve something that fails.
 
 | Code | Checks |

@@ -16,7 +16,7 @@ that holds and one that collapses in implementation is almost always a fact nobo
 
 **1. Turn the topic into a question with a yes or no.** "Save behaviour" cannot be researched.
 "Is the autosave interval read fresh every turn, or cached at startup?" can. If you cannot phrase
-it as something an output would settle, it is a design question for the architect, not research.
+it as something an output would settle, it is a design question for the developer, not research.
 
 **2. Decide what output would settle it** before running anything. This stops you collecting
 whatever is easy and calling it evidence.
@@ -57,7 +57,7 @@ Driven by the research list in `1-requirements.md`. Typically:
 ## When research contradicts a requirement
 
 Say so openly in the design document's push-back section, with a revised MoSCoW priority. Do not
-quietly design around it. The architect re-prioritises; you do not.
+quietly design around it. The developer re-prioritises; you do not.
 
 This is also where the biggest wins live: research that shows a requirement is unnecessary, or that
 existing code can be deleted, is worth more than research that confirms a plan.

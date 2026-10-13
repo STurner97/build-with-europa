@@ -1,6 +1,6 @@
 ---
 name: pipeline-develop
-description: Phase 3 of the pipeline workflow — build the design in cycles of tests, implementation and acceptance testing with the architect, until the architect accepts the build. Use once a design is signed off, when a build's state file reads phase 3-development, or when asked to implement, build, code up, demo, test, walk through or get feedback on the work. Writes tests first, builds slice by slice, runs acceptance checks with the agent driving and the architect judging, and triages every piece of feedback into "do now" or "defer with a destination". Replaces the former pipeline-implement and pipeline-test.
+description: Phase 3 of the pipeline workflow — build the design in cycles of tests, implementation and acceptance testing with the developer, until the developer accepts the build. Use once a design is signed off, when a build's state file reads phase 3-development, or when asked to implement, build, code up, demo, test, walk through or get feedback on the work. Writes tests first, builds feature by feature, runs acceptance checks with the agent driving and the developer judging, and triages every piece of feedback into "do now" or "defer with a destination". Replaces the former pipeline-implement and pipeline-test.
 model: sonnet
 ---
 
@@ -9,43 +9,43 @@ model: sonnet
 **Load the `pipeline` skill first if you have not.** The design must be signed off.
 
 Development is a cycle, not a sequence. Unit tests prove the code does what you meant; only the
-architect running the thing proves it does what they meant, and the second kind of finding keeps
-changing the first. So the phase loops until the architect signs off **the accepted commit**: the
+developer running the thing proves it does what they meant, and the second kind of finding keeps
+changing the first. So the phase loops until the developer signs off **the accepted commit**: the
 code they have accepted, requirement by requirement. (Not a "beta": alpha, beta and full are stages
 of a released version, which can span several builds. Releasing is out of scope here.)
 
 ## Who does what
 
-| | The architect | The agent (you) |
+| | The developer | The agent (you) |
 |---|---|---|
 | Decides | Scope, priorities, design choices, what counts as accepted | Nothing that is theirs to decide |
 | Does | Only what needs a person: an action in the running app, a look at a screen, a judgement | Everything else: tests, code, builds, running every command, recording results |
 | Is asked | Choices with a recommendation, and what they saw | — |
 
-You are this phase's developer, on Sonnet: the skill pins it for the turn it loads, and the
-architect should switch the session with `/model sonnet` for the phase.
+You are this phase's agent, on Sonnet: the skill pins it for the turn it loads, and the
+developer should switch the session with `/model sonnet` for the phase.
 
-Never hand the architect a script to run and paste back. Run it yourself and tell them the exact
+Never hand the developer a script to run and paste back. Run it yourself and tell them the exact
 moment you need them: "press Next Turn four times and tell me when you're on 307".
 
 ## Before the first cycle
 
 **The stack.** Read `pipeline project stack`. If the brief records it, that is the answer and it is
 binding; say so in one line and move on. Ask "new stack or existing?" only when the brief does not
-know. On a new stack, agree it with the architect, install a boilerplate with its test tooling,
+know. On a new stack, agree it with the developer, install a boilerplate with its test tooling,
 and record both in the development document and `docs/project.md`. On an existing stack, never
 scaffold over it; if it has no test tooling, stand up test tooling only.
 
 `docs/project.md` must record a working `test` command from now on — `check` fails without it.
 
-**The slice plan.** Take it from `2-design.md`. A slice is a thin path through the whole system
-that the architect can run and judge, including the real external system. If the design planned in
+**The feature plan.** Take it from `2-design.md`. A feature is a thin path through the whole system
+that the developer can run and judge, including the real external system. If the design planned in
 layers instead, raise it before building: a plan that reaches the real system last gives the
-architect nothing to accept until everything exists, and the integration bugs arrive all at once.
+developer nothing to accept until everything exists, and the integration bugs arrive all at once.
 
-## The cycle, per slice
+## The cycle, per feature
 
-**1. Tests first.** Write the failing tests the slice must pass. Where code touches a system you
+**1. Tests first.** Write the failing tests the feature must pass. Where code touches a system you
 do not control, honour the design's seam: the adapter stays thin and gets a manual check instead.
 
 **2. Implement and run the tests.** The project's own command, never one you invent:
@@ -57,11 +57,11 @@ do not control, honour the design's seam: the adapter stays thin and gets a manu
 When a test fails, decide which is wrong before touching either. A wrong expectation is fixed in
 the test, and the development document says so; a wrong behaviour is fixed in the code.
 
-**3. Acceptance with the architect.** Run the slice for real. You drive: build it, start it, issue
-every command, read every result. The architect does the human parts and tells you what they see.
-Record each requirement the slice covers in the acceptance table with how it was demonstrated and
+**3. Acceptance with the developer.** Run the feature for real. You drive: build it, start it, issue
+every command, read every result. The developer does the human parts and tells you what they see.
+Record each requirement the feature covers in the acceptance table with how it was demonstrated and
 a real verdict — `Pass`, `Pass with a limit`, `Failed` — never "should pass". Record manual checks
-the same way. A check that could not be exercised is recorded as exactly that; the architect
+the same way. A check that could not be exercised is recorded as exactly that; the developer
 decides whether it is acceptable.
 
 **4. Triage every piece of feedback.** Into the feedback table, one of three ways:
@@ -70,14 +70,14 @@ decides whether it is acceptable.
 - **Defer it** — a new idea. It goes into the Won't-have list with a destination (`W<n>`, "a
   future build"). It is not built because it was small and you were already in the file.
 - **Change a requirement** — the agreed scope was wrong. Amend the row in `1-requirements.md` in
-  place, with the date and why, and ask the architect to re-agree it. A new Must, a narrowed Must
+  place, with the date and why, and ask the developer to re-agree it. A new Must, a narrowed Must
   or a promoted Could all go this way. Do not reopen phase 1 for it.
 
-Ask, with a recommendation; the architect chooses. If the answer is not available yet, record an
+Ask, with a recommendation; the developer chooses. If the answer is not available yet, record an
 `O<n>` and carry on with everything that does not depend on it.
 
 **5. Commit and repeat.** Commit each green step as you go, per `pipeline-git` — small, frequent,
-caveman format. Then the next slice, or the same one if acceptance failed.
+caveman format. Then the next feature, or the same one if acceptance failed.
 
 ## Keep the documents true, not long
 
@@ -113,7 +113,7 @@ You make the commits (`pipeline-git`); by the gate there should be nothing left 
 ~/.claude/skills/pipeline/scripts/pipeline check
 ```
 
-Set `status: awaiting-signoff`, show the architect the test run and the acceptance table, name the
+Set `status: awaiting-signoff`, show the developer the test run and the acceptance table, name the
 decisions they might disagree with and anything recorded as not exercised, and stop. When they sign
 off, `pipeline signoff` records the commit as `accepted:` in the state file. It refuses on a dirty
 tree, because code nobody can check out again was not really accepted.

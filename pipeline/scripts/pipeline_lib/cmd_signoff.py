@@ -1,4 +1,4 @@
-"""signoff [build] [--phase <name>] -- the architect's act, recorded.
+"""signoff [build] [--phase <name>] -- the developer's act, recorded.
 
 Refuses on any check failure, which is what makes "the documents match what was built"
 structural instead of aspirational.

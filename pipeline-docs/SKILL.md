@@ -24,12 +24,12 @@ no projects and a project that knows no workflow.
 
 **Read before you write.** Go through whatever documentation already exists — `README`, `docs/`,
 `CONTRIBUTING`, `Makefile`, `package.json` scripts — and propose the brief from what you found.
-Then confirm **each fact with the architect**; do not record an inferred command as though it were
+Then confirm **each fact with the developer**; do not record an inferred command as though it were
 established. Inference is guesswork in exactly the projects that are unusual.
 
 **Link, do not duplicate.** A project with good documentation gets a thin brief that points at it.
 A project with none gets its first document. Never copy a paragraph that already exists somewhere
-the architect maintains.
+the developer maintains.
 
 The fact table is read by `pipeline project <fact>`, so keep its row names and shape:
 
@@ -72,8 +72,8 @@ build document, which describes one build and will be read as history.
 Write what was decided, **why**, what was rejected, and the date. Then say in the build's state
 file that it was recorded and where.
 
-**A recorded decision is binding until the architect changes it.** When a later build contradicts
-one, that build must say so openly and the architect must change the decision — not work around
+**A recorded decision is binding until the developer changes it.** When a later build contradicts
+one, that build must say so openly and the developer must change the decision — not work around
 it quietly.
 
 ## `pipeline-docs index`

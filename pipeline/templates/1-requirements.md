@@ -40,7 +40,7 @@
 
 ## Decisions taken in this phase
 
-<!-- Questions the architect answered, so design does not reopen them. -->
+<!-- Questions the developer answered, so design does not reopen them. -->
 
 ## Research for the design phase
 

@@ -702,10 +702,10 @@ class TestProject(Base):
 class TestNext(Base):
     def test_sets_and_is_idempotent(self):
         self.start()
-        self.run_cmd("next", "Scott reviews the M4 split")
+        self.run_cmd("next", "The developer reviews the M4 split")
         fm, _ = state.read(STATE)
-        self.assertEqual(fm["next"], "Scott reviews the M4 split")
-        code, text = self.run_cmd("next", "Scott reviews the M4 split")
+        self.assertEqual(fm["next"], "The developer reviews the M4 split")
+        code, text = self.run_cmd("next", "The developer reviews the M4 split")
         self.assertEqual(code, 0)
         self.assertIn("already reads", text)
 

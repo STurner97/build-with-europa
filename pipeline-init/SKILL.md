@@ -1,6 +1,6 @@
 ---
 name: pipeline-init
-description: The initial build — set a project up from nothing so pipeline can run in it, then scope build 01. Use when an architect brings an idea with no project behind it yet, when a repository is empty or has no docs/, when asked to "start a new project", "set this up", "begin from scratch", or when pipeline status reports no builds in a repo that has never used it. Establishes the repository, writes the project brief, offers the sign-off gate, and chooses the smallest first build. Use before pipeline-requirements on a project's first build.
+description: The initial build — set a project up from nothing so pipeline can run in it, then scope build 01. Use when a developer brings an idea with no project behind it yet, when a repository is empty or has no docs/, when asked to "start a new project", "set this up", "begin from scratch", or when pipeline status reports no builds in a repo that has never used it. Establishes the repository, writes the project brief, offers the sign-off gate, and chooses the smallest first build. Use before pipeline-requirements on a project's first build.
 ---
 
 # The initial build
@@ -22,7 +22,7 @@ none, work through the five steps below **in order**, and stop at each question.
 Pipeline is repo-scoped, because sign-off tags builds and `check` is meant to run in CI.
 
 - **Not a git repository?** Say so and ask before running `git init`. Creating a repository in a
-  directory the architect did not mean is annoying to undo.
+  directory the developer did not mean is annoying to undo.
 - **Already a repository?** Read it, even if it looks empty. A `.gitignore`, a stray script, a
   `package.json`, one commit message — all of it is signal about what this is meant to become.
 
@@ -35,14 +35,14 @@ project's real starting documentation and they are usually not in the repo.
 `docs/project.md` — the file every later build reads its facts from. Use `pipeline-docs project`
 for the mechanics; what matters here is the conversation:
 
-- **What is this project, in a paragraph?** In the architect's words, not yours.
+- **What is this project, in a paragraph?** In the developer's words, not yours.
 - **Who is it for, and who runs it?** The answer shapes every later interface decision.
 - **Ground rules.** What must never be touched, what must keep working, what is off limits.
 - **Where does documentation live?** Decide now, link to it, and do not duplicate it later.
 
 **Leave the fact table honest.** `stack`, `test`, `build`, `deploy` are mostly dashes at this
 point, and a dash is correct. **Do not guess a stack here** — that is a design decision, taken in
-phase 2 with the architect, and writing it down now makes it look settled when it is not.
+phase 2 with the developer, and writing it down now makes it look settled when it is not.
 
 `check` verifies that every recorded command resolves, so an aspirational entry becomes a failing
 build. Record what is true today.
@@ -60,17 +60,17 @@ If it is not installed, **offer it and explain what it does** before running
 crossed or the bookkeeping adrift. It exits silently in any repository with no builds, blocks only
 on bookkeeping and gates, and `PIPELINE_GATE=off` releases it.
 
-It affects every session on the machine, so it is the architect's call, not yours.
+It affects every session on the machine, so it is the developer's call, not yours.
 
 ## 4. Choose the smallest first build
 
 The hardest and most valuable step. A new project arrives as a whole idea, and the instinct is to
 make build 01 the whole idea. Resist it.
 
-**Build 01 is the thinnest slice that proves the idea is worth continuing.** Something that runs,
+**Build 01 is the thinnest feature that proves the idea is worth continuing.** Something that runs,
 that a person can see working, end to end — not a layer, not scaffolding, not "the data model".
 
-Then name the rest. Walk the architect through the idea and split it:
+Then name the rest. Walk the developer through the idea and split it:
 
 - What goes in build 01
 - What becomes build 02, 03, 04 — named, in the order they unblock each other
@@ -102,9 +102,9 @@ These are the four ways a new project goes wrong in the first hour:
   phase 3, after design, and `pipeline-develop` owns it.
 - **Do not write code.** Not even "just to try it". A prototype that exists becomes the design by
   default.
-- **Do not pick a framework, database or hosting platform.** Phase 2, with the architect.
+- **Do not pick a framework, database or hosting platform.** Phase 2, with the developer.
 - **Do not fill the brief with intentions.** A brief that records what you hope will be true is
   the stale brief the validator exists to catch.
 
 What you *should* do straight away is ask questions. A new project is the point of maximum leverage
-for the architect's own thinking, and the cheapest moment to change direction.
+for the developer's own thinking, and the cheapest moment to change direction.

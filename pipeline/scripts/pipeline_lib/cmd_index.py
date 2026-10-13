@@ -107,7 +107,7 @@ def _by_phase(root, builds, states):
                 mark = " ✓" if phase in fm.get("signed_off", []) else ""
                 links.append("[%s](%s/%s.md)%s" % (build.split("-")[0], build, phase, mark))
         lines.append("- %s — %s" % (model.PHASE_TITLES[phase], " · ".join(links) or "none yet"))
-    lines += ["", "✓ marks a phase the architect has signed off."]
+    lines += ["", "✓ marks a phase the developer has signed off."]
     return lines
 
 

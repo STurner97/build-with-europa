@@ -28,17 +28,17 @@
 ## Issues found in review
 
 <!-- Every defect the review turned up, documented whatever its fate. Size: small (fixed here, test
-     first, with the architect's yes), bigger (back to development with phase --reopen), or out of
-     scope (a new build, via the Won't-have list). The agent recommends; the architect decides. -->
+     first, with the developer's yes), bigger (back to development with phase --reopen), or out of
+     scope (a new build, via the Won't-have list). The agent recommends; the developer decides. -->
 
 | Issue | Evidence | Size | Outcome |
 |---|---|---|---|
 
 ## Final acceptance
 
-<!-- The last user acceptance test, on the reviewed commit: the architect runs the build as it
+<!-- The last user acceptance test, on the reviewed commit: the developer runs the build as it
      now stands -- including any fix made in review -- and judges it. The agent drives every
-     command; the architect does what needs a person. Real verdicts only; check rejects blanks
+     command; the developer does what needs a person. Real verdicts only; check rejects blanks
      and "not yet run". -->
 
 | # | Check | How | Result |

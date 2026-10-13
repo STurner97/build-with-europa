@@ -44,7 +44,7 @@ def run(args, out):
         "TITLE": title,
         "SIZE": "small" if small else "standard",
         "GATE": model.GATES["1-requirements"],
-        "NEXT": "scope the build with the architect",
+        "NEXT": "scope the build with the developer",
         "DATE": state.today(),
     })
     with open(path, "w", encoding="utf-8") as fh:

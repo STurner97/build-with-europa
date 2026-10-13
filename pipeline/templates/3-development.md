@@ -9,19 +9,19 @@
 ## Stack and tooling
 
 <!-- Existing stack: read from docs/project.md and say so. New stack: what was agreed with the
-     architect and installed. Then the commands, so the next build does not rediscover them. -->
+     developer and installed. Then the commands, so the next build does not rediscover them. -->
 
 | Task | Command |
 |---|---|
 | test |  |
 
-## Slices
+## Features
 
-<!-- The design's slice plan, in order. A slice is a thin path through the whole system that
-     the architect can run and judge, not a layer. Status: planned, building, in acceptance,
+<!-- The design's feature plan, in order. A feature is a thin path through the whole system that
+     the developer can run and judge, not a layer. Status: planned, building, in acceptance,
      accepted. -->
 
-| Slice | Requirements | Status |
+| Feature | Requirements | Status |
 |---|---|---|
 
 ## Acceptance — requirement by requirement
@@ -37,7 +37,7 @@
 ## Manual checks
 
 <!-- For code behind a seam that cannot be unit tested. The agent runs every command; the
-     architect does only what needs a person -- an in-game action, a look at a screen -- and
+     developer does only what needs a person -- an in-game action, a look at a screen -- and
      reports what they see. Record real results, never "should pass". -->
 
 | # | Check | How | Result |
@@ -47,7 +47,7 @@
 
 <!-- Every piece of feedback from acceptance testing, and where it went. Actioned now (and how),
      deferred to the Won't-have list with a destination (W<n>), or a requirement changed (amended
-     in 1-requirements.md with the date and the architect's re-agreement). Nothing is built
+     in 1-requirements.md with the date and the developer's re-agreement). Nothing is built
      because it was small and you were already there. -->
 
 | Feedback | Decision | Where |

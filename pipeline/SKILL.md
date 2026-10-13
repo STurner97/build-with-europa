@@ -7,7 +7,7 @@ description: The development workflow router for building software in phased bui
 
 A build is put-downable: any phase can be stopped and picked up later, by anyone, without losing
 context. Three things make that true rather than aspirational — a state file that is always
-current, a gate the architect passes at every phase, and a validator that notices when the
+current, a gate the developer passes at every phase, and a validator that notices when the
 documents stop matching the work.
 
 ## Do this first, always
@@ -23,7 +23,7 @@ Never infer where a build stands from the code or from conversation history.
 If the repo has no builds **and has never used pipeline** — no `docs/project.md`, little or no
 documentation, maybe not even a repository yet — this is an initial build: go to `pipeline-init`.
 
-If the project is already set up and the architect is describing something to build, go to
+If the project is already set up and the developer is describing something to build, go to
 `pipeline-requirements`. If they are describing a one-line fix, do not open a build at all — see
 *Scale the ceremony* below.
 
@@ -31,10 +31,10 @@ If the project is already set up and the architect is describing something to bu
 
 | Role | Who | Owns |
 |---|---|---|
-| **Architect** — also project lead and manager | The human | Scope, priorities, design choices, acceptance, every sign-off |
-| **Developer** | The agent | Research, proposals, code, tests, running every check, keeping the documents true |
+| **Developer** | A person on the team | Scope, priorities, design choices, acceptance, every sign-off |
+| **Agent** | Claude | Research, proposals, code, tests, running every check, keeping the documents true |
 
-The architect decides; you make deciding easy. Put choices to them as options with a
+The developer decides; you make deciding easy. Put choices to them as options with a
 recommendation and the trade-off, then build what they chose. They do only what needs a person —
 a judgement, an action in the running app, a look at a screen. Everything you can run, you run.
 
@@ -47,10 +47,10 @@ project-specific one:
 |---|---|---|
 | Process | Scaffold a build, advance a phase, validate, report status | **These skills** |
 | Project facts | The stack, the test command, how to deploy, ground rules | **`docs/project.md`** |
-| Judgement | Must or Should, is this design sound, what to research | **Architect and agent** |
+| Judgement | Must or Should, is this design sound, what to research | **Developer and agent** |
 
 Never put a test command, build command or deploy command in a skill. Read it with
-`pipeline project test`. If the brief does not record it, ask the architect and write it there.
+`pipeline project test`. If the brief does not record it, ask the developer and write it there.
 
 ## Principles
 
@@ -58,7 +58,7 @@ Never put a test command, build command or deploy command in a skill. Read it wi
 development — people first, agents second.
 
 **Explain the decisions.** At every gate, name the decisions that shaped the work, the reasoning,
-and the alternative not taken, so the architect ends each phase understanding the build well
+and the alternative not taken, so the developer ends each phase understanding the build well
 enough to change it.
 
 **Evidence, not assertion.** Any claim about a system you do not control must quote the command
@@ -66,11 +66,11 @@ and output that prove it. Use `pipeline evidence <command>`; it captures the out
 including failures. Agents assert confidently and wrongly.
 
 **Read before you write.** In an existing codebase, read its documentation and recorded decisions
-before the first conversation. **A recorded decision is binding until the architect changes it.**
+before the first conversation. **A recorded decision is binding until the developer changes it.**
 Never dismiss existing documentation as legacy.
 
 **Scale the ceremony to the build.** A build is `small` — one state file, no phase documents —
-or `standard`. The architect decides at `new` time and you ask rather than assume. Some work is
+or `standard`. The developer decides at `new` time and you ask rather than assume. Some work is
 too small for a build at all; say so and just do it.
 
 **Resist scope creep.** The Won't-have list is the only mechanism here that does this. A new idea
@@ -79,20 +79,20 @@ quietly built.
 
 ## The phases
 
-| # | Phase | Skill | Deliverable | Gate — the architect passes it, not you |
+| # | Phase | Skill | Deliverable | Gate — the developer passes it, not you |
 |---|---|---|---|---|
-| 1 | `1-requirements` | `pipeline-requirements` | Agreed MoSCoW list, Won't-have included | Architect agrees the list |
-| 2 | `2-design` | `pipeline-design` | Evidence-backed design and a **slice plan** | Architect approves, including any revised MoSCoW |
-| 3 | `3-development` | `pipeline-develop` | **The accepted commit**, every Must with a real verdict | Architect accepts the build |
-| 4 | `4-review` | `pipeline-review` | Every document true to the build, a **final acceptance test**, **next steps** | Architect passes the final acceptance |
-| 5 | `5-publish` | `pipeline-publish` | A distributable at a version and stage — alpha, beta or full — or "nothing to publish yet" | Architect install-tests it; tags `build/<NN>-<slug>` and `v<version>` |
+| 1 | `1-requirements` | `pipeline-requirements` | Agreed MoSCoW list, Won't-have included | Developer agrees the list |
+| 2 | `2-design` | `pipeline-design` | Evidence-backed design and a **feature plan** | Developer approves, including any revised MoSCoW |
+| 3 | `3-development` | `pipeline-develop` | **The accepted commit**, every Must with a real verdict | Developer accepts the build |
+| 4 | `4-review` | `pipeline-review` | Every document true to the build, a **final acceptance test**, **next steps** | Developer passes the final acceptance |
+| 5 | `5-publish` | `pipeline-publish` | A distributable at a version and stage — alpha, beta or full — or "nothing to publish yet" | Developer install-tests it; tags `build/<NN>-<slug>` and `v<version>` |
 
-Development is cycled — tests, implement, acceptance with the architect, triage the feedback,
+Development is cycled — tests, implement, acceptance with the developer, triage the feedback,
 repeat — because running the thing finds what unit tests cannot, and those findings change the
 code. Sign-off is **not a phase**. It is the gate on every phase, run with `pipeline-signoff`.
 
 **Releasing is out of scope.** Publishing produces the distributable; putting it in front of the
-public is the architect's act. The dispatcher refuses phase names containing `release`.
+public is the developer's act. The dispatcher refuses phase names containing `release`.
 
 Keep builds and versions apart. A **build** is a unit of work, and its phase 3 deliverable is an
 *accepted commit*. A **version** is what users download and can contain several builds; its stage
@@ -111,9 +111,9 @@ Judgement phases on Opus, building and packaging on Sonnet:
 | `1-requirements`, `2-design`, `4-review` | **opus** |
 | `3-development`, `5-publish` | **sonnet** |
 
-**One session per phase.** Decided by Scott, 8 October 2026. A phase boundary is a session
+**One session per phase.** Decided 8 October 2026. A phase boundary is a session
 boundary: the state file is built so a build can be put down and picked up with nothing lost, so
-`pipeline status` and one file are all a fresh session needs. After a sign-off, the architect ends
+`pipeline status` and one file are all a fresh session needs. After a sign-off, the developer ends
 the session and starts the next phase in a fresh one on its model —
 `claude --model sonnet` for development and publish, `claude --model opus` otherwise. `pipeline
 signoff` prints the exact command.
@@ -137,7 +137,7 @@ development on is signed off against a commit, so its sign-off refuses a dirty t
 ## Never cross a gate on your own
 
 When a phase's work is done, **stop and ask**. Set `status: awaiting-signoff` and put the question
-to the architect. Do not start the next phase because the current one looks finished.
+to the developer. Do not start the next phase because the current one looks finished.
 
 The dispatcher enforces this — `pipeline phase` refuses to enter a phase whose predecessor is
 unsigned — and a `Stop` hook refuses to let a turn end with the bookkeeping adrift. Both are
@@ -145,12 +145,12 @@ backstops. The gate is yours to respect.
 
 ## When scope changes mid-build
 
-It will: acceptance testing is where the architect discovers what they actually want. Every change
+It will: acceptance testing is where the developer discovers what they actually want. Every change
 goes one of two ways, and never into the code silently:
 
 - **Deferred** — into the Won't-have list with a destination.
 - **Requirement changed** — the row in `1-requirements.md` is amended in place with the date and
-  the reason, and the architect re-agrees it. A signed-off phase is not reopened for this; the
+  the reason, and the developer re-agrees it. A signed-off phase is not reopened for this; the
   amendment and the re-agreement are the record.
 
 ## Documents describe the present
@@ -170,7 +170,7 @@ log is one nobody reads.
 front matter, then prose for people. Full reference: [reference/state-file.md](reference/state-file.md).
 
 The one line that matters most is `next`. "Phase 2, in progress" tells a returning reader nothing.
-"Scott reviews the M4 split" tells them where to put their hands. Keep it true.
+"The developer reviews the M4 split" tells them where to put their hands. Keep it true.
 
 Keep `blocked_on` honest too: if you are waiting on an answer, record the question as `O<n>` in
 the state file's open questions and name it in `blocked_on`.
@@ -186,7 +186,7 @@ Full reference: [reference/dispatcher.md](reference/dispatcher.md).
 | `new <slug> [--small] [--title "…"]` | Scaffold a build. Ask about size first |
 | `phase <name> [--reopen]` | Advance, and print the phase's model. Refuses unsigned predecessors; `--reopen` goes back, unsigning that phase and later ones |
 | `next "<text>"` | Set the immediate next action |
-| `signoff` | Record the architect's sign-off of the current phase |
+| `signoff` | Record the developer's sign-off of the current phase |
 | `check` | Validate. Run before asking for sign-off |
 | `evidence <command…>` | Run a command under bash and quote it verbatim into the phase document |
 | `index` | Regenerate the development index and navigation |
@@ -218,5 +218,5 @@ that**, and it is the one skill that runs before `pipeline-requirements`.
 
 For an existing project that simply lacks a brief, `pipeline-docs project` is enough: read whatever
 documentation already exists — README, `docs/`, CONTRIBUTING — propose the brief from what you
-found, confirm each fact with the architect, and **link to existing documents rather than
+found, confirm each fact with the developer, and **link to existing documents rather than
 duplicating them**.

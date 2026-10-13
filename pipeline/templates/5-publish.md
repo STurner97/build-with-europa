@@ -28,8 +28,8 @@
 
 ## Install test
 
-<!-- The architect installs the distributable as a user would and runs it. The agent drives what it
-     can; the architect does what needs a person. Real results. -->
+<!-- The developer installs the distributable as a user would and runs it. The agent drives what it
+     can; the developer does what needs a person. Real results. -->
 
 | # | Check | Result |
 |---|---|---|

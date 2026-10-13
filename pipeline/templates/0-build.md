@@ -16,7 +16,7 @@ updated: __DATE__
 
 ## What this build is
 
-<!-- One paragraph. What is being built, in the architect's terms. -->
+<!-- One paragraph. What is being built, in the developer's terms. -->
 
 ## Why it is this build
 

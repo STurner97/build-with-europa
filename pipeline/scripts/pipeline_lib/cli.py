@@ -16,7 +16,7 @@ COMMANDS = {
     "status": (cmd_status, "where every build stands, and what is next"),
     "phase": (cmd_phase, "advance to a phase, refusing unsigned shortcuts"),
     "next": (cmd_next, "set the immediate next action"),
-    "signoff": (cmd_signoff, "record the architect's sign-off of the current phase"),
+    "signoff": (cmd_signoff, "record the developer's sign-off of the current phase"),
     "check": (cmd_check, "validate the bookkeeping and the documents"),
     "evidence": (cmd_evidence, "run a command and quote it verbatim into the phase document"),
     "index": (cmd_index, "regenerate the development index and navigation headers"),

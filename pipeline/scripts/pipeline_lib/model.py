@@ -2,7 +2,7 @@
 
 PHASES = ["1-requirements", "2-design", "3-development", "4-review", "5-publish"]
 
-# Releasing -- putting a published version in front of the public -- is the architect's act and
+# Releasing -- putting a published version in front of the public -- is the developer's act and
 # out of scope. Any phase name ending in it is refused by name, so the refusal can say why.
 RESERVED = ["release"]
 
@@ -12,7 +12,7 @@ STAGES = ["alpha", "beta", "full"]
 
 # The model each phase is best done with. Judgement phases on Opus; building and packaging on
 # Sonnet. Advisory: the dispatcher prints it, the skills pin it for the turn they load in, and the
-# architect switches the session with /model.
+# developer switches the session with /model.
 PHASE_MODELS = {
     "1-requirements": "opus",
     "2-design": "opus",
@@ -43,12 +43,12 @@ LIST_KEYS = ["signed_off", "blocked_on", "forced", "reopened"]
 MOSCOW = {"must": "M", "should": "S", "could": "C", "wont": "W"}
 
 GATES = {
-    "1-requirements": "architect agrees the MoSCoW list, Won't-have included",
-    "2-design": "architect approves the design and slice plan, including any revised MoSCoW",
-    "3-development": "architect accepts the build: every Must accepted, tests passing, "
+    "1-requirements": "developer agrees the MoSCoW list, Won't-have included",
+    "2-design": "developer approves the design and feature plan, including any revised MoSCoW",
+    "3-development": "developer accepts the build: every Must accepted, tests passing, "
                      "clean tree",
     "4-review": "documents match reality, final acceptance passed, next steps written",
-    "5-publish": "architect confirms the distributable installs and runs; version and stage "
+    "5-publish": "developer confirms the distributable installs and runs; version and stage "
                  "recorded, or nothing to publish",
 }
 

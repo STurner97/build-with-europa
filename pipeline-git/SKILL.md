@@ -7,7 +7,7 @@ description: Commit work during a pipeline build — small, frequent commits wri
 
 **Load the `pipeline` skill first if you have not.**
 
-In a pipeline build **the agent commits**, without asking each time. The architect asked for it,
+In a pipeline build **the agent commits**, without asking each time. The developer asked for it,
 because more commits mean better version control: a smaller diff to review, a precise point to go
 back to, and a history that shows how the build got where it is.
 
@@ -80,7 +80,7 @@ Stage paths explicitly (`git add <paths>` or `git add -A <dir>`), not blindly, a
 
 ## What the agent must not do
 
-- **Push**, or touch any remote, unless the architect asks.
+- **Push**, or touch any remote, unless the developer asks.
 - **Rewrite history** that anyone else may have: no `--amend`, rebase or `--force` on anything
   pushed. Amending your own unpushed commit to fix its message is fine.
 - **Tag.** Tags are the dispatcher's: `pipeline signoff` creates `build/<NN>-<slug>` and `v<version>`.

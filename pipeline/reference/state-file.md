@@ -19,8 +19,8 @@ phase: 2-design
 status: awaiting-signoff
 size: standard
 signed_off: 1-requirements
-gate: architect approves the design and slice plan, including any revised MoSCoW
-next: Scott reviews the M4 split and the M8 tie-breaker
+gate: developer approves the design and feature plan, including any revised MoSCoW
+next: the developer reviews the M4 split and the M8 tie-breaker
 blocked_on: O1
 updated: 2026-10-07
 ---
@@ -32,7 +32,7 @@ updated: 2026-10-07
 | `phase` | yes | `1-requirements`, `2-design`, `3-development`, `4-review`, `5-publish` | The phase in progress, not the last completed |
 | `status` | yes | `in-progress`, `awaiting-signoff`, `blocked`, `signed-off`, `abandoned` | Describes the **current phase**, not the build |
 | `size` | yes | `small`, `standard` | Drives the size gate |
-| `signed_off` | no | comma-separated phases | Recorded, not derived: sign-off is the architect's act |
+| `signed_off` | no | comma-separated phases | Recorded, not derived: sign-off is the developer's act |
 | `gate` | yes | free text | The condition for leaving this phase. Never empty |
 | `next` | yes | free text | One sentence, the immediate next action. The most valuable line in the file |
 | `blocked_on` | no | comma-separated `O<n>` | Each must exist in the body's open questions |
@@ -40,7 +40,7 @@ updated: 2026-10-07
 | `version` | no | e.g. `0.1.0-alpha.1` | Recorded in `5-publish`; tagged `v<version>` when the build completes |
 | `stage` | no | `alpha`, `beta`, `full` | The published version's stage |
 | `reopened` | no | comma-separated phases | Written when `phase --reopen` went back to a phase. An audit trail of rework |
-| `accepted` | no | a commit id | Written by the `3-development` sign-off: the exact commit the architect accepted. `check` confirms it exists |
+| `accepted` | no | a commit id | Written by the `3-development` sign-off: the exact commit the developer accepted. `check` confirms it exists |
 | `updated` | yes | `YYYY-MM-DD` | Rewritten by any command that touches the file |
 
 `status: signed-off` means *the current phase* is signed off and the build should advance. The
@@ -73,5 +73,5 @@ no MoSCoW table, and `check` does not ask for them. Work the phases inside this 
 This exists because the full ceremony is right for a subsystem and absurd for a null check, and a
 workflow that cannot tell the difference gets abandoned by the people it is meant to help.
 
-The architect decides at `new` time, and **you ask rather than assume**. Promotion from `small`
+The developer decides at `new` time, and **you ask rather than assume**. Promotion from `small`
 to `standard` mid-build is allowed; demotion is not.

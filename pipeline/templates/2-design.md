@@ -14,7 +14,7 @@
 
 ### Technical integration / back end
 
-<!-- The tech stack, agreed with the architect, and the architectural pattern. -->
+<!-- The tech stack, agreed with the developer, and the architectural pattern. -->
 
 ### User interface / front end
 
@@ -29,15 +29,15 @@
 | # | Satisfied by |
 |---|---|
 
-### Slice plan
+### Feature plan
 
-<!-- The order development will build in, as vertical slices: each one a thin path through the
-     whole system, including the real external system, that the architect can run and judge at
-     the end of its cycle. Not layers. The first slice should touch the riskiest seam, because
-     that is where the unit tests will be blind. For each slice: the requirements it covers, the
-     tests written first, and what the architect will do to accept it. -->
+<!-- The order development will build in, as features: each one a thin path through the
+     whole system, including the real external system, that the developer can run and judge at
+     the end of its cycle. Not layers. The first feature should touch the riskiest seam, because
+     that is where the unit tests will be blind. For each feature: the requirements it covers, the
+     tests written first, and what the developer will do to accept it. -->
 
-| Slice | Requirements | Tests first | Accepted by |
+| Feature | Requirements | Tests first | Accepted by |
 |---|---|---|---|
 
 ### Manual checks

@@ -327,7 +327,7 @@ def _rows(lines):
 
 
 def _review(root, build, fm):
-    """C20: review ends with a final acceptance test the architect passed, and next steps."""
+    """C20: review ends with a final acceptance test the developer passed, and next steps."""
     if model.phase_index(fm.get("phase")) < model.phase_index("4-review"):
         return []
     path = layout.phase_path(root, build, "4-review")
