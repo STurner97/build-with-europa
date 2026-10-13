@@ -28,7 +28,8 @@ EVIDENCE = re.compile(r"^```console\s*$", re.M)
 # Codes that mean "this phase is not finished yet", as opposed to "this is wrong". A phase in
 # progress is SUPPOSED to fail these, so the Stop hook ignores them until the phase claims to be
 # done. signoff always enforces every code.
-GATE_ONLY = {"C7", "C8", "C9", "C10", "C16", "C17", "C19", "C20", "C21"}
+GATE_ONLY = {"C7", "C8", "C9", "C10", "C16", "C17", "C19", "C20", "C21", "C22", "C23", "C24",
+             "C25"}
 EDIT_LOG_HEADING = re.compile(r"^#{2,4}\s+Edit log\b", re.I)
 DATED_ENTRY = re.compile(r"^\s*[-*]\s+[*_]*\d{4}-\d{2}-\d{2}")
 FINAL_ACCEPTANCE_HEADING = re.compile(r"^#{2,4}\s+Final acceptance\b", re.I)
@@ -83,6 +84,7 @@ def validate(root, build):
     if not small:
         problems += _documents_exist(root, build, fm)
         problems += _requirements(root, build, fm)
+        problems += _agreed(root, build, fm)
         problems += _design(root, build, fm)
         problems += _acceptance(root, build, fm)
         problems += _edit_logs(root, build, fm)
@@ -226,6 +228,53 @@ def _requirements(root, build, fm):
     return problems
 
 
+def _cells(line):
+    """A table row's cells, stripped. The leading and trailing pipes make no cell."""
+    return [c.strip() for c in line.strip().strip("|").split("|")]
+
+
+def _requirement_rows(text):
+    """Every M, S and C row of a requirements document, as {id: cells}; the first row wins."""
+    sections = _moscow(text)[0]
+    wanted = {rid for letter in "MSC" for rid, _ in sections[letter]}
+    rows = {}
+    for line in text.split("\n"):
+        match = ROW_ID.match(line)
+        if match and match.group(1) in wanted and match.group(1) not in rows:
+            rows[match.group(1)] = _cells(line)
+    return rows
+
+
+def _real(cell):
+    """A cell that records something done, not a placeholder."""
+    return not NOT_A_VERDICT.match(re.sub(r"[*_`]", "", cell).strip())
+
+
+def _agreed(root, build, fm):
+    """C22 (format 2): every requirement says how it is accepted, and the developer agreed it.
+
+    An agent's reading of a requirement is not the developer's. Nothing enters the scope without
+    an explicit yes, except a fix to behaviour already agreed.
+    """
+    if _format(fm) < 2 or model.phase_index(fm.get("phase")) < 0:
+        return []
+    path = layout.phase_path(root, build, "1-requirements")
+    if not os.path.exists(path):
+        return []
+    problems = []
+    for rid, cells in _requirement_rows(_read(path)).items():
+        if len(cells) < 4:
+            problems.append(("C22", "%s has no Accepted by and Agreed columns" % rid))
+            continue
+        if not _real(cells[2]):
+            problems.append(("C22", "%s does not say how it will be accepted" % rid))
+        agreed = re.sub(r"[*_`]", "", cells[3]).strip().lower()
+        if not _real(cells[3]) or agreed == "proposed":
+            problems.append(("C22", "%s is not agreed by the developer yet (Agreed: %s)"
+                                    % (rid, cells[3] or "blank")))
+    return problems
+
+
 def _design(root, build, fm):
     phase = fm.get("phase")
     if model.phase_index(phase) < model.phase_index("2-design"):
@@ -274,7 +323,7 @@ def _acceptance(root, build, fm):
             break
         match = ROW_ID.match(line) if inside else None
         if match:
-            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            cells = _cells(line)
             verdicts[match.group(1)] = cells[-1] if len(cells) > 1 else ""
 
     problems = []
@@ -282,7 +331,7 @@ def _acceptance(root, build, fm):
         verdict = verdicts.get(rid)
         if verdict is None:
             problems.append(("C17", "%s has no row in the acceptance table" % rid))
-        elif NOT_A_VERDICT.match(re.sub(r"[*_`]", "", verdict).strip()):
+        elif not _real(verdict):
             problems.append(("C17", "%s has no acceptance verdict yet (%r)" % (rid, verdict)))
     return problems
 
@@ -340,8 +389,7 @@ def _review(root, build, fm):
     if not rows:
         problems.append(("C20", "4-review.md has no final acceptance test recorded"))
     for row in rows:
-        verdict = [c.strip() for c in row.strip().strip("|").split("|")][-1]
-        if NOT_A_VERDICT.match(re.sub(r"[*_`]", "", verdict).strip()):
+        if not _real(_cells(row)[-1]):
             problems.append(("C20", "final acceptance row has no verdict yet: %s" % row.strip()[:60]))
     steps = _section(text, NEXT_STEPS_HEADING)
     if not steps or not "".join(steps).strip():

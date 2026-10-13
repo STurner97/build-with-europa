@@ -15,6 +15,30 @@ model: opus
 If no build exists for this idea, ask the developer whether it is `small` or `standard` (see the
 size gate), then `pipeline new <slug> --title "…"` and `pipeline phase 1-requirements`.
 
+A fresh session reads the state file, then `docs/project.md`, then whatever the candidates below
+point at. Nothing else from earlier builds unless a candidate needs it.
+
+## Start from the candidates
+
+```
+~/.claude/skills/pipeline/scripts/pipeline candidates
+```
+
+This quotes what the last finished build left behind: the Won't-have rows still waiting for a
+build, the review issues sent to a new build, and the review's next steps. Together with the
+developer's own ideas, these are the **candidates**. Put them to the developer as a list, each
+with a suggested priority (Must, Should, Could, or Won't with a destination) and the reason.
+
+**Every candidate needs the developer's explicit yes before it becomes a requirement.** Suggest;
+never assume. Where a candidate can be read two ways, write both readings out and ask which is
+meant, because an agent's reading built and tested is how real data gets lost. A candidate the
+developer turns down goes into the Won't-have list as Dropped or with its new destination, so
+the next build's `candidates` does not offer it again.
+
+The one exception is a **fix**: a defect against behaviour already agreed in an earlier build.
+It may go in without a vote, marked `fix` in the Agreed column, and the developer still sees it
+in the list.
+
 ## This is a conversation, not a form
 
 Begin a conversation with the developer to take their initial idea and build on it. You are not
@@ -49,8 +73,13 @@ referenced by every later phase, so never renumber:
 - `C1`, `C2`, … under **Could have**
 - `W1`, `W2`, … under **Won't have — in this build**
 
-Rows must start `| M1 |` and carry real text. One requirement per row, each one testable — if you
-cannot say how the developer would accept it in development, it is not a requirement yet.
+Each row has four cells: the id, the **requirement**, how it is **accepted by** the developer,
+and when it was **agreed**. One requirement per row, each one testable — if you cannot fill in
+*Accepted by*, it is not a requirement yet. *Agreed* is `proposed` until the developer says yes,
+then the date; `fix` for a defect fix. `check` refuses the sign-off while any row is proposed.
+
+The requirement cell holds the current text only. When a requirement is amended, rewrite it,
+add "(amended YYYY-MM-DD)", and put the old wording and the reason in the edit log.
 
 **4. The Won't-have list, populated.** This is not optional and `check` fails while it is empty.
 Name what this build is **not** doing **and where it goes instead** — a later build, a different
@@ -67,6 +96,9 @@ would settle. Be specific: "whether the game's autosave interval can be set at r
 
 Every idea that arrives mid-conversation goes somewhere explicit: into the MoSCoW list with a
 priority, or into Won't-have with a destination. Nothing goes into a mental note.
+
+The same holds after this phase. A requirement added or changed during development or review
+goes in as `proposed`, and the phase cannot be signed off until the developer agrees it.
 
 If the developer keeps adding Musts, say plainly what that does to the build and offer the split.
 A requirements list where everything is a Must is a list that has not been prioritised.

@@ -54,7 +54,7 @@ class Base(unittest.TestCase):
         self.write(path, self.read(path).replace(old, new))
 
     def good_requirements(self):
-        self.patch(REQS, "| M1 |  |", "| M1 | Do the thing |")
+        self.patch(REQS, "| M1 |  |  | proposed |", "| M1 | Do the thing | `make demo` | 2026-10-08 |")
         self.patch(REQS, "| # | Deferred | Where it goes |\n|---|---|---|",
                    "| # | Deferred | Where it goes |\n|---|---|---|\n| W1 | Other thing | Build 02 |")
 
@@ -337,6 +337,40 @@ class TestCheck(Base):
         self.good_requirements()
         self.patch(REQS, "| M1 | Do the thing |", "| M1 | Do the thing |\n| M1 | Again |")
         self.assertIn("is used twice", self._codes())
+
+    def _agreed_as(self, cells):
+        self.start()
+        self.run_cmd("phase", "1-requirements")
+        self.good_requirements()
+        self.patch(REQS, "| M1 | Do the thing | `make demo` | 2026-10-08 |", cells)
+        return self._codes()
+
+    def test_c22_a_proposed_requirement_is_not_agreed(self):
+        text = self._agreed_as("| M1 | Do the thing | `make demo` | proposed |")
+        self.assertIn("C22", text)
+        self.assertIn("not agreed", text)
+
+    def test_c22_a_blank_agreement_is_not_agreed(self):
+        self.assertIn("not agreed", self._agreed_as("| M1 | Do the thing | `make demo` |  |"))
+
+    def test_c22_needs_how_it_is_accepted(self):
+        self.assertIn("accepted", self._agreed_as("| M1 | Do the thing |  | 2026-10-08 |"))
+
+    def test_c22_a_fix_needs_no_agreement(self):
+        self.assertNotIn("C22", self._agreed_as("| M1 | Do the thing | `make demo` | fix |"))
+
+    def test_c22_needs_the_columns(self):
+        self.assertIn("no Accepted by", self._agreed_as("| M1 | Do the thing |"))
+
+    def test_c22_does_not_apply_to_a_format_1_build(self):
+        self.start()
+        self.run_cmd("phase", "1-requirements")
+        self.good_requirements()
+        self.patch(REQS, "| M1 | Do the thing | `make demo` | 2026-10-08 |", "| M1 | Do the thing |")
+        fm, body = state.read(STATE)
+        del fm["format"]
+        state.write(STATE, fm, body)
+        self.assertNotIn("C22", self._codes())
 
     def test_c8_empty_wont_have_blocks(self):
         self.start()
@@ -735,6 +769,27 @@ class TestProject(Base):
         code, text = self.run_cmd("project", "lint")
         self.assertEqual(code, 1)
         self.assertIn("none", text)
+
+
+class TestCandidates(Base):
+    def test_nothing_finished_means_no_candidates(self):
+        self.through_requirements()
+        code, text = self.run_cmd("candidates")
+        self.assertEqual(code, 0)
+        self.assertIn("no finished build", text)
+
+    def test_quotes_what_the_last_build_left_and_skips_what_is_settled(self):
+        self.through_review()
+        self.patch(REQS, "| W1 | Other thing | Build 02 |",
+                   "| W1 | Other thing | Build 02 |\n| W2 | Bulk delete | Dropped: unnecessary |")
+        self.publish_phase()
+        self.commit()
+        self.run_cmd("signoff")
+        code, text = self.run_cmd("candidates")
+        self.assertEqual(code, 0, text)
+        self.assertIn("01 W1  Other thing -> Build 02", text)
+        self.assertNotIn("Bulk delete", text)
+        self.assertIn("Build 02: the next thing.", text)
 
 
 class TestNext(Base):
