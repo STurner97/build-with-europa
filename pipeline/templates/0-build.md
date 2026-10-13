@@ -3,6 +3,7 @@ build: __BUILD__
 phase: 1-requirements
 status: in-progress
 size: __SIZE__
+format: __FORMAT__
 signed_off: 
 gate: __GATE__
 next: __NEXT__

@@ -32,11 +32,17 @@ RETIRED = {
     "4-testing": "3-development",
     "5-review": "4-review",
 }
+# The template format a build was written to. A state file without the key is format 1. Checks
+# added in a later format apply only to builds of that format or newer, so finished builds are
+# judged by the rules they were written under; `pipeline format --upgrade` moves a build on.
+FORMAT = 2
+
 STATUSES = ["in-progress", "awaiting-signoff", "blocked", "signed-off", "abandoned"]
 SIZES = ["small", "standard"]
 
 REQUIRED_KEYS = ["build", "phase", "status", "size", "gate", "next", "updated"]
-OPTIONAL_KEYS = ["signed_off", "blocked_on", "forced", "accepted", "reopened", "version", "stage"]
+OPTIONAL_KEYS = ["format", "signed_off", "blocked_on", "forced", "accepted", "reopened",
+                 "version", "stage"]
 LIST_KEYS = ["signed_off", "blocked_on", "forced", "reopened"]
 
 # MoSCoW section letter -> requirement id prefix. Drives the id/section match check.
@@ -63,6 +69,10 @@ PHASE_TITLES = {
 # The phase whose sign-off records the accepted commit. Deliberately not called a beta: alpha,
 # beta and full are stages of a released version, which can span several builds.
 ACCEPT_PHASE = "3-development"
+
+# A version of "none" records that a build publishes nothing of its own: its work goes out in the
+# next build that has a version.
+NO_VERSION = "none"
 
 
 def is_reserved(name):

@@ -151,6 +151,12 @@ class TestNew(Base):
         self.assertTrue(os.path.exists("docs/project.md"))
         self.assertTrue(os.path.exists("docs/development/README.md"))
 
+    def test_records_the_current_format(self):
+        from pipeline_lib import model
+        self.run_cmd("new", "thing")
+        fm, _ = state.read(STATE)
+        self.assertEqual(fm["format"], str(model.FORMAT))
+
     def test_is_idempotent(self):
         self.run_cmd("new", "thing")
         before = self.read(STATE)
@@ -640,6 +646,38 @@ class TestPublish(Base):
         tags = subprocess.run(["git", "tag", "--list"], capture_output=True, text=True).stdout
         self.assertIn("build/01-thing", tags)
         self.assertIn("v0.1.0-alpha.1", tags)
+
+    def test_c21_is_history_once_publish_is_signed_off(self):
+        self.through_review()
+        self.publish_phase()
+        self.commit()
+        self.run_cmd("signoff")
+        self.patch("docs/project.md", "| publish | — |", "| publish | python3 |")
+        code, text = self.run_cmd("check")
+        self.assertNotIn("C21", text)
+
+    def test_version_none_publishes_nothing_of_its_own(self):
+        self.through_review()
+        self.patch("docs/project.md", "| publish | — |", "| publish | python3 |")
+        self.publish_phase()
+        fm, body = state.read(STATE)
+        fm["version"] = "none"
+        state.write(STATE, fm, body)
+        self.commit()
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 0, text)
+        tags = subprocess.run(["git", "tag", "--list"], capture_output=True, text=True).stdout
+        self.assertNotIn("vnone", tags)
+
+    def test_c21_a_published_version_is_never_reused(self):
+        self.through_review()
+        self.publish_phase()
+        subprocess.run(["git", "tag", "v0.1.0"], check=True)
+        fm, body = state.read(STATE)
+        fm["version"] = "0.1.0"
+        fm["stage"] = "alpha"
+        state.write(STATE, fm, body)
+        self.assertIn("already tagged", self.run_cmd("check")[1])
 
     def test_c21_stage_must_be_alpha_beta_or_full(self):
         self.through_review()

@@ -350,21 +350,49 @@ def _review(root, build, fm):
 
 
 def _publish(root, build, fm):
-    """C21: a project that publishes records the version and its stage; a stage is a real one."""
+    """C21: a project that publishes records the version and its stage; a stage is a real one.
+
+    Checked only until publish is signed off. After that the record is history, and a build that
+    finished before the project could publish is not wrong for having no version.
+    """
     problems = []
     stage = (fm.get("stage") or "").strip()
+    version = (fm.get("version") or "").strip()
     if stage and stage not in model.STAGES:
         problems.append(("C21", "stage %r is not one of %s" % (stage, ", ".join(model.STAGES))))
-    if fm.get("phase") != "5-publish":
+    if fm.get("phase") != "5-publish" or "5-publish" in fm.get("signed_off", []):
+        return problems
+    if version == model.NO_VERSION:
         return problems
     brief = layout.brief_path(root)
     publishes = os.path.exists(brief) and not _blank(_facts(_read(brief)).get("publish", ""))
-    if publishes and not (fm.get("version") or "").strip():
-        problems.append(("C21", "the brief records a publish command but no version is recorded"))
-    if publishes and not stage:
+    if publishes and not version:
+        problems.append(("C21", "the brief records a publish command but no version is recorded "
+                                "(or version: none, if this build publishes nothing)"))
+    if publishes and version and not stage:
         problems.append(("C21", "the brief records a publish command but no stage is recorded "
                                 "(%s)" % ", ".join(model.STAGES)))
+    if version and _tag_list(root, "v%s" % version):
+        problems.append(("C21", "v%s is already tagged: a published version is never reused"
+                                % version))
     return problems
+
+
+def _tag_list(root, tag):
+    """Whether a tag exists. A repository git cannot read has none."""
+    try:
+        return subprocess.run(["git", "-C", root, "tag", "--list", tag],
+                              capture_output=True, text=True, check=True).stdout.strip()
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        return ""
+
+
+def _format(fm):
+    """The template format a build was written to; a state file without the key is format 1."""
+    try:
+        return int(fm.get("format") or 1)
+    except ValueError:
+        return 1
 
 
 def _accepted(root, fm):

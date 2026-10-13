@@ -43,6 +43,7 @@ def run(args, out):
         "NN": number,
         "TITLE": title,
         "SIZE": "small" if small else "standard",
+        "FORMAT": str(model.FORMAT),
         "GATE": model.GATES["1-requirements"],
         "NEXT": "scope the build with the developer",
         "DATE": state.today(),

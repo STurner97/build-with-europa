@@ -68,7 +68,7 @@ def run(args, out):
             subprocess.run(["git", "-C", root, "tag", tag], check=True)
             out.say("tagged %s" % tag)
         version = (fm.get("version") or "").strip()
-        if version:
+        if version and version != model.NO_VERSION:
             vtag = "v%s" % version
             if not _tag_exists(root, vtag):
                 subprocess.run(["git", "-C", root, "tag", vtag], check=True)
