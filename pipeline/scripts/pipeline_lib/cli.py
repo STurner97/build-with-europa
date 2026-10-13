@@ -1,0 +1,74 @@
+"""The dispatcher. One path for the skills to name, subcommands behind it.
+
+Contracts every subcommand keeps: prints what it changed, one line per change; is idempotent;
+exits 0 success / 1 validation failure / 2 usage error; touches only front matter, never prose,
+except evidence which appends; and never invents content -- a script that writes requirements is
+a worse agent, not a better script.
+"""
+
+import sys
+
+from . import (cmd_check, cmd_evidence, cmd_hook, cmd_index, cmd_new, cmd_next,
+               cmd_phase, cmd_project, cmd_signoff, cmd_status, layout, state)
+
+COMMANDS = {
+    "new": (cmd_new, "scaffold a build, before anything else happens"),
+    "status": (cmd_status, "where every build stands, and what is next"),
+    "phase": (cmd_phase, "advance to a phase, refusing unsigned shortcuts"),
+    "next": (cmd_next, "set the immediate next action"),
+    "signoff": (cmd_signoff, "record the architect's sign-off of the current phase"),
+    "check": (cmd_check, "validate the bookkeeping and the documents"),
+    "evidence": (cmd_evidence, "run a command and quote it verbatim into the phase document"),
+    "index": (cmd_index, "regenerate the development index and navigation headers"),
+    "project": (cmd_project, "read a fact from the project's own documentation"),
+    "hook": (cmd_hook, "install or remove the sign-off gate"),
+}
+
+
+class Out:
+    """Everything the agent learns from a run, without re-reading files."""
+
+    def __init__(self, stream=None, errstream=None):
+        self.stream = stream or sys.stdout
+        self.errstream = errstream or sys.stderr
+
+    def say(self, message):
+        print(message, file=self.stream)
+
+    def fail(self, message):
+        print(message, file=self.errstream)
+
+    def usage(self, line):
+        self.fail("usage: pipeline %s" % line)
+
+
+def main(argv, out=None):
+    out = out or Out()
+    if not argv or argv[0] in ("-h", "--help", "help"):
+        _help(out)
+        return 0 if argv else 2
+
+    name = argv[0]
+    if name not in COMMANDS:
+        out.fail("no such subcommand: %s" % name)
+        _help(out)
+        return 2
+
+    try:
+        return COMMANDS[name][0].run(argv[1:], out)
+    except layout.LayoutError as exc:
+        out.fail(str(exc))
+        return 1
+    except state.StateError as exc:
+        out.fail("state file: %s" % exc)
+        return 1
+    except FileNotFoundError as exc:
+        out.fail("missing file: %s" % exc)
+        return 1
+
+
+def _help(out):
+    out.say("pipeline <subcommand> [args]")
+    out.say("")
+    for name in COMMANDS:
+        out.say("  %-9s %s" % (name, COMMANDS[name][1]))
