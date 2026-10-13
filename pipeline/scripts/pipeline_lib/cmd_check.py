@@ -86,6 +86,7 @@ def validate(root, build):
         problems += _requirements(root, build, fm)
         problems += _agreed(root, build, fm)
         problems += _design(root, build, fm)
+        problems += _planned_version(fm)
         problems += _acceptance(root, build, fm)
         problems += _edit_logs(root, build, fm)
         problems += _review(root, build, fm)
@@ -297,6 +298,23 @@ def _design(root, build, fm):
                                 "not control must quote the command and output that prove it -- "
                                 "use: pipeline evidence <command>"))
     return problems
+
+
+def _planned_version(fm):
+    """C23 (format 2): design chooses the version the build goes out in, or none.
+
+    Decided at design, the number is stamped once, in development, instead of churning through
+    every document when publish finally picks one.
+    """
+    if _format(fm) < 2 or model.phase_index(fm.get("phase")) < model.phase_index("2-design"):
+        return []
+    version = (fm.get("version") or "").strip()
+    if not version:
+        return [("C23", "no version planned: design records version: and stage: in the state "
+                        "file, or version: none if this build publishes nothing")]
+    if version != model.NO_VERSION and not (fm.get("stage") or "").strip():
+        return [("C23", "version %s has no stage (%s)" % (version, ", ".join(model.STAGES)))]
+    return []
 
 
 def _acceptance(root, build, fm):

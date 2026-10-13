@@ -5,7 +5,8 @@
 
 ## Version
 
-<!-- The version and its stage, also recorded in the state file as version: and stage:.
+<!-- The version and its stage, also recorded in the state file as version: and stage:. Design
+     planned it; say here if publish revised it, and why.
      alpha: more builds needed, not public. beta: mostly complete, may be public. full: feature
      complete. If the project has nothing to publish yet, say so here and why; no version. -->
 
@@ -13,6 +14,7 @@
 |---|---|
 | Version |  |
 | Stage |  |
+| Planned at design |  |
 | Previous version |  |
 | Builds included |  |
 

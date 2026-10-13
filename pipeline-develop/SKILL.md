@@ -43,6 +43,10 @@ that the developer can run and judge, including the real external system. If the
 layers instead, raise it before building: a plan that reaches the real system last gives the
 developer nothing to accept until everything exists, and the integration bugs arrive all at once.
 
+**The version.** Design planned it, in the state file's `version:` and `stage:`. Stamp it where
+the project keeps its version (`docs/development/VERSIONS.md` says where) in the first feature,
+so every acceptance runs the number that will ship. `none` means there is nothing to stamp.
+
 ## The cycle, per feature
 
 **1. Tests first.** Write the failing tests the feature must pass. Where code touches a system you

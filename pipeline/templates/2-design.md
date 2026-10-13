@@ -51,6 +51,20 @@
 <!-- Code, documents and tools this makes redundant. In an existing codebase what you can delete
      is often the biggest win. -->
 
+### Version
+
+<!-- The version this build is planned to go out in, chosen from the scope against the scheme in
+     docs/development/VERSIONS.md. Recorded in the state file as version: and stage:, and approved
+     with the design. Publish confirms it, or revises it with a reason. A build that publishes
+     nothing records version: none here and names the version its work will go out in. -->
+
+| | |
+|---|---|
+| Target version |  |
+| Stage |  |
+| Previous version |  |
+| Why this number |  |
+
 ## Push-back on the requirements
 
 <!-- Where research contradicts a requirement, say so openly with a revised MoSCoW rather than

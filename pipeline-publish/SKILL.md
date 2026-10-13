@@ -36,15 +36,16 @@ the developer choose.
 - **It records none, and the project could publish** — ask the developer what publishing means
   here (an archive, an installer, a package), and record the command in `docs/project.md`.
 - **There is nothing installable yet** — packaging is a later build, say. Record that in
-  `5-publish.md` with the reason and the build that will change it, record no version, and go to
-  the gate. The dispatcher allows this only while the brief's `publish` is a dash.
+  `5-publish.md` with the reason and the build that will change it, record `version: none`, and
+  go to the gate.
 
 ## Version it
 
-The previous version is the newest `v*` tag: `git tag --list 'v*' --sort=-v:refname | head -1`.
-Propose the next one from the stage and the change — the project may record its own versioning
-rule in the brief; follow it if so. Agree it with the developer, then record both in the state
-file's front matter as `version:` (without the `v`) and `stage:`.
+Design planned the version and stage; they are already in the state file. Confirm them against
+what was actually built, using the scheme in `docs/development/VERSIONS.md`. If the scope moved
+enough to change the number or the stage, propose the revision with the reason, and record it in
+the Version table's "Planned at design" row and the edit log once the developer agrees. A number
+already tagged is never reused; `check` refuses it.
 
 ## Build the distributable, then test it as a user would
 

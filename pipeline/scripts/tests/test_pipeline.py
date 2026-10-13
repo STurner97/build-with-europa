@@ -20,6 +20,7 @@ DEV = "docs/development/01-thing/3-development.md"
 REVIEW = "docs/development/01-thing/4-review.md"
 PUBLISH = "docs/development/01-thing/5-publish.md"
 STATE = "docs/development/01-thing/0-build.md"
+VERSIONS = "docs/development/VERSIONS.md"
 
 
 class Base(unittest.TestCase):
@@ -76,9 +77,18 @@ class Base(unittest.TestCase):
         self.log(REQS)
         return self.run_cmd("signoff")
 
+    def plan_version(self, version="none", stage=""):
+        """Record the version design plans, as the design phase does (C23)."""
+        fm, body = state.read(STATE)
+        fm["version"] = version
+        if stage:
+            fm["stage"] = stage
+        state.write(STATE, fm, body)
+
     def through_design(self):
         self.through_requirements()
         self.run_cmd("phase", "2-design")
+        self.plan_version()
         self.patch(DESIGN, "| # | Satisfied by |\n|---|---|",
                    "| # | Satisfied by |\n|---|---|\n| M1 | The thing doer |")
         self.run_cmd("evidence", "echo proof")
@@ -661,6 +671,9 @@ class TestPublish(Base):
         self.through_review()
         self.patch("docs/project.md", "| publish | — |", "| publish | python3 |")
         self.publish_phase()
+        fm, body = state.read(STATE)
+        del fm["version"]
+        state.write(STATE, fm, body)
         self.commit()
         code, text = self.run_cmd("signoff")
         self.assertEqual(code, 1)
@@ -723,10 +736,61 @@ class TestPublish(Base):
         self.assertIn("C21", self.run_cmd("check")[1])
 
 
+class TestVersions(Base):
+    def test_c23_design_plans_a_version(self):
+        self.through_requirements()
+        self.run_cmd("phase", "2-design")
+        self.assertIn("no version planned", self.run_cmd("check")[1])
+
+    def test_c23_a_version_needs_a_stage(self):
+        self.through_requirements()
+        self.run_cmd("phase", "2-design")
+        self.plan_version("0.2.0-alpha")
+        self.assertIn("has no stage", self.run_cmd("check")[1])
+
+    def test_c23_none_is_a_plan(self):
+        self.through_requirements()
+        self.run_cmd("phase", "2-design")
+        self.plan_version()
+        self.assertNotIn("C23", self.run_cmd("check")[1])
+
+    def test_no_versions_file_for_a_project_that_does_not_publish(self):
+        self.through_design()
+        self.run_cmd("index")
+        self.assertFalse(os.path.exists(VERSIONS))
+
+    def test_versions_file_groups_builds_and_keeps_the_scheme(self):
+        self.through_review()
+        self.patch("docs/project.md", "| publish | — |", "| publish | python3 |")
+        self.publish_phase()
+        self.plan_version("0.1.0-alpha", "alpha")
+        self.commit()
+        self.run_cmd("signoff")
+        self.run_cmd("new", "second")
+        self.run_cmd("index")
+        text = self.read(VERSIONS)
+        self.assertIn("| 0.1.0-alpha | alpha | [01](01-thing/0-build.md) | v0.1.0-alpha | "
+                      "published |", text)
+        self.assertIn("| — | — | [02](02-second/0-build.md) | — | not in a version yet |", text)
+        self.assertIn("## Version numbering scheme", text)
+        self.patch(VERSIONS, "## Version numbering scheme", "## Our own scheme")
+        self.run_cmd("index")
+        self.assertIn("## Our own scheme", self.read(VERSIONS))
+
+    def test_a_planned_version_is_not_published(self):
+        self.through_requirements()
+        self.run_cmd("phase", "2-design")
+        self.plan_version("0.2.0-beta", "beta")
+        self.run_cmd("index")
+        self.assertIn("| 0.2.0-beta | beta | [01](01-thing/0-build.md) | — | planned | — |",
+                      self.read(VERSIONS))
+
+
 class TestModels(Base):
     def test_signoff_says_to_start_the_next_phase_in_a_fresh_session(self):
         self.through_requirements()
         self.run_cmd("phase", "2-design")
+        self.plan_version()
         self.patch(DESIGN, "| # | Satisfied by |\n|---|---|",
                    "| # | Satisfied by |\n|---|---|\n| M1 | The thing doer |")
         self.run_cmd("evidence", "echo proof")

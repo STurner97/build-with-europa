@@ -13,12 +13,22 @@ NAV_OPEN = "<!-- pipeline:nav -->"
 NAV_CLOSE = "<!-- /pipeline:nav -->"
 INDEX_OPEN = "<!-- pipeline:index -->"
 INDEX_CLOSE = "<!-- /pipeline:index -->"
+VERSIONS_OPEN = "<!-- pipeline:versions -->"
+VERSIONS_CLOSE = "<!-- /pipeline:versions -->"
 
 # Fences written before the skill was renamed from gravity. Renamed in place on the next index,
 # so an old document gains no second nav block.
 LEGACY_PREFIX = "gravity:"
 
 TEMPLATES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "..", "templates")
+REFERENCE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "..", "reference")
+
+
+def reference(name):
+    """A reference document's text, as a starting point a project copies and then owns."""
+    with open(os.path.normpath(os.path.join(REFERENCE, name)), encoding="utf-8") as fh:
+        return fh.read()
+
 
 STATUS_WORDS = {
     "in-progress": "in progress",

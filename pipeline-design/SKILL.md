@@ -56,6 +56,22 @@ Fill in `2-design.md`. Every section, except where noted:
 8. **What this build retires** — code, documents and tools this makes redundant. In an existing
    codebase what you can delete is often the biggest win, and nothing else in the workflow asks
    for it.
+9. **Version** — see below.
+
+## Choose the version
+
+Read `docs/development/VERSIONS.md`: its table gives the previous version, and the scheme below
+its fence says how numbers move. If the project keeps its scheme somewhere else, move it below
+that fence now, so there is one place to read it. If the file does not exist yet, `pipeline
+index` creates it with the default scheme for the project to adjust.
+
+Propose the version this build's scope earns, and the stage, with the reason: "0.2.0-alpha — the
+in-game interface is a body of new scope, and the roadmap is far from full". Record it in the
+state file as `version:` and `stage:`, and in the design's Version section. A build that will
+publish nothing records `version: none` and names the version its work will go out in. The
+developer approves it with the design; `check` refuses the sign-off without it (C23).
+
+Deciding now means development stamps the number once, and publish only confirms it.
 
 ## Architectural constraints
 
@@ -99,7 +115,8 @@ will do to accept it.
 ```
 
 Then set `status: awaiting-signoff` and walk the developer through the design — especially any
-push-back, any stack choice and the feature plan. Ask them the open questions rather than answering them yourself.
+push-back, any stack choice, the feature plan and the version. Ask them the open questions rather
+than answering them yourself.
 
 **Do not write implementation code until they approve it.** When they do:
 
