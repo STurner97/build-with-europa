@@ -48,7 +48,7 @@ SIZES = ["small", "standard"]
 
 REQUIRED_KEYS = ["build", "phase", "status", "size", "gate", "next", "updated"]
 OPTIONAL_KEYS = ["format", "signed_off", "signed_off_by", "blocked_on", "forced", "accepted",
-                 "reopened", "version", "stage"]
+                 "reopened", "version", "stage", "rolled_back"]
 LIST_KEYS = ["signed_off", "signed_off_by", "blocked_on", "forced", "reopened"]
 
 # MoSCoW section letter -> requirement id prefix. Drives the id/section match check.

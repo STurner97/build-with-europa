@@ -170,6 +170,12 @@ goes one of two ways, and never into the code silently:
   it, and the cell takes the new date. A signed-off phase is not reopened for this; the amendment
   and the re-agreement are the record.
 
+## When a build is abandoned
+
+Sometimes the right outcome is to stop. Only the developer decides that. When they do, follow
+**`pipeline-abandon`**: the build's documents are kept as the record of what was tried, its code
+is rolled back with a new commit, never a rewrite, and the next idea is a new build.
+
 ## Documents describe the present
 
 A phase document describes the build **as it is now**. When something changes, rewrite the
@@ -212,6 +218,7 @@ Full reference: [reference/dispatcher.md](reference/dispatcher.md).
 | `check` | Validate. Run before asking for sign-off |
 | `evidence <command…>` | Run a command under bash and quote it verbatim into the phase document |
 | `index` | Regenerate the development index, `VERSIONS.md` and navigation |
+| `abandon [build] [--dry-run] [--keep <path>]` | Stop a build for good: keep its documents, roll back its code. See `pipeline-abandon` |
 | `candidates [--all]` | Quote what the last finished build left: open Won't-haves, issues, next steps |
 | `format [build] [--upgrade] [--dry-run]` | Bring documents to the current templates' layout; `--upgrade` moves a build to the current format |
 | `project [fact]` | Read a project fact — `test`, `build`, `lint`, `deploy`, `publish`, `stack` |

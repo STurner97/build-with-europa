@@ -125,6 +125,21 @@ default scheme from [versioning.md](versioning.md) below its fence for the proje
 written as `gravity:` before the skill was renamed are renamed in place. `new`, `phase` and
 `signoff` run it for you.
 
+### `abandon [build] [--dry-run] [--keep <path>]...`
+
+Stops a build for good. Finds the commit before the build began (the parent of the commit that
+added its state file; git's empty tree if that was the repository's first) and lists every file
+changed since: documentation, meaning anything under `docs/` or ending `.md`, is kept, and so is
+any `--keep` path or folder; everything else is rolled back. Added files are removed and changed
+or deleted ones restored from that commit, staged and **not committed**, so the agent's record
+of why goes into the same commit. Sets `status: abandoned` and `next`, and records
+`rolled_back: <before>..<last>`.
+
+`--dry-run` lists and changes nothing. Refuses a dirty tree and a complete build; abandoning an
+abandoned build says so and does nothing. Afterwards `phase` and `signoff` refuse the build,
+`check` holds it to bookkeeping only (C1–C6, C11–C15, C18), and it leaves `VERSIONS.md` and
+`candidates`.
+
 ### `candidates [build] [--all]`
 
 Read-only. Quotes what the last finished build left for the next: Won't-have rows not yet settled

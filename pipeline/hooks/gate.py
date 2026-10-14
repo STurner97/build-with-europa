@@ -51,7 +51,8 @@ def main():
             fm, _ = state.read(layout.state_path(root, build))
         except (OSError, state.StateError):
             continue
-        if fm.get("status") in ("signed-off", "abandoned") and _complete(fm, model):
+        # an abandoned build is still checked, but validate holds it to bookkeeping only
+        if fm.get("status") == "signed-off" and _complete(fm, model):
             continue
         problems = cmd_check.validate(root, build)
         if fm.get("status") in ("in-progress", "blocked"):

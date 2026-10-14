@@ -129,6 +129,8 @@ def _versions_table(root, builds, states):
     waiting = []
     for build in builds:
         fm, _ = states[build]
+        if fm.get("status") == "abandoned":
+            continue  # never goes out in a version
         waiting.append("[%s](%s/0-build.md)" % (build.split("-")[0], build))
         version = _version(fm)
         if not version:

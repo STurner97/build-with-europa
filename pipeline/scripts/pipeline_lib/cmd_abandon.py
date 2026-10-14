@@ -1,0 +1,124 @@
+"""abandon [build] [--dry-run] [--keep <path>]... -- stop a build for good, keeping its record.
+
+The documents stay: they are the record of what was tried and why it stopped. The code goes back
+to how it was before the build began, as a new change on top of history rather than a rewrite of
+it, so nothing pushed is disturbed and every line removed can still be recovered from git.
+"""
+
+import subprocess
+
+from . import cmd_index, cmd_new, layout, model, state
+
+
+def run(args, out):
+    root = layout.repo_root()
+    dry_run = "--dry-run" in args
+    keep = _flags(args, "--keep")
+    wanted = _positional(args)
+
+    build = wanted[0] if wanted else layout.current_build(root)
+    path = layout.state_path(root, build)
+    fm, body = state.read(path)
+
+    if fm.get("status") == "abandoned":
+        out.say("%s is already abandoned" % build)
+        return 0
+    if all(p in fm.get("signed_off", []) for p in model.PHASES):
+        out.fail("%s is complete and tagged; undo a finished build with a new build, "
+                 "not by abandoning it" % build)
+        return 1
+    # The rollback is staged on top of the tree; uncommitted work would be mixed into it or lost.
+    dirty = _git(root, "status", "--porcelain").strip()
+    if dirty:
+        out.fail("the working tree is not clean; commit or stash first, then abandon:")
+        for line in dirty.split("\n")[:10]:
+            out.fail("  %s" % line)
+        return 1
+
+    base = _base(root, path)
+    if base is None:
+        out.fail("cannot find the commit before %s began: its state file is not in git history"
+                 % build)
+        return 1
+    head = _git(root, "rev-parse", "HEAD").strip()
+    changes = _changes(root, base, head)
+    kept = [(s, p) for s, p in changes if _is_documentation(p) or _kept(p, keep)]
+    rolled = [(s, p) for s, p in changes if (s, p) not in kept]
+
+    out.say("%s began after %s" % (build, base[:12]))
+    for status, p in kept:
+        out.say("  keep      %s %s" % (status, p))
+    for status, p in rolled:
+        out.say("  roll back %s %s" % (status, p))
+    if not changes:
+        out.say("  nothing changed since the build began")
+    if dry_run:
+        out.say("dry run: nothing changed")
+        return 0
+
+    added = [p for s, p in rolled if s == "A"]
+    restored = [p for s, p in rolled if s != "A"]
+    if added:
+        _git(root, "rm", "-q", "--", *added)
+    if restored:
+        _git(root, "checkout", base, "--", *restored)
+
+    fm["status"] = "abandoned"
+    fm["next"] = "none: abandoned; the reason is under What changed during the build"
+    fm["rolled_back"] = "%s..%s" % (base, head)
+    state.touch(fm)
+    state.write(path, fm, body)
+    cmd_index.run([], cmd_new._quiet(out))
+
+    out.say("abandoned %s; rolled back %d file%s, kept %d"
+            % (build, len(rolled), "" if len(rolled) == 1 else "s", len(kept)))
+    out.say("recorded rolled_back: %s..%s (recover a file with: git checkout %s -- <path>)"
+            % (base[:12], head[:12], head[:12]))
+    out.say("next: write why under What changed during the build, then check and commit")
+    return 0
+
+
+def _base(root, state_file):
+    """The commit before the build began: the parent of the commit that added its state file."""
+    found = subprocess.run(
+        ["git", "-C", root, "log", "--diff-filter=A", "--format=%H", "--", state_file],
+        capture_output=True, text=True)
+    commits = found.stdout.split()
+    if found.returncode != 0 or not commits:
+        return None
+    parent = subprocess.run(["git", "-C", root, "rev-parse", "--verify", "-q", commits[-1] + "^"],
+                            capture_output=True, text=True)
+    if parent.stdout.strip():
+        return parent.stdout.strip()
+    # begun in the repository's first commit: before it there was nothing
+    return _git(root, "hash-object", "-t", "tree", "/dev/null").strip()
+
+
+def _changes(root, base, head):
+    """(status, path) for every file changed since base. Renames as delete plus add, so a renamed
+    file goes back under its old name."""
+    raw = _git(root, "diff", "--name-status", "--no-renames", "-z", base, head).split("\0")
+    pairs = [p for p in raw if p]
+    return [(pairs[i][0], pairs[i + 1]) for i in range(0, len(pairs) - 1, 2)]
+
+
+def _is_documentation(path):
+    return path.startswith("docs/") or path.endswith(".md")
+
+
+def _kept(path, keep):
+    return any(path == k.rstrip("/") or path.startswith(k.rstrip("/") + "/") for k in keep)
+
+
+def _git(root, *argv):
+    return subprocess.run(["git", "-C", root] + list(argv),
+                          capture_output=True, text=True, check=True).stdout
+
+
+def _flags(args, name):
+    return [args[i + 1] for i, a in enumerate(args) if a == name and i + 1 < len(args)]
+
+
+def _positional(args):
+    skip = {i + 1 for i, a in enumerate(args) if a == "--keep"}
+    return [a for i, a in enumerate(args) if not a.startswith("-") and i not in skip]

@@ -31,6 +31,10 @@ def run(args, out):
     path = layout.state_path(root, build)
     fm, body = state.read(path)
 
+    if fm.get("status") == "abandoned":
+        out.fail("%s is abandoned and its code rolled back; start a new build instead "
+                 "(pipeline new <slug>)" % build)
+        return 1
     if fm.get("status") == "blocked" and not force:
         out.fail("build is blocked on %s. Resolve it, or pass --force"
                  % (", ".join(fm.get("blocked_on", [])) or "an unrecorded question"))

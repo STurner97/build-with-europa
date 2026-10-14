@@ -1027,6 +1027,123 @@ class TestGateSeverity(Base):
         self.assertIn("C8", text)
 
 
+class TestAbandon(Base):
+    """Abandoning keeps the build's documents and puts its code back as it was before it began."""
+
+    def begin(self):
+        """A project with code, then a build that changes code and documents."""
+        os.makedirs("src", exist_ok=True)
+        self.write("src/app.py", "old\n")
+        self.write("src/gone.py", "kept until the build\n")
+        self.commit()
+        self.through_requirements()
+        self.commit()
+        self.base = subprocess.run(["git", "rev-parse", "HEAD~1"], capture_output=True,
+                                   text=True, check=True).stdout.strip()
+        self.write("src/app.py", "new\n")
+        self.write("src/added.py", "new file\n")
+        os.remove("src/gone.py")
+        self.write("docs/research.md", "findings\n")
+        self.write("README.md", "about the new thing\n")
+        self.commit()
+
+    def test_rolls_back_code_and_keeps_documents(self):
+        self.begin()
+        code, text = self.run_cmd("abandon")
+        self.assertEqual(code, 0, text)
+        self.assertEqual(self.read("src/app.py"), "old\n")
+        self.assertFalse(os.path.exists("src/added.py"))
+        self.assertEqual(self.read("src/gone.py"), "kept until the build\n")
+        self.assertEqual(self.read("docs/research.md"), "findings\n")
+        self.assertEqual(self.read("README.md"), "about the new thing\n")
+        self.assertTrue(os.path.exists(REQS))
+
+    def test_records_the_abandonment_and_what_was_rolled_back(self):
+        self.begin()
+        head = self.head()
+        self.run_cmd("abandon")
+        fm, _ = state.read(STATE)
+        self.assertEqual(fm["status"], "abandoned")
+        self.assertEqual(fm["rolled_back"], "%s..%s" % (self.base, head))
+
+    def test_leaves_the_rollback_staged_for_one_commit(self):
+        self.begin()
+        self.run_cmd("abandon")
+        staged = subprocess.run(["git", "diff", "--cached", "--name-only"], capture_output=True,
+                                text=True, check=True).stdout.split()
+        self.assertEqual(sorted(staged), ["src/added.py", "src/app.py", "src/gone.py"])
+
+    def test_dry_run_lists_and_changes_nothing(self):
+        self.begin()
+        code, text = self.run_cmd("abandon", "--dry-run")
+        self.assertEqual(code, 0, text)
+        self.assertIn("roll back M src/app.py", text)
+        self.assertIn("keep      A docs/research.md", text)
+        self.assertEqual(self.read("src/app.py"), "new\n")
+        self.assertEqual(state.read(STATE)[0]["status"], "signed-off")
+
+    def test_keep_spares_a_path(self):
+        self.begin()
+        self.run_cmd("abandon", "--keep", "src/added.py")
+        self.assertTrue(os.path.exists("src/added.py"))
+        self.assertEqual(self.read("src/app.py"), "old\n")
+
+    def test_refuses_a_dirty_tree(self):
+        self.begin()
+        self.write("src/app.py", "uncommitted\n")
+        code, text = self.run_cmd("abandon")
+        self.assertEqual(code, 1)
+        self.assertIn("not clean", text)
+        self.assertEqual(state.read(STATE)[0]["status"], "signed-off")
+
+    def test_refuses_a_complete_build(self):
+        self.through_review()
+        self.publish_phase()
+        self.commit()
+        self.run_cmd("signoff")
+        code, text = self.run_cmd("abandon", "01-thing")
+        self.assertEqual(code, 1)
+        self.assertIn("complete", text)
+
+    def test_is_idempotent(self):
+        self.begin()
+        self.run_cmd("abandon")
+        self.commit()
+        code, text = self.run_cmd("abandon", "01-thing")
+        self.assertEqual(code, 0)
+        self.assertIn("already abandoned", text)
+
+    def test_unagreed_requirements_no_longer_fail_check(self):
+        self.start()
+        self.run_cmd("phase", "1-requirements")
+        self.good_requirements()
+        self.patch(REQS, "| `make demo` | 2026-10-08 |", "| `make demo` | proposed |")
+        self.commit()
+        self.run_cmd("abandon")
+        code, text = self.run_cmd("check", "01-thing")
+        self.assertEqual(code, 0, text)
+
+    def test_drift_in_an_abandoned_build_still_fails_check(self):
+        self.begin()
+        self.run_cmd("abandon")
+        self.patch(STATE, "build: 01-thing", "build: 09-wrong")
+        code, text = self.run_cmd("check", "01-thing")
+        self.assertIn("C2", text)
+
+    def test_cannot_advance_or_sign_off_an_abandoned_build(self):
+        self.begin()
+        self.run_cmd("abandon")
+        self.assertEqual(self.run_cmd("phase", "2-design", "01-thing")[0], 1)
+        self.assertEqual(self.run_cmd("signoff", "01-thing")[0], 1)
+
+    def test_an_abandoned_build_is_in_no_version(self):
+        self.begin()
+        self.run_cmd("abandon")
+        self.run_cmd("index")
+        if os.path.exists(VERSIONS):
+            self.assertNotIn("[01]", self.read(VERSIONS))
+
+
 class TestBrownfield(Base):
     def test_existing_development_readme_prose_survives(self):
         os.makedirs("docs/development", exist_ok=True)

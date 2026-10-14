@@ -46,11 +46,15 @@ updated: 2026-10-07
 | `version` | no | e.g. `0.1.0-alpha`, or `none` | Planned in `2-design` (C23), confirmed in `5-publish`; tagged `v<version>` when the build completes. `none`: the build publishes nothing of its own |
 | `stage` | no | `alpha`, `beta`, `full` | The version's stage; not set for `none` |
 | `reopened` | no | comma-separated phases | Written when `phase --reopen` went back to a phase. An audit trail of rework |
+| `rolled_back` | no | `<commit>..<commit>` | Written by `abandon`: the commit the code went back to and the build's last commit, from which anything rolled back can be recovered |
 | `accepted` | no | a commit id | Written by the `3-development` sign-off: the exact commit the developer accepted. `check` confirms it exists |
 | `updated` | yes | `YYYY-MM-DD` | Rewritten by any command that touches the file |
 
 `status: signed-off` means *the current phase* is signed off and the build should advance. The
 build is complete when every phase appears in `signed_off`.
+
+`status: abandoned` is the exception: it describes the build, which has stopped for good at the
+phase it was in. Set only by `pipeline abandon`, never by hand.
 
 ## Body
 

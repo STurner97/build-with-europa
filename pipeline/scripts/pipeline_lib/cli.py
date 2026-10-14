@@ -8,7 +8,7 @@ a worse agent, not a better script.
 
 import sys
 
-from . import (cmd_candidates, cmd_check, cmd_evidence, cmd_format, cmd_hook, cmd_index,
+from . import (cmd_abandon, cmd_candidates, cmd_check, cmd_evidence, cmd_format, cmd_hook, cmd_index,
                cmd_new, cmd_next, cmd_phase, cmd_project, cmd_signoff, cmd_status, layout, state)
 
 COMMANDS = {
@@ -17,6 +17,7 @@ COMMANDS = {
     "phase": (cmd_phase, "advance to a phase, refusing unsigned shortcuts"),
     "next": (cmd_next, "set the immediate next action"),
     "signoff": (cmd_signoff, "record the developer's sign-off of the current phase"),
+    "abandon": (cmd_abandon, "stop a build for good: keep its documents, roll back its code"),
     "candidates": (cmd_candidates, "what earlier builds left for the next one to consider"),
     "check": (cmd_check, "validate the bookkeeping and the documents"),
     "evidence": (cmd_evidence, "run a command and quote it verbatim into the phase document"),

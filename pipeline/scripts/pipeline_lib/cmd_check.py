@@ -102,6 +102,10 @@ def validate(root, build):
     problems += _accepted(root, fm)
     problems += _brief(root, fm)
     problems += _links(root, build)
+    if fm.get("status") == "abandoned":
+        # It will never finish, so it is never held to completeness; its record must still be
+        # consistent and its links still resolve.
+        return bookkeeping_only(problems)
     return problems
 
 

@@ -22,6 +22,9 @@ def run(args, out):
     if phase not in model.PHASES:
         out.fail("%r is not a phase" % phase)
         return 1
+    if fm.get("status") == "abandoned":
+        out.fail("%s is abandoned; there is nothing left to sign off" % build)
+        return 1
     if fm.get("status") == "blocked":
         out.fail("build is blocked on %s; resolve it before signing off"
                  % (", ".join(fm.get("blocked_on", [])) or "an unrecorded question"))
