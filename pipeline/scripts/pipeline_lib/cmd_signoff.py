@@ -53,6 +53,14 @@ def run(args, out):
             out.fail("nothing was recorded. Commit, then run signoff again")
             return 1
 
+    signer = _signer(root)
+    owner = fm.get("owner", "")
+    if owner and signer != owner:
+        # the developer who owns a build signs every gate of it; say so rather than refuse, since
+        # one person can have two git names
+        out.say("note: %s is owned by %s but this sign-off is recorded as %s"
+                % (build, owner, signer))
+
     if accepting:
         fm["accepted"] = _head(root)
         out.say("accepted: %s (the commit signed off)" % fm["accepted"][:12])
@@ -63,12 +71,19 @@ def run(args, out):
         signed.append(phase)
         fm["signed_off"] = sorted(set(signed), key=model.phase_index)
         # who, from git rather than prose: documents name roles, but a team needs to know which
-        # developer approved
-        fm["signed_off_by"] = fm.get("signed_off_by", []) + ["%s=%s" % (phase, _signer(root))]
+        # developer approved. A phase reopened and signed again keeps only its latest signer.
+        others = [e for e in fm.get("signed_off_by", []) if not e.startswith(phase + "=")]
+        fm["signed_off_by"] = others + ["%s=%s" % (phase, signer)]
         out.say("signed off %s" % phase)
     fm["status"] = "signed-off"
 
     if would_complete:
+        main = cmd_check.brief_facts(root).get("main", "").strip()
+        here = _branch(root)
+        if main and not cmd_check._blank(main) and here != main:
+            # tags belong on the commit that went live, which is on main once the build is merged
+            out.say("note: the brief's main branch is %s but this is %s; the tags land here"
+                    % (main, here or "a detached HEAD"))
         tags = ["build/%s" % build]
         if not _tag_exists(root, tags[0]):
             subprocess.run(["git", "-C", root, "tag", tags[0]], check=True)
@@ -82,7 +97,7 @@ def run(args, out):
                 out.say("tagged %s (%s)" % (vtag, fm.get("stage", "")))
         # git push sends no tags, and a pushed tag is not a GitHub Release; both have surprised
         # a developer looking for the version on the forge
-        out.say("push the tags: git push origin %s" % " ".join(tags))
+        out.say("push the tags: git push %s %s" % (_remote(root, here), " ".join(tags)))
         out.say("tags are not releases: making a GitHub Release from a tag is the developer's act")
         fm["next"] = "build complete"
     else:
@@ -109,9 +124,25 @@ def _flag(args, name):
 
 
 def _signer(root):
-    found = subprocess.run(["git", "-C", root, "config", "user.name"],
+    return layout.current_user(root) or "unknown"
+
+
+def _branch(root):
+    found = subprocess.run(["git", "-C", root, "symbolic-ref", "--short", "-q", "HEAD"],
                            capture_output=True, text=True)
-    return found.stdout.strip().replace(",", " ") or "unknown"
+    return found.stdout.strip()
+
+
+def _remote(root, branch):
+    """The remote this branch tracks, else the only remote, else origin."""
+    if branch:
+        found = subprocess.run(["git", "-C", root, "config", "branch.%s.remote" % branch],
+                               capture_output=True, text=True)
+        if found.stdout.strip():
+            return found.stdout.strip()
+    remotes = subprocess.run(["git", "-C", root, "remote"], capture_output=True,
+                             text=True).stdout.split()
+    return remotes[0] if len(remotes) == 1 else "origin"
 
 
 def _dirty(root):

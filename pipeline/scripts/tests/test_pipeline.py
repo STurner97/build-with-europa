@@ -445,10 +445,10 @@ class TestCheck(Base):
         os.remove("docs/project.md")
         self.assertIn("C14", self._codes())
 
-    def test_c14_command_that_does_not_exist(self):
+    def test_c26_command_that_does_not_exist(self):
         self.through_requirements()
         self.patch("docs/project.md", "| test | python3 |", "| test | ./no-such-runner |")
-        self.assertIn("C14", self._codes())
+        self.assertIn("C26", self._codes())
 
     def test_c14_demands_a_test_command_once_building(self):
         self.through_design()
@@ -1251,6 +1251,161 @@ class TestOwner(Base):
         self.run_cmd("new", "theirs")
         self.as_user("t")
         self.assertEqual(layout.current_build(layout.repo_root()), BUILD)
+
+
+class TestDeploy(Base):
+    """A service someone puts live: no stage, often no version, and a go-live done by hand."""
+
+    def deploys(self):
+        self.patch("docs/project.md", "| delivery | — |", "| delivery | deploy |")
+        self.patch("docs/project.md", "| publish | — |",
+                   "| publish | manual: the developer publishes to the live server |")
+
+    def test_a_manual_step_is_not_looked_for_on_this_machine(self):
+        self.start()
+        self.deploys()
+        self.assertNotIn("C26", self.run_cmd("check")[1])
+
+    def test_delivery_is_a_known_word(self):
+        self.start()
+        self.patch("docs/project.md", "| delivery | — |", "| delivery | ship it |")
+        self.assertIn("C14", self.run_cmd("check")[1])
+
+    def test_a_deployed_build_completes_with_no_version_and_no_stage(self):
+        self.through_review()
+        self.deploys()
+        self.publish_phase()
+        self.commit()
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 0, text)
+        tags = subprocess.run(["git", "tag", "--list"], capture_output=True, text=True).stdout
+        self.assertIn("build/" + BUILD, tags)
+
+    def test_a_deployed_version_needs_no_stage(self):
+        self.through_requirements()
+        self.deploys()
+        self.run_cmd("phase", "2-design")
+        self.plan_version("2026.10.19")
+        self.assertNotIn("C23", self.run_cmd("check")[1])
+
+    def test_the_live_check_pays_what_review_owes(self):
+        self.through_development()
+        self.deploys()
+        self.review(owed="Reachable on the live site")
+        self.commit()
+        self.run_cmd("signoff")
+        self.publish_phase()
+        self.assertIn("live check has no row", self.run_cmd("check")[1])
+        self.patch(PUBLISH, "| # | Check | Result |\n|---|---|---|",
+                   "| # | Check | Result |\n|---|---|---|\n| 1 | M1 on the live site | Pass |")
+        self.assertNotIn("C25", self.run_cmd("check")[1])
+
+    def test_an_install_test_heading_still_counts(self):
+        self.through_development()
+        self.review(owed="Install from the notes alone")
+        self.commit()
+        self.run_cmd("signoff")
+        self.publish_phase()
+        self.patch(PUBLISH, "## Delivery test", "## Install test")
+        self.patch(PUBLISH, "| # | Check | Result |\n|---|---|---|",
+                   "| # | Check | Result |\n|---|---|---|\n| 1 | M1 from the notes | Pass |")
+        self.assertNotIn("C25", self.run_cmd("check")[1])
+
+    def test_format_renames_the_old_publish_headings(self):
+        self.through_review()
+        self.publish_phase()
+        self.patch(PUBLISH, "## Delivery test", "## Install test")
+        self.patch(PUBLISH, "## What was delivered", "## Distributable")
+        self.run_cmd("format")
+        text = self.read(PUBLISH)
+        self.assertIn("## Delivery test", text)
+        self.assertIn("## What was delivered", text)
+        self.assertNotIn("## Install test", text)
+
+
+class TestTeam(Base):
+    def as_user(self, name):
+        subprocess.run(["git", "config", "user.name", name], check=True)
+
+    def test_the_gate_leaves_a_teammates_build_to_them(self):
+        from pipeline_lib import cmd_check
+        self.start()
+        self.run_cmd("phase", "1-requirements")
+        self.as_user("Lewis Jones")
+        self.run_cmd("new", "theirs")
+        root = layout.repo_root()
+        theirs = [b for b in layout.builds(root) if b.endswith("-theirs")][0]
+        self.patch(layout.state_path(root, theirs), "build: " + theirs, "build: 09-wrong")
+        self.assertEqual(cmd_check.gate(root, "t"), [])
+        self.assertIn(theirs, [b for b, _, _ in cmd_check.gate(root, "Lewis Jones")])
+
+    def test_the_gate_ignores_a_tool_missing_from_this_machine(self):
+        from pipeline_lib import cmd_check
+        self.start()
+        self.run_cmd("phase", "1-requirements")
+        self.patch("docs/project.md", "| test | python3 |", "| test | ./no-such-runner |")
+        self.assertIn("C26", self.run_cmd("check")[1])
+        self.assertEqual(cmd_check.gate(layout.repo_root(), "t"), [])
+
+    def test_a_squash_merge_explains_a_missing_accepted_commit(self):
+        self.through_development()
+        fm, body = state.read(STATE)
+        fm["accepted"] = "0" * 40
+        state.write(STATE, fm, body)
+        self.assertIn("C18", self.run_cmd("check")[1])
+        self.patch("docs/project.md", "| merge | — |", "| merge | squash |")
+        self.assertNotIn("C18", self.run_cmd("check")[1])
+
+    def test_a_reopened_phase_keeps_one_signer(self):
+        self.through_development()
+        self.run_cmd("phase", "3-development", "--reopen")
+        self.commit()
+        self.run_cmd("signoff")
+        signers = [e for e in state.read(STATE)[0]["signed_off_by"]
+                   if e.startswith("3-development=")]
+        self.assertEqual(signers, ["3-development=t"])
+
+    def test_signoff_notes_a_signer_who_is_not_the_owner(self):
+        self.start()
+        self.run_cmd("phase", "1-requirements")
+        self.good_requirements()
+        self.log(REQS)
+        self.as_user("Lewis Jones")
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 0, text)
+        self.assertIn("owned by t", text)
+
+    def test_completing_off_main_says_so_and_names_the_remote(self):
+        self.through_review()
+        self.patch("docs/project.md", "| main | — |", "| main | master |")
+        self.publish_phase()
+        subprocess.run(["git", "remote", "add", "upstream", "https://example.invalid/x.git"],
+                       check=True)
+        self.commit()
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 0, text)
+        self.assertIn("main branch is master but this is main", text)
+        self.assertIn("git push upstream build/" + BUILD, text)
+
+    def test_abandon_keeps_a_file_a_teammate_also_changed(self):
+        TestAbandon.begin(self)
+        self.write("src/app.py", "a teammate's fix\n")
+        subprocess.run(["git", "add", "-A"], check=True)
+        subprocess.run(["git", "-c", "user.name=Lewis Jones", "commit", "-qm", "fix"], check=True)
+        code, text = self.run_cmd("abandon", "--dry-run")
+        self.assertIn("shared    M src/app.py", text)
+        self.assertIn("roll back A src/added.py", text)
+
+    def test_abandon_keeps_a_file_merged_in_from_another_branch(self):
+        TestAbandon.begin(self)
+        subprocess.run(["git", "checkout", "-q", "-b", "side"], check=True)
+        self.write("src/added.py", "changed on another branch\n")
+        self.commit()
+        subprocess.run(["git", "checkout", "-q", "main"], check=True)
+        subprocess.run(["git", "merge", "-q", "--no-ff", "-m", "merge side", "side"], check=True)
+        text = self.run_cmd("abandon", "--dry-run")[1]
+        self.assertIn("shared    A src/added.py", text)
+        self.assertIn("roll back M src/app.py", text)
 
 
 if __name__ == "__main__":

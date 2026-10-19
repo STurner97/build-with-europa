@@ -1,8 +1,12 @@
-"""abandon [build] [--dry-run] [--keep <path>]... -- stop a build for good, keeping its record.
+"""abandon [build] [--dry-run] [--keep <path>]... [--include-shared] -- stop a build for good,
+keeping its record.
 
 The documents stay: they are the record of what was tried and why it stopped. The code goes back
 to how it was before the build began, as a new change on top of history rather than a rewrite of
 it, so nothing pushed is disturbed and every line removed can still be recovered from git.
+
+On a team, a file a teammate also changed since the build began is shared: rolling it back would
+undo their work too. Shared files are kept unless --include-shared says otherwise.
 """
 
 import subprocess
@@ -13,6 +17,7 @@ from . import cmd_index, cmd_new, layout, model, state
 def run(args, out):
     root = layout.repo_root()
     dry_run = "--dry-run" in args
+    include_shared = "--include-shared" in args
     keep = _flags(args, "--keep")
     wanted = _positional(args)
 
@@ -43,13 +48,21 @@ def run(args, out):
     head = _git(root, "rev-parse", "HEAD").strip()
     changes = _changes(root, base, head)
     kept = [(s, p) for s, p in changes if _is_documentation(p) or _kept(p, keep)]
+    others = _not_this_builds(root, base, head, fm.get("owner", ""))
+    shared = [(s, p) for s, p in changes if (s, p) not in kept and p in others]
+    if not include_shared:
+        kept += shared
     rolled = [(s, p) for s, p in changes if (s, p) not in kept]
 
     out.say("%s began after %s" % (build, base[:12]))
     for status, p in kept:
-        out.say("  keep      %s %s" % (status, p))
+        if (status, p) in shared:
+            out.say("  shared    %s %s  (also changed by work not in this build; kept -- ask)"
+                    % (status, p))
+        else:
+            out.say("  keep      %s %s" % (status, p))
     for status, p in rolled:
-        out.say("  roll back %s %s" % (status, p))
+        out.say("  roll back %s %s%s" % (status, p, "  (shared)" if (status, p) in shared else ""))
     if not changes:
         out.say("  nothing changed since the build began")
     if dry_run:
@@ -100,6 +113,25 @@ def _changes(root, base, head):
     raw = _git(root, "diff", "--name-status", "--no-renames", "-z", base, head).split("\0")
     pairs = [p for p in raw if p]
     return [(pairs[i][0], pairs[i + 1]) for i in range(0, len(pairs) - 1, 2)]
+
+
+def _not_this_builds(root, base, head, owner):
+    """Paths changed since base by work that is not this build's: commits merged in from another
+    branch (off the first-parent line), or made by someone other than the build's owner."""
+    ours = subprocess.run(
+        ["git", "-C", root, "rev-list", "--first-parent", "%s..%s" % (base, head)],
+        capture_output=True, text=True)
+    if ours.returncode != 0:  # begun in the first commit: base is the empty tree, not a commit
+        return set()
+    first_parent = set(ours.stdout.split())
+    log = _git(root, "log", "--no-merges", "--format=%H%x09%an", "%s..%s" % (base, head))
+    paths = set()
+    for line in log.splitlines():
+        sha, _, author = line.partition("\t")
+        if sha not in first_parent or (owner and author.replace(",", " ") != owner):
+            paths |= set(_git(root, "diff-tree", "--no-commit-id", "--name-only", "-r", "--root",
+                              sha).split("\n")) - {""}
+    return paths
 
 
 def _is_documentation(path):

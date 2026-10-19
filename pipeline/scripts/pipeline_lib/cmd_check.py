@@ -30,17 +30,29 @@ EVIDENCE = re.compile(r"^```console\s*$", re.M)
 # done. signoff always enforces every code.
 GATE_ONLY = {"C7", "C8", "C9", "C10", "C16", "C17", "C19", "C20", "C21", "C22", "C23", "C24",
              "C25"}
+# Codes true of this machine, not of the work: a teammate without the tool is not adrift. check
+# and signoff report them; the Stop hook does not block on them.
+MACHINE_ONLY = {"C26"}
 EDIT_LOG_HEADING = re.compile(r"^#{2,4}\s+Edit log\b", re.I)
 DATED_ENTRY = re.compile(r"^\s*[-*]\s+[*_]*\d{4}-\d{2}-\d{2}")
 FINAL_ACCEPTANCE_HEADING = re.compile(r"^#{2,4}\s+Final acceptance\b", re.I)
 REQUIREMENTS_MET_HEADING = re.compile(r"^#{2,4}\s+Requirements met\b", re.I)
-INSTALL_TEST_HEADING = re.compile(r"^#{2,4}\s+Install test\b", re.I)
+# Install test was the heading when publishing meant a distributable; both still count.
+DELIVERY_TEST_HEADING = re.compile(r"^#{2,4}\s+(Install|Delivery) test\b", re.I)
 NOTHING_OWED = re.compile(r"^(no|none|nothing)$", re.I)
 NEXT_STEPS_HEADING = re.compile(r"^#{2,4}\s+Next steps\b", re.I)
 
 # A verdict that records a check not yet passed. Acceptance means a real result.
 NOT_A_VERDICT = re.compile(r"^(|-|—|pending|not yet run|todo|tbd|\?)$", re.I)
 ACCEPTANCE_HEADING = re.compile(r"^#{2,4}\s+Acceptance\b", re.I)
+
+# How a build reaches its users, from the brief's delivery fact. distribute: a package people
+# install. deploy: a service someone puts live. none: nothing to deliver yet.
+DELIVERIES = ["distribute", "deploy", "none"]
+MERGES = ["merge", "squash", "rebase"]
+# A brief value the developer performs by hand, which no machine can resolve: "manual: ...".
+MANUAL = re.compile(r"^`?manual\s*:", re.I)
+COMMAND_FACTS = ("test", "build", "lint", "deploy", "publish")
 
 
 def run(args, out):
@@ -89,7 +101,7 @@ def validate(root, build):
         problems += _requirements(root, build, fm)
         problems += _agreed(root, build, fm)
         problems += _design(root, build, fm)
-        problems += _planned_version(fm)
+        problems += _planned_version(root, fm)
         problems += _acceptance(root, build, fm)
         problems += _edit_logs(root, build, fm)
         problems += _review(root, build, fm)
@@ -309,7 +321,7 @@ def _design(root, build, fm):
     return problems
 
 
-def _planned_version(fm):
+def _planned_version(root, fm):
     """C23 (format 2): design chooses the version the build goes out in, or none.
 
     Decided at design, the number is stamped once, in development, instead of churning through
@@ -321,7 +333,9 @@ def _planned_version(fm):
     if not version:
         return [("C23", "no version planned: design records version: and stage: in the state "
                         "file, or version: none if this build publishes nothing")]
-    if version != model.NO_VERSION and not (fm.get("stage") or "").strip():
+    # alpha, beta and full are stages of something people install; a deployed service has none
+    staged = delivery(brief_facts(root)) != "deploy"
+    if version != model.NO_VERSION and staged and not (fm.get("stage") or "").strip():
         return [("C23", "version %s has no stage (%s)" % (version, ", ".join(model.STAGES)))]
     return []
 
@@ -464,7 +478,8 @@ def _requirements_met(root, build, fm):
 
 
 def _owed_to_publish(root, build, fm):
-    """C25 (format 2): what review owes to publish is proven by the install test."""
+    """C25 (format 2): what review owes to publish is proven by the delivery test -- an install
+    test for a distributable, a live check for a deployed service."""
     if _format(fm) < 2 or fm.get("phase") != "5-publish":
         return []
     met = _met_rows(root, build) or {}
@@ -473,21 +488,23 @@ def _owed_to_publish(root, build, fm):
     if not owed:
         return []
     path = layout.phase_path(root, build, "5-publish")
-    lines = _section(_read(path), INSTALL_TEST_HEADING) if os.path.exists(path) else None
+    lines = _section(_read(path), DELIVERY_TEST_HEADING) if os.path.exists(path) else None
     rows = _rows(lines or [])
+    test = "live check" if delivery(brief_facts(root)) == "deploy" else "install test"
     problems = []
     for rid in owed:
         proving = [r for r in rows if re.search(r"\b%s\b" % rid, r)]
         if not proving:
-            problems.append(("C25", "review owes %s to publish, but the install test has no row "
-                                    "for it" % rid))
+            problems.append(("C25", "review owes %s to publish, but the %s has no row for it"
+                                    % (rid, test)))
         elif not any(_real(_cells(r)[-1]) for r in proving):
-            problems.append(("C25", "%s's install test row has no result yet" % rid))
+            problems.append(("C25", "%s's %s row has no result yet" % (rid, test)))
     return problems
 
 
 def _publish(root, build, fm):
-    """C21: a project that publishes records the version and its stage; a stage is a real one.
+    """C21: a project that delivers records the version (or none), a distributable its stage too;
+    a stage is a real one.
 
     Checked only until publish is signed off. After that the record is history, and a build that
     finished before the project could publish is not wrong for having no version.
@@ -501,12 +518,12 @@ def _publish(root, build, fm):
         return problems
     if version == model.NO_VERSION:
         return problems
-    brief = layout.brief_path(root)
-    publishes = os.path.exists(brief) and not _blank(_facts(_read(brief)).get("publish", ""))
-    if publishes and not version:
-        problems.append(("C21", "the brief records a publish command but no version is recorded "
-                                "(or version: none, if this build publishes nothing)"))
-    if publishes and version and not stage:
+    how = delivery(brief_facts(root))
+    if how != "none" and not version:
+        problems.append(("C21", "the brief says this project delivers (%s) but no version is "
+                                "recorded (or version: none, if this build publishes nothing)"
+                                % how))
+    if how == "distribute" and version and not stage:
         problems.append(("C21", "the brief records a publish command but no stage is recorded "
                                 "(%s)" % ", ".join(model.STAGES)))
     if version and _tag_list(root, "v%s" % version):
@@ -542,6 +559,10 @@ def _accepted(root, fm):
     found = subprocess.run(["git", "-C", root, "cat-file", "-e", "%s^{commit}" % accepted],
                            capture_output=True, text=True)
     if found.returncode != 0:
+        # a squash or rebase merge replaces the branch's commits by design; the accepted code
+        # lives on in the commit that merged it
+        if brief_facts(root).get("merge", "").strip().lower() in ("squash", "rebase"):
+            return []
         return [("C18", "accepted %s is not a commit in this repository" % accepted)]
     return []
 
@@ -600,15 +621,21 @@ def _brief(root, fm=None):
     if building and _blank(facts.get("test", "")):
         problems.append(("C16", "development has started but the brief records no test "
                                 "command. Testable code is the point; record how to run it"))
+    for fact, allowed in (("delivery", DELIVERIES), ("merge", MERGES)):
+        value = facts.get(fact, "").strip().lower()
+        if value and not _blank(value) and value not in allowed:
+            problems.append(("C14", "the brief records %s as %r; it is one of %s"
+                             % (fact, value, ", ".join(allowed))))
     for fact, value in facts.items():
-        if fact not in ("test", "build", "lint", "deploy", "publish") or _blank(value):
+        if fact not in COMMAND_FACTS or _blank(value) or is_manual(value):
             continue
         command = _first_token(value)
         if not command:
             continue
         local = os.path.join(root, command)
         if not (os.path.exists(local) or shutil.which(command)):
-            problems.append(("C14", "the brief records %s as %r but %s is not there"
+            problems.append(("C26", "the brief records %s as %r but %s is not on this machine "
+                                    "(a step done by hand is recorded as manual: ...)"
                              % (fact, value, command)))
     return problems
 
@@ -631,6 +658,50 @@ def _links(root, build):
                 problems.append(("C15", "%s links to %s, which does not exist"
                                  % (os.path.basename(path), target)))
     return problems
+
+
+def brief_facts(root):
+    """The brief's facts, or none when there is no brief."""
+    path = layout.brief_path(root)
+    return _facts(_read(path)) if os.path.exists(path) else {}
+
+
+def delivery(facts):
+    """distribute, deploy or none. Unstated, a project with a publish fact distributes, as every
+    project did before delivery was a fact."""
+    value = facts.get("delivery", "").strip().lower()
+    if value in DELIVERIES:
+        return value
+    return "none" if _blank(facts.get("publish", "")) else "distribute"
+
+
+def is_manual(value):
+    return bool(MANUAL.match(value.strip()))
+
+
+def gate(root, me):
+    """What the Stop hook blocks on: (build, code, message) across the builds this developer
+    owns. A teammate's merged-in build is its owner's to finish, and is left to their sessions;
+    a build with no owner predates owners and is everyone's."""
+    blocking = []
+    for build in layout.builds(root):
+        try:
+            fm, _ = state.read(layout.state_path(root, build))
+        except (OSError, state.StateError):
+            continue
+        owner = fm.get("owner", "")
+        if owner and me and owner != me:
+            continue
+        # an abandoned build is still checked, but validate holds it to bookkeeping only
+        if fm.get("status") == "signed-off" and all(
+                p in fm.get("signed_off", []) for p in model.PHASES):
+            continue
+        problems = [(c, m) for c, m in validate(root, build) if c not in MACHINE_ONLY]
+        if fm.get("status") in ("in-progress", "blocked"):
+            # mid-phase: an unfinished document is not a gate crossed
+            problems = bookkeeping_only(problems)
+        blocking += [(build, code, message) for code, message in problems]
+    return blocking
 
 
 def _facts(text):

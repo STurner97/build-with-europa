@@ -9,6 +9,9 @@ uninstalled:
    not yet expected to be complete, so content checks apply only once it claims to be done.
 3. PIPELINE_GATE=off releases it without editing settings.
 
+On a team it enforces only the builds this developer owns, and never a tool missing from this
+machine: a teammate's build is theirs to finish.
+
 Any unexpected failure also exits 0. A bug in here must never trap a session.
 """
 
@@ -36,7 +39,7 @@ def main():
 
     start = payload.get("cwd") or os.getcwd()
 
-    from pipeline_lib import cmd_check, layout, model, state
+    from pipeline_lib import cmd_check, layout
 
     try:
         root = layout.repo_root(start)
@@ -45,21 +48,8 @@ def main():
     if not layout.has_builds(root):
         return 0
 
-    blocking = []
-    for build in layout.builds(root):
-        try:
-            fm, _ = state.read(layout.state_path(root, build))
-        except (OSError, state.StateError):
-            continue
-        # an abandoned build is still checked, but validate holds it to bookkeeping only
-        if fm.get("status") == "signed-off" and _complete(fm, model):
-            continue
-        problems = cmd_check.validate(root, build)
-        if fm.get("status") in ("in-progress", "blocked"):
-            # mid-phase: an unfinished document is not a gate crossed
-            problems = cmd_check.bookkeeping_only(problems)
-        for code, message in problems:
-            blocking.append("%s  %s  %s" % (build, code, message))
+    me = layout.current_user(root)
+    blocking = ["%s  %s  %s" % problem for problem in cmd_check.gate(root, me)]
 
     if not blocking:
         return 0
@@ -72,10 +62,6 @@ def main():
     print("", file=sys.stderr)
     print("Fix these, or set PIPELINE_GATE=off for this session.", file=sys.stderr)
     return 2
-
-
-def _complete(fm, model):
-    return all(p in fm.get("signed_off", []) for p in model.PHASES)
 
 
 if __name__ == "__main__":

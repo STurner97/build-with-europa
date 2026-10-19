@@ -3,11 +3,13 @@
 PHASES = ["1-requirements", "2-design", "3-development", "4-review", "5-publish"]
 
 # Releasing -- putting a published version in front of the public -- is the developer's act and
-# out of scope. Any phase name ending in it is refused by name, so the refusal can say why.
+# out of scope. Any phase name ending in it is refused by name, so the refusal can say why. (A
+# deployed service's go-live is publish's, done by whoever the brief says, often by hand.)
 RESERVED = ["release"]
 
-# A published version's stage. Alpha: developer testing, more builds needed, not public. Beta:
+# A distributed version's stage. Alpha: developer testing, more builds needed, not public. Beta:
 # public or third-party testing, mostly complete. Full: the public final release, a new major.
+# A deployed service has no stage.
 STAGES = ["alpha", "beta", "full"]
 
 # The model each phase is best done with. Judgement phases on Opus; building and packaging on
@@ -41,7 +43,9 @@ FORMAT = 2
 OPTIONAL_SECTIONS = {"User interface / front end", "Push-back on the requirements"}
 
 # Headings the templates have renamed, old to new. `pipeline format` renames them in place.
-HEADING_ALIASES = {"Slice plan": "Feature plan", "Slices": "Features"}
+HEADING_ALIASES = {"Slice plan": "Feature plan", "Slices": "Features",
+                   "Distributable": "What was delivered", "Install test": "Delivery test",
+                   "Withdrawing it": "Rolling back"}
 
 STATUSES = ["in-progress", "awaiting-signoff", "blocked", "signed-off", "abandoned"]
 SIZES = ["small", "standard"]
@@ -60,8 +64,8 @@ GATES = {
     "3-development": "developer accepts the build: every Must accepted, tests passing, "
                      "clean tree",
     "4-review": "documents match reality, final acceptance passed, next steps written",
-    "5-publish": "developer confirms the distributable installs and runs; version and stage "
-                 "recorded, or nothing to publish",
+    "5-publish": "developer confirms the build is delivered and works -- installed, or live -- "
+                 "with its version recorded, or that there is nothing to publish",
 }
 
 PHASE_TITLES = {
