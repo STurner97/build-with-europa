@@ -68,11 +68,17 @@ its fence says how numbers move. If the project keeps its scheme somewhere else,
 that fence now, so there is one place to read it. If the file does not exist yet, `pipeline
 index` creates it with the default scheme for the project to adjust.
 
-Propose the version this build's scope earns, and the stage, with the reason: "0.2.0-alpha — the
-in-game interface is a body of new scope, and the roadmap is far from full". Record it in the
-state file as `version:` and `stage:`, and in the design's Version section. A build that will
-publish nothing records `version: none` and names the version its work will go out in. The
+Propose the version this build's scope earns, with the reason, reading the brief's `delivery`
+first. A project that **distributes** gets a version and a stage: "0.2.0-alpha — the import
+screen is a body of new scope, and the roadmap is far from full". A project that **deploys**
+usually has no version users see: "none — this goes live as a deployment; the commit is the
+record", unless its scheme in `VERSIONS.md` says otherwise. Record it in the state file as
+`version:` (and `stage:` for a distributable), and in the design's Version section. A build that
+will publish nothing records `version: none` and names the version its work will go out in. The
 developer approves it with the design; `check` refuses the sign-off without it (C23).
+
+When teammates publish too, `git fetch --tags` before choosing a number: `check` only sees the
+tags this clone has, and two branches can plan the same one.
 
 Deciding now means development stamps the number once, and publish only confirms it.
 
@@ -102,11 +108,11 @@ Development runs in cycles, and each cycle ends with the developer running what 
 judging it. So plan **features**, not layers: each feature is a thin path through the whole
 system — including the real external system — that the developer can run and accept on its own.
 
-**Put the riskiest seam in the first feature.** Unit tests are blind exactly where your code meets
-a system you do not control: how a shell passes arguments, what a game does to its own state on a
-reload. A plan that builds every core component first and the adapter last gives the developer
-nothing to run until everything exists, and the integration bugs then arrive together, after the
-tests are green.
+**Put the riskiest seam in the first feature.** Unit tests are blind exactly where your code
+meets a system you do not control: how a shell passes arguments, what a payment provider
+returns for a declined card, what a desktop app does to its own state on a reload. A plan that
+builds every core component first and the adapter last gives the developer nothing to run until
+everything exists, and the integration bugs then arrive together, after the tests are green.
 
 For each feature, record the requirements it covers, the tests written first, and what the developer
 will do to accept it.

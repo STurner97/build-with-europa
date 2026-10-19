@@ -89,8 +89,9 @@ tool, or dropped. It is the only mechanism in this workflow that resists scope c
 them.
 
 **6. Research for the design phase.** What should be investigated, and what each investigation
-would settle. Be specific: "whether the game's autosave interval can be set at run time" beats
-"save behaviour". This list is the input to `pipeline-design`.
+would settle. Be specific: "whether the payment provider can refund part of an order" beats
+"refunds", and "whether the autosave interval can be changed while the app runs" beats
+"saving". This list is the input to `pipeline-design`.
 
 ## Resisting scope creep here
 

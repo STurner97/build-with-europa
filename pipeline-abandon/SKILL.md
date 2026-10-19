@@ -43,6 +43,11 @@ It names the commit the build began after and lists every file changed since, as
   began. A fix made along the way to something else, or another build's work interleaved with
   this one, would be rolled back too. Spare a path with `--keep <path>` (repeatable; a folder
   keeps everything in it).
+- **Shared files.** A file also changed by a teammate since the build began — in a commit merged
+  in from another branch, or made by someone other than the build's owner — is listed as
+  `shared` and kept, because rolling it back would undo their work. Put each one to the
+  developer; if this build's part of it must still go, undo that part by hand, or roll it back
+  whole with `--include-shared` only once the developer agrees.
 - **Code that only looks like documentation**, such as a Markdown file a program reads, and
   documentation outside `docs/` that is not Markdown, such as install notes. Name each one to the
   developer and let them choose.
@@ -85,14 +90,14 @@ Then commit the rollback, the state file and the record together, so the abandon
 commit anyone can read or revert:
 
 ```
-state: build NN abandoned, code back to <short before>
+state: build <id> abandoned, code back to <short before>
 
 Why, in one line.
 ```
 
 **7. Tell the developer** what was rolled back, what was kept, the `rolled_back` range and how
-to recover a file from it, and that the next build is started with `pipeline new` (which takes
-the next number; an abandoned build keeps its own). If they want to restart the same idea
+to recover a file from it, and that the next build is started with `pipeline new` (which allocates
+a new id; an abandoned build keeps its own). If they want to restart the same idea
 differently, that is a new build, which can link to this one's documents.
 
 ## What abandoning is not

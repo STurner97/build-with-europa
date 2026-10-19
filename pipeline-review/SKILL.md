@@ -1,6 +1,6 @@
 ---
 name: pipeline-review
-description: Phase 4 of the pipeline workflow — deploy the build if the project deploys, confirm every document matches what was actually built, bring all the project's documentation up to date, run a final user acceptance test, and write the next steps. Use once development is signed off and the build accepted, when a build's state file reads phase 4-review, or when asked to deploy, ship, wrap up, or write up finished work. Use before publishing or considering any build finished.
+description: Phase 4 of the pipeline workflow — deploy the build to a test environment if the project has one, confirm every document matches what was actually built, bring all the project's documentation up to date, run a final user acceptance test, and write the next steps. Use once development is signed off and the build accepted, when a build's state file reads phase 4-review, or when asked to deploy, ship, wrap up, or write up finished work. Use before publishing or considering any build finished.
 model: opus
 ---
 
@@ -15,16 +15,24 @@ this project up in six months, including you with no memory of today.
 A fresh session reads the state file, `1-requirements.md` and `3-development.md` first; then
 each document as it comes to check it.
 
-## Deploy
+## Deploy to a test environment
 
-Deployment is an ordinary act performed with the project's own command, never one invented here:
+Review's deploy puts the build where the final acceptance runs: a test or staging environment, if
+the project has one. Going live, or packaging a distributable, is phase 5's. It uses the
+project's own step, never one invented here:
 
 ```
 ~/.claude/skills/pipeline/scripts/pipeline project deploy
 ```
 
-If the brief records no deploy command, ask the developer what deploying means for this project
-and record the answer in `docs/project.md`. That is a project fact and it belongs there.
+- **A command** — run it.
+- **`manual: …`** — the developer does it. Tell them which commit, and anything that must happen
+  with it (configuration, a data step), wait until they say it is done, then check it arrived.
+- **Nothing recorded** — ask the developer whether there is a test environment and how a build
+  gets there, and record the answer in `docs/project.md`. That is a project fact and it belongs
+  there. A dash is a fine answer.
+
+A test environment teammates also use is shared: say before deploying over what is there.
 
 Record in `4-review.md` what went where, and **how to roll it back**. A deployment with no
 recorded way back is not reviewed.
@@ -52,10 +60,10 @@ build, after any fix made here, and anything **owed to publish**.
 
 - *Now* is a real verdict, as in development: `Pass`, `Pass with a limit`, `Failed`, or `Not
   built` for a Should or Could left out. "Should still pass" is not a verdict.
-- *Owed to publish* names what only an install can prove: following the install notes on a
-  clean machine, a first run as a user. Development often writes "that is the publish phase's
-  test"; this column is where that promise is kept, and `check` makes publish's install test
-  carry a row for each one (C25). A dash when nothing is owed.
+- *Owed to publish* names what only the delivered build can prove: following the install notes
+  on a clean machine, or a check on the live site once it is live. Development often writes "that
+  is the publish phase's test"; this column is where that promise is kept, and `check` makes
+  publish's delivery test carry a row for each one (C25). A dash when nothing is owed.
 - A Must that is not met is a defect, not a footnote: size it under *Issues found in review*.
 
 `check` refuses the sign-off while any requirement has no row or no verdict now (C24).
@@ -72,8 +80,8 @@ build changed, rather than trusting memory of what you touched.
 
 - **The project's own docs** — README, `docs/`, guides. Anything describing behaviour the build
   removed or changed.
-- **`docs/project.md`** — if the stack, test, build, lint or deploy command changed. A stale brief
-  fails `check`, deliberately.
+- **`docs/project.md`** — if the stack, a command, or how a change reaches users changed. A stale
+  brief fails `check`, deliberately.
 - **Code comments that describe behaviour**, where the behaviour moved.
 - **Binding decisions** — if this build established one that should bind future work, record it
   with `pipeline-docs decision`. A recorded decision is binding until the developer changes it.

@@ -31,8 +31,12 @@ If the project is already set up and the developer is describing something to bu
 
 | Role | Who | Owns |
 |---|---|---|
-| **Developer** | A person on the team | Scope, priorities, design choices, acceptance, every sign-off |
+| **Developer** | The person on the team who owns the build — its `owner:` | Scope, priorities, design choices, acceptance, every sign-off of their build |
 | **Agent** | Claude | Research, proposals, code, tests, running every check, keeping the documents true |
+
+On a team several developers run builds at once, each on their own branch. A build belongs to
+its owner: you work on, and ask sign-off from, the developer at the keyboard for their own builds,
+and leave a teammate's build — merged in from their branch — to them.
 
 The developer decides; you make deciding easy. Put choices to them as options with a
 recommendation and the trade-off, then build what they chose. They do only what needs a person —
@@ -46,11 +50,13 @@ project-specific one:
 | Category | Example | Lives in |
 |---|---|---|
 | Process | Scaffold a build, advance a phase, validate, report status | **These skills** |
-| Project facts | The stack, the test command, how to deploy, ground rules | **`docs/project.md`** |
+| Project facts | The stack, the test command, how a change reaches users and who does it, the team's branch and commit conventions, ground rules | **`docs/project.md`** |
 | Judgement | Must or Should, is this design sound, what to research | **Developer and agent** |
 
-Never put a test command, build command or deploy command in a skill. Read it with
-`pipeline project test`. If the brief does not record it, ask the developer and write it there.
+Never put a test command, build command, deploy command or team convention in a skill. Read it
+with `pipeline project <fact>`. If the brief does not record it, ask the developer and write it
+there. A step only a person can do is recorded as `manual: <who does what>`: you prepare it and
+verify it, and never try to do it yourself.
 
 ## Principles
 
@@ -94,20 +100,24 @@ either ends the session. Test offline behaviour with the application's own tools
 | 2 | `2-design` | `pipeline-design` | Evidence-backed design and a **feature plan** | Developer approves, including any revised MoSCoW |
 | 3 | `3-development` | `pipeline-develop` | **The accepted commit**, every Must with a real verdict | Developer accepts the build |
 | 4 | `4-review` | `pipeline-review` | Every document true to the build, a **final acceptance test**, **next steps** | Developer passes the final acceptance |
-| 5 | `5-publish` | `pipeline-publish` | A distributable at a version and stage — alpha, beta or full — or "nothing to publish yet" | Developer install-tests it; tags `build/<NN>-<slug>` and `v<version>` |
+| 5 | `5-publish` | `pipeline-publish` | The build delivered as the brief's `delivery` says — a distributable at a version and stage, or a deployment gone live — or "nothing to publish yet" | Developer install-tests or live-checks it; tags `build/<id>-<slug>`, and `v<version>` if there is one |
 
 Development is cycled — tests, implement, acceptance with the developer, triage the feedback,
 repeat — because running the thing finds what unit tests cannot, and those findings change the
 code. Sign-off is **not a phase**. It is the gate on every phase, run with `pipeline-signoff`.
 
-**Releasing is out of scope.** Publishing produces the distributable; putting it in front of the
-public is the developer's act. The dispatcher refuses phase names containing `release`.
+**Publishing is how a build reaches its users, and the brief says which way**
+(`pipeline project delivery`). A project that **distributes** publishes a package; putting it in
+front of the public is the developer's act, and the dispatcher refuses phase names containing
+`release`. A project that **deploys** publishes by going live, with the project's own publish
+step — often `manual:`, done by the developer, never by you.
 
 Keep builds and versions apart. A **build** is a unit of work, and its phase 3 deliverable is an
-*accepted commit*. A **version** is what users download and can contain several builds; its stage
-is **alpha** (developer testing; more builds required, not public), **beta** (public or
-third-party testing; mostly complete) or **full** (the public, final release; a new major
-version). Never call a build's accepted commit a beta.
+*accepted commit*. For a project that distributes, a **version** is what users download and can
+contain several builds; its stage is **alpha** (developer testing; more builds required, not
+public), **beta** (public or third-party testing; mostly complete) or **full** (the public, final
+release; a new major version). A deployed service usually has no version users see, and its
+builds record `version: none`. Never call a build's accepted commit a beta.
 
 Builds started under the earlier five-phase model (`3-implementation`, `4-testing`, `5-review`)
 are migrated by hand; builds on an older template format move across with `pipeline format`:
@@ -147,8 +157,9 @@ previous session that is not written down.
 
 ## Commits
 
-You make them, small and often, in caveman format: see **`pipeline-git`**. Every phase from
-development on is signed off against a commit, so its sign-off refuses a dirty tree.
+You make them, small and often, in the team's format — `pipeline project commits`, caveman when
+the brief records none: see **`pipeline-git`**. Every phase from development on is signed off
+against a commit, so its sign-off refuses a dirty tree.
 
 ## Never cross a gate on your own
 
@@ -194,8 +205,12 @@ every session that follows. Write it where it belongs and link to it.
 
 ## The state file
 
-`docs/development/<NN>-<slug>/0-build.md`. Read first, written continuously. Flat `key: value`
+`docs/development/<id>-<slug>/0-build.md`. Read first, written continuously. Flat `key: value`
 front matter, then prose for people. Full reference: [reference/state-file.md](reference/state-file.md).
+
+A build's id is `<INITIALS><YYMMDD>.<BRANCH>.<NN>` — `ST261019.master.01-save-management` —
+so two developers on two branches never take the same one, however they push. `pipeline new`
+allocates it; **never write or guess an id**. Builds named `NN-slug` before this keep their names.
 
 The one line that matters most is `next`. "Phase 2, in progress" tells a returning reader nothing.
 "The developer reviews the M4 split" tells them where to put their hands. Keep it true.
@@ -211,7 +226,8 @@ Full reference: [reference/dispatcher.md](reference/dispatcher.md).
 | Command | Use |
 |---|---|
 | `status [build]` | Where everything stands. Run first, always |
-| `new <slug> [--small] [--title "…"]` | Scaffold a build. Ask about size first |
+| `new <slug> [--small] [--title "…"]` | Scaffold a build, allocating its id and recording its owner. Ask about size first |
+| `id [--parse <build>]` | Preview the next build id, or name the parts of one |
 | `phase <name> [--reopen]` | Advance, and print the phase's model. Refuses unsigned predecessors; `--reopen` goes back, unsigning that phase and later ones |
 | `next "<text>"` | Set the immediate next action |
 | `signoff` | Record the developer's sign-off of the current phase |
@@ -221,8 +237,8 @@ Full reference: [reference/dispatcher.md](reference/dispatcher.md).
 | `abandon [build] [--dry-run] [--keep <path>]` | Stop a build for good: keep its documents, roll back its code. See `pipeline-abandon` |
 | `candidates [--all]` | Quote what the last finished build left: open Won't-haves, issues, next steps |
 | `format [build] [--upgrade] [--dry-run]` | Bring documents to the current templates' layout; `--upgrade` moves a build to the current format |
-| `project [fact]` | Read a project fact — `test`, `build`, `lint`, `deploy`, `publish`, `stack` |
-| `hook --install` | Install the sign-off gate (once per machine) |
+| `project [fact]` | Read a project fact — `stack`, `test`, `build`, `lint`, `delivery`, `deploy`, `publish`, `main`, `merge`, `commits` |
+| `hook --install` | Install the sign-off gate (once per machine; each developer on the team installs their own) |
 
 `check` is text matching, so documents must keep their shape: requirement rows start `| M1 |`,
 open questions are `O<n>`, acceptance rows start with the requirement id. The templates already do
@@ -254,9 +270,10 @@ Those are yours to catch.
 
 ## First run in a project
 
-A project pipeline has never seen needs setting up before build 01 can be scoped: the repository,
-the brief, the gate, and the choice of how small the first build should be. **`pipeline-init` owns
-that**, and it is the one skill that runs before `pipeline-requirements`.
+A project pipeline has never seen needs setting up before its first build can be scoped: the
+repository, the brief, the gate, and the choice of how small the first build should be.
+**`pipeline-init` owns that**, and it is the one skill that runs before
+`pipeline-requirements`.
 
 For an existing project that simply lacks a brief, `pipeline-docs project` is enough: read whatever
 documentation already exists — README, `docs/`, CONTRIBUTING — propose the brief from what you

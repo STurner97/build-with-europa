@@ -1,12 +1,12 @@
 ---
 name: pipeline-init
-description: The initial build — set a project up from nothing so pipeline can run in it, then scope build 01. Use when a developer brings an idea with no project behind it yet, when a repository is empty or has no docs/, when asked to "start a new project", "set this up", "begin from scratch", or when pipeline status reports no builds in a repo that has never used it. Establishes the repository, writes the project brief, offers the sign-off gate, and chooses the smallest first build. Use before pipeline-requirements on a project's first build.
+description: The initial build — set a project up from nothing so pipeline can run in it, then scope the first build. Use when a developer brings an idea with no project behind it yet, when a repository is empty or has no docs/, when asked to "start a new project", "set this up", "begin from scratch", or when pipeline status reports no builds in a repo that has never used it. Establishes the repository, writes the project brief, offers the sign-off gate, and chooses the smallest first build. Use before pipeline-requirements on a project's first build.
 ---
 
 # The initial build
 
 Everything pipeline needs in order to run, and the one decision a new project is most likely to get
-wrong: how big build 01 should be.
+wrong: how big the first build should be.
 
 **Load the `pipeline` skill first if you have not.** Then:
 
@@ -39,17 +39,25 @@ for the mechanics; what matters here is the conversation:
 - **Who is it for, and who runs it?** The answer shapes every later interface decision.
 - **Ground rules.** What must never be touched, what must keep working, what is off limits.
 - **Where does documentation live?** Decide now, link to it, and do not duplicate it later.
+- **How does a change reach its users, and who does it?** A package people install
+  (`distribute`), a service someone puts live (`deploy`), or nothing yet. Ask who runs each step:
+  a step only the developer can do — a production deploy the agent cannot reach — is recorded as
+  `manual: <who does what>`.
+- **Is this a team?** If others work in the repository: the branch that goes live (`main`), how
+  branches reach it (`merge`), and the team's commit convention (`commits`). Read `git log` and
+  the branch list first and propose what you see.
 
 **Leave the fact table honest.** `stack`, `test`, `build`, `deploy` are mostly dashes at this
-point, and a dash is correct. **Do not guess a stack here** — that is a design decision, taken in
-phase 2 with the developer, and writing it down now makes it look settled when it is not.
+point in a new project, and a dash is correct. **Do not guess a stack here** — that is a design
+decision, taken in phase 2 with the developer, and writing it down now makes it look settled
+when it is not.
 
 `check` verifies that every recorded command resolves, so an aspirational entry becomes a failing
 build. Record what is true today.
 
 ## 3. Offer the gate
 
-Once per machine, not once per project:
+Once per machine, not once per project — and on a team, once on each developer's machine:
 
 ```
 ~/.claude/skills/pipeline/scripts/pipeline hook --status
@@ -65,24 +73,26 @@ It affects every session on the machine, so it is the developer's call, not your
 ## 4. Choose the smallest first build
 
 The hardest and most valuable step. A new project arrives as a whole idea, and the instinct is to
-make build 01 the whole idea. Resist it.
+make the first build the whole idea. Resist it.
 
-**Build 01 is the thinnest feature that proves the idea is worth continuing.** Something that runs,
-that a person can see working, end to end — not a layer, not scaffolding, not "the data model".
+**The first build is the thinnest feature that proves the idea is worth continuing.** Something
+that runs, that a person can see working, end to end — not a layer, not scaffolding, not "the
+data model".
 
 Then name the rest. Walk the developer through the idea and split it:
 
-- What goes in build 01
-- What becomes build 02, 03, 04 — named, in the order they unblock each other
+- What goes in the first build
+- What becomes the second, third, fourth — named, in the order they unblock each other
 - What is not happening at all
 
-Everything outside build 01 goes into its **Won't-have list with a destination**. On a new project
-that list is long, and that is a sign the split is honest rather than a sign of trouble.
+Everything outside the first build goes into its **Won't-have list with a destination**. On a
+new project that list is long, and that is a sign the split is honest rather than a sign of
+trouble.
 
 Ask them directly: *if only one of these worked by the end of the week, which one?* The answer is
-usually build 01.
+usually the first build.
 
-## 5. Open build 01
+## 5. Open the first build
 
 Ask about size first — `small` for something genuinely minor, `standard` for anything with a
 design worth writing down. A project's first build is almost always `standard`.
@@ -90,6 +100,9 @@ design worth writing down. A project's first build is almost always `standard`.
 ```
 ~/.claude/skills/pipeline/scripts/pipeline new <slug> --title "…"
 ```
+
+It allocates the build's id from the developer's initials, today's date and the branch, and
+records them as its owner.
 
 Then hand over to **`pipeline-requirements`**, which takes the scope conversation from here.
 

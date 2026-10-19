@@ -1,8 +1,9 @@
 # The state file
 
-`docs/development/<NN>-<slug>/0-build.md`. One per build, never one per project — a project has
-many builds in flight. Named `0-` so it sorts above every phase document; the name is the
-instruction.
+`docs/development/<id>-<slug>/0-build.md`, where the id is `<INITIALS><YYMMDD>.<BRANCH>.<NN>`
+(see `pipeline id`; builds from before it are `<NN>-<slug>`). One per build, never one per
+project — a project has many builds in flight, often by several developers at once. Named `0-`
+so it sorts above every phase document; the name is the instruction.
 
 **A build is resumable when this file alone answers: what phase, what is next, what is
 unresolved.** If it cannot, it is wrong.
@@ -14,10 +15,11 @@ syntax, no quoting rules to get wrong. Lists are comma-separated on one line.
 
 ```markdown
 ---
-build: 01-save-management
+build: ST261007.master.01-save-management
 phase: 2-design
 status: awaiting-signoff
 size: standard
+owner: Alex Example
 format: 2
 signed_off: 1-requirements
 signed_off_by: 1-requirements=Alex Example
@@ -32,10 +34,11 @@ updated: 2026-10-07
 
 | Key | Required | Vocabulary | Notes |
 |---|---|---|---|
-| `build` | yes | `<NN>-<slug>` | Must equal the folder name |
+| `build` | yes | `<id>-<slug>`, or legacy `<NN>-<slug>` | Must equal the folder name. Allocated by `new`, never written by hand |
 | `phase` | yes | `1-requirements`, `2-design`, `3-development`, `4-review`, `5-publish` | The phase in progress, not the last completed |
 | `status` | yes | `in-progress`, `awaiting-signoff`, `blocked`, `signed-off`, `abandoned` | Describes the **current phase**, not the build |
 | `size` | yes | `small`, `standard` | Drives the size gate |
+| `owner` | no | a name | Written by `new` from `git config user.name`: the developer who drives the build and signs its gates. The hook and the build-guessing commands leave other owners' builds to them |
 | `format` | no | an integer | The template format the build was written to; absent means 1. Checks added in a later format apply only from that format on. `pipeline format --upgrade` moves a build |
 | `signed_off` | no | comma-separated phases | Recorded, not derived: sign-off is the developer's act |
 | `signed_off_by` | no | comma-separated `<phase>=<name>` | Written by `signoff` from `git config user.name`: which developer approved each phase, so prose never needs a name |
@@ -43,8 +46,8 @@ updated: 2026-10-07
 | `next` | yes | free text | One sentence, the immediate next action. The most valuable line in the file |
 | `blocked_on` | no | comma-separated `O<n>` | Each must exist in the body's open questions |
 | `forced` | no | comma-separated phases | Written only when `--force` skipped a gate. An audit trail of a shortcut |
-| `version` | no | e.g. `0.1.0-alpha`, or `none` | Planned in `2-design` (C23), confirmed in `5-publish`; tagged `v<version>` when the build completes. `none`: the build publishes nothing of its own |
-| `stage` | no | `alpha`, `beta`, `full` | The version's stage; not set for `none` |
+| `version` | no | e.g. `0.1.0-alpha`, or `none` | Planned in `2-design` (C23), confirmed in `5-publish`; tagged `v<version>` when the build completes. `none`: the build publishes nothing of its own — usual for a project that deploys |
+| `stage` | no | `alpha`, `beta`, `full` | A distributed version's stage; not set for `none`, nor for a project that deploys |
 | `reopened` | no | comma-separated phases | Written when `phase --reopen` went back to a phase. An audit trail of rework |
 | `rolled_back` | no | `<commit>..<commit>` | Written by `abandon`: the commit the code went back to and the build's last commit, from which anything rolled back can be recovered |
 | `accepted` | no | a commit id | Written by the `3-development` sign-off: the exact commit the developer accepted. `check` confirms it exists |

@@ -1,5 +1,9 @@
 ## Version numbering scheme
 
+<!-- The default scheme, for a project that distributes. A project that deploys a service usually
+     has no user-visible version: its builds record version: none, and this section says so, or
+     names the scheme it does use (a date, a release number). Either way the project owns it. -->
+
 A **version** is what people install. A **build** is a unit of development work. One version
 can contain several builds. A build that publishes nothing has no version of its own: its work
 goes out in the next version that is published.
@@ -35,7 +39,7 @@ The developer chooses it.
      (a manifest, an About screen, a --version flag, the distributable's name). -->
 
 Each published version is tagged `v<VERSION>` when its publish phase is signed off. Build tags
-(`build/<NN>-<slug>`) are separate. The state file of each build records `version:` and `stage:`,
+(`build/<id>-<slug>`) are separate. The state file of each build records `version:` and `stage:`,
 or `version: none` for a build that publishes nothing, so the table above can match versions to
 builds.
 

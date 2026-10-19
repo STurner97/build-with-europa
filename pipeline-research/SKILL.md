@@ -14,8 +14,9 @@ that holds and one that collapses in implementation is almost always a fact nobo
 
 ## The method
 
-**1. Turn the topic into a question with a yes or no.** "Save behaviour" cannot be researched.
-"Is the autosave interval read fresh every turn, or cached at startup?" can. If you cannot phrase
+**1. Turn the topic into a question with a yes or no.** "Caching" cannot be researched. "Does
+the API return a new ETag when an unchanged record is saved again?" can, and so can "Is the
+autosave interval read fresh each time, or cached at startup?" If you cannot phrase
 it as something an output would settle, it is a design question for the developer, not research.
 
 **2. Decide what output would settle it** before running anything. This stops you collecting

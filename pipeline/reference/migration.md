@@ -30,6 +30,18 @@ Before signing anything else off, add an `## Edit log` section with at least one
 each existing phase document, and the **Final acceptance** and **Next steps** sections to
 `4-review.md` (see the templates).
 
+## Composite build ids, owners and delivery
+
+No migration. New builds get a composite id (`ST261019.master.01-slug`) and an `owner:`; builds
+named `NN-slug` keep their names, tags and links, and are read as before. A build with no owner
+is held to the gate in every developer's sessions, as before.
+
+The brief gained `delivery`, `main`, `merge` and `commits` rows, all optional: a dash keeps the
+old behaviour. Publish's *Distributable*, *Install test* and *Withdrawing it* became *What was
+delivered*, *Delivery test* and *Rolling back*; `check` accepts either heading, and
+`pipeline format` renames them in place. C14's "command not found" is now C26, which the hook
+does not block on.
+
 ## Formats, and format 1 to 2
 
 A build's state file records the template **format** it was written to (`format:`; none means
@@ -39,7 +51,7 @@ moved on.
 
 Format 2 added: the requirement tables' **Accepted by** and **Agreed** columns (C22), the
 design's **Version** section and a planned `version:` (C23), the review's **Requirements met**
-table (C24) and the install test rows it owes publish (C25). It renamed *Slice plan* to
+table (C24) and the delivery test rows it owes publish (C25). It renamed *Slice plan* to
 *Feature plan* and *Slices* to *Features*.
 
 Moving a build across is a script, not hand work:

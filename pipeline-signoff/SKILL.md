@@ -5,7 +5,8 @@ description: The sign-off gate for every phase of a pipeline build — run it at
 
 # Sign-off — the gate on every phase
 
-Sign-off is not a phase. It is the gate on all five, and it belongs to the **developer**. Your job
+Sign-off is not a phase. It is the gate on all five, and it belongs to the **developer** — the
+build's owner, who signs every gate of their own build. Your job
 is to make the decision easy for them and to refuse to cross the gate without it.
 
 **Load the `pipeline` skill first if you have not.**
@@ -33,7 +34,7 @@ do: "The developer reviews the M4 split and the M8 tie-breaker", not "await revi
 | `2-design` | The design and its feature plan | Developer approves, including any revised MoSCoW |
 | `3-development` | **The accepted commit**, with every Must's acceptance verdict | Developer accepts the build: tests passing, manual checks recorded, clean tree |
 | `4-review` | Documents true to the build, project docs current, next steps written | Developer passes the **final acceptance test** on the reviewed commit |
-| `5-publish` | A distributable at a version and stage, or "nothing to publish yet" | Developer install-tests it; the build is tagged |
+| `5-publish` | The build delivered — a distributable at a version and stage, or a deployment gone live — or "nothing to publish yet" | Developer install-tests or live-checks it; the build is tagged |
 
 Summarise what changed, name the decisions they might disagree with, list anything recorded as not
 exercised or not proven, and state open questions as questions. **Ask rather than report.** A
@@ -50,7 +51,8 @@ likely to break.
 ```
 
 This refuses on any `check` failure, records the phase in `signed_off` and who signed it in
-`signed_off_by` (from `git config user.name`), and sets `next` to the phase that follows.
+`signed_off_by` (from `git config user.name`), and sets `next` to the phase that follows. If the
+signer is not the build's `owner:` it says so: ask whether the owner should be signing instead.
 Entering the next phase is a separate, deliberate step: `pipeline phase <name>`.
 
 **Then end the session.** Each phase runs in its own session on its own model (see `pipeline`,
@@ -101,7 +103,9 @@ commit the state file and index it rewrote.
 
 ## Completing a build
 
-The fifth sign-off, of `5-publish`, completes the build and creates the tag `build/<NN>-<slug>`,
-plus `v<version>` when a version was recorded (not for `version: none`). Tell the developer the
-tags and the push command `signoff` printed: `git push` alone sends no tags. Pushing them, and
+The fifth sign-off, of `5-publish`, completes the build and creates the tag `build/<id>-<slug>`,
+plus `v<version>` when a version was recorded (not for `version: none`). When the brief records a
+`main` branch and this is not it, it says so; tags belong on the commit that went live, so ask
+before going on. Tell the developer the tags and the push command `signoff` printed: `git push`
+alone sends no tags. Pushing them, and
 making a GitHub Release from the version tag, are the developer's acts; a tag is not a Release.

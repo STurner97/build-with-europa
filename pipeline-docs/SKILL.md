@@ -12,7 +12,7 @@ housekeeping — it is what makes the next build cheaper than this one.
 
 | Target | Use it when |
 |---|---|
-| `project` | Starting in a new repository, or a stack/test/build/lint/deploy fact changed |
+| `project` | Starting in a new repository, or a command, how a change reaches users, or a team convention changed |
 | `build` | A state file has drifted from what is actually true |
 | `decision` | Something was decided that must bind future work |
 | `index` | The development index or navigation looks stale |
@@ -31,22 +31,57 @@ established. Inference is guesswork in exactly the projects that are unusual.
 A project with none gets its first document. Never copy a paragraph that already exists somewhere
 the developer maintains.
 
-The fact table is read by `pipeline project <fact>`, so keep its row names and shape:
+The fact table is read by `pipeline project <fact>`, so keep its row names and shape. Two
+projects, to show the range — a command-line tool people install, and a web application a team
+deploys by hand:
 
 ```markdown
 | Fact | Value |
 |---|---|
-| stack | Java 8 agent, Python 3 CLI |
-| test | ./gradlew test |
-| build | ./build.sh |
-| lint | — |
-| deploy | ./deploy.sh staging |
+| stack | Python 3 CLI, SQLite |
+| test | make test |
+| build | make build |
+| lint | make lint |
+| delivery | distribute |
+| deploy | — |
+| publish | make dist |
+| main | — |
+| merge | — |
+| commits | — |
 | docs | [docs/](./) — read decisions-and-next-steps first |
 ```
 
-A dash means the project genuinely has none. `check` verifies that every recorded command still
-resolves, so **a stale brief fails the build** — which is deliberate, because a stale brief is
-worse than no brief.
+```markdown
+| Fact | Value |
+|---|---|
+| stack | ASP.NET MVC, SQL Server |
+| test | dotnet test |
+| build | dotnet build |
+| lint | — |
+| delivery | deploy |
+| deploy | manual: the developer publishes to the staging server |
+| publish | manual: the developer publishes to the live server |
+| main | master |
+| merge | merge |
+| commits | `<Project> - <Area> - <what changed>` |
+| docs | [README.md](../README.md) |
+```
+
+| Fact | Records |
+|---|---|
+| `delivery` | How a change reaches users: `distribute` (a package people install), `deploy` (a service someone puts live), or `none` yet |
+| `deploy` | How a build reaches a test or staging environment, for review |
+| `publish` | How the build is packaged, or put live |
+| `main` | The branch that goes live, so the agent never commits to it directly |
+| `merge` | `merge`, `squash` or `rebase` — how a build's branch reaches `main` |
+| `commits` | The team's commit convention, replacing caveman |
+
+A dash means the project genuinely has none. A step only a person can do is written
+`manual: <who does what>`: the agent prepares it and verifies it, and `check` does not look for
+it on the machine. `check` verifies that every other recorded command still resolves, so **a
+stale brief fails the build** — which is deliberate, because a stale brief is worse than no
+brief. Ask who does each step, not just what it is: on a team, the answer to "can the agent
+deploy this?" is often no.
 
 Everything around the table is prose for people: what the project is, its ground rules, what must
 not be touched.

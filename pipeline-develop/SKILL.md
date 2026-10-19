@@ -29,7 +29,8 @@ You are this phase's agent, on Sonnet: the skill pins it for the turn it loads, 
 developer should switch the session with `/model sonnet` for the phase.
 
 Never hand the developer a script to run and paste back. Run it yourself and tell them the exact
-moment you need them: "press Next Turn four times and tell me when you're on 307".
+moment you need them: "submit the order form twice and tell me what the banner says", or
+"press Next four times and tell me which screen you're on".
 
 ## Before the first cycle
 
@@ -64,10 +65,12 @@ do not control, honour the design's seam: the adapter stays thin and gets a manu
 When a test fails, decide which is wrong before touching either. A wrong expectation is fixed in
 the test, and the development document says so; a wrong behaviour is fixed in the code.
 
-**Protect the developer's data.** Acceptance runs on the developer's real system, so a command
-that deletes or overwrites — a limit that evicts, a restore that replaces, a cleanup — runs on
-throwaway data made for the test, or after a backup you have taken and named. Say which before
-you run it. A test that destroys the data it was meant to protect has cost more than the bug.
+**Protect the developer's data.** Acceptance runs on a real system — the developer's own, or a
+test environment teammates share — so a command that deletes or overwrites — a limit that
+evicts, a restore that replaces, a cleanup — runs on throwaway data made for the test, or after
+a backup you have taken and named. Say which before you run it. On a shared environment, other
+people's data is never throwaway. A test that destroys the data it was meant to protect has cost
+more than the bug.
 
 **3. Acceptance with the developer.** Run the feature for real. You drive: build it, start it, issue
 every command, read every result. The developer does the human parts and tells you what they see.
@@ -90,7 +93,7 @@ Ask, with a recommendation; the developer chooses. If the answer is not availabl
 `O<n>` and carry on with everything that does not depend on it.
 
 **5. Commit and repeat.** Commit each green step as you go, per `pipeline-git` — small, frequent,
-caveman format. Then the next feature, or the same one if acceptance failed.
+in the team's commit format. Then the next feature, or the same one if acceptance failed.
 
 ## Keep the documents true, not long
 
