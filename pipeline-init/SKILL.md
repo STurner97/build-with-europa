@@ -55,6 +55,10 @@ when it is not.
 `check` verifies that every recorded command resolves, so an aspirational entry becomes a failing
 build. Record what is true today.
 
+**On a team, the brief reaches the main branch before anyone starts a build.** `pipeline new`
+scaffolds a brief where there is none, so two developers starting builds on separate branches
+each write one, and the merge conflicts. Commit the brief, and have it merged, first.
+
 ## 3. Offer the gate
 
 Once per machine, not once per project — and on a team, once on each developer's machine:
