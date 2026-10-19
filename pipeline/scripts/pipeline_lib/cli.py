@@ -8,11 +8,13 @@ a worse agent, not a better script.
 
 import sys
 
-from . import (cmd_abandon, cmd_candidates, cmd_check, cmd_evidence, cmd_format, cmd_hook, cmd_index,
-               cmd_new, cmd_next, cmd_phase, cmd_project, cmd_signoff, cmd_status, layout, state)
+from . import (cmd_abandon, cmd_candidates, cmd_check, cmd_evidence, cmd_format, cmd_hook, cmd_id,
+               cmd_index, cmd_new, cmd_next, cmd_phase, cmd_project, cmd_signoff, cmd_status,
+               layout, state)
 
 COMMANDS = {
     "new": (cmd_new, "scaffold a build, before anything else happens"),
+    "id": (cmd_id, "preview the id the next build would get, or parse an existing one"),
     "status": (cmd_status, "where every build stands, and what is next"),
     "phase": (cmd_phase, "advance to a phase, refusing unsigned shortcuts"),
     "next": (cmd_next, "set the immediate next action"),

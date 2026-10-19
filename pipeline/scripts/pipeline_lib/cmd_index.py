@@ -7,7 +7,7 @@ Only fenced generated regions are rewritten, so nothing anyone wrote is touched.
 import os
 import subprocess
 
-from . import cmd_check, docs, layout, model, state
+from . import build_id, cmd_check, docs, layout, model, state
 
 SKELETON = """# Development
 
@@ -131,7 +131,7 @@ def _versions_table(root, builds, states):
         fm, _ = states[build]
         if fm.get("status") == "abandoned":
             continue  # never goes out in a version
-        waiting.append("[%s](%s/0-build.md)" % (build.split("-")[0], build))
+        waiting.append("[%s](%s/0-build.md)" % (build_id.parse(build)[0], build))
         version = _version(fm)
         if not version:
             continue
@@ -190,7 +190,7 @@ def _by_phase(root, builds, states):
                 continue
             if os.path.exists(layout.phase_path(root, build, phase)):
                 mark = " ✓" if phase in fm.get("signed_off", []) else ""
-                links.append("[%s](%s/%s.md)%s" % (build.split("-")[0], build, phase, mark))
+                links.append("[%s](%s/%s.md)%s" % (build_id.parse(build)[0], build, phase, mark))
         lines.append("- %s — %s" % (model.PHASE_TITLES[phase], " · ".join(links) or "none yet"))
     lines += ["", "✓ marks a phase the developer has signed off."]
     return lines

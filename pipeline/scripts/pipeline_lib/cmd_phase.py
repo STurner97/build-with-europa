@@ -2,7 +2,7 @@
 
 import os
 
-from . import cmd_index, cmd_new, docs, layout, model, state
+from . import build_id, cmd_index, cmd_new, docs, layout, model, state
 
 
 def run(args, out):
@@ -76,7 +76,7 @@ def run(args, out):
     if small:
         out.say("size is small: no phase document, everything stays in 0-build.md")
     elif not os.path.exists(doc):
-        text = docs.template("%s.md" % target, {"NN": build.split("-")[0]})
+        text = docs.template("%s.md" % target, {"ID": build_id.parse(build)[0]})
         nav = docs.nav(root, build, target, fm, body)
         text, _ = docs.replace_region(text, docs.NAV_OPEN, docs.NAV_CLOSE, nav)
         with open(doc, "w", encoding="utf-8") as fh:

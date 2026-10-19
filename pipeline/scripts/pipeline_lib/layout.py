@@ -5,10 +5,9 @@ filenames and nothing has to compute a path to reach them.
 """
 
 import os
-import re
 import subprocess
 
-BUILD_RE = re.compile(r"^(\d{2})-([a-z0-9]+(?:-[a-z0-9]+)*)$")
+from . import build_id
 
 
 class LayoutError(Exception):
@@ -66,17 +65,20 @@ def phase_path(root, build, phase):
 
 
 def builds(root):
-    """Every build id, ordered by number."""
+    """Every build folder name, oldest first."""
     dev = dev_root(root)
     if not os.path.isdir(dev):
         return []
-    found = [n for n in os.listdir(dev) if BUILD_RE.match(n) and os.path.isdir(os.path.join(dev, n))]
-    return sorted(found)
+    found = [n for n in os.listdir(dev)
+             if build_id.is_build(n) and os.path.isdir(os.path.join(dev, n))]
+    return sorted(found, key=build_id.sort_key)
 
 
-def next_number(root):
-    existing = [int(BUILD_RE.match(b).group(1)) for b in builds(root)]
-    return "%02d" % (max(existing) + 1 if existing else 1)
+def current_user(root):
+    """Who is at the keyboard, as git knows them. A build's owner is recorded the same way."""
+    found = subprocess.run(["git", "-C", root, "config", "user.name"],
+                           capture_output=True, text=True)
+    return found.stdout.strip().replace(",", " ")
 
 
 def has_builds(root):
@@ -85,16 +87,18 @@ def has_builds(root):
 
 
 def current_build(root, start=None):
-    """The build being worked on: the one the cwd sits in, else the only unfinished one."""
+    """The build being worked on: the one the cwd sits in, else the only unfinished one -- or,
+    with teammates' builds merged in, the only unfinished one this developer owns."""
     start = os.path.abspath(start or os.getcwd())
     dev = os.path.abspath(dev_root(root))
     if start.startswith(dev + os.sep):
         name = start[len(dev) + 1:].split(os.sep)[0]
-        if BUILD_RE.match(name):
+        if build_id.is_build(name):
             return name
 
     from . import model, state
-    live = []
+    live, mine = [], []
+    me = current_user(root)
     for build in builds(root):
         try:
             fm, _ = state.read(state_path(root, build))
@@ -105,8 +109,12 @@ def current_build(root, start=None):
         finished = all(p in fm.get("signed_off", []) for p in model.PHASES)
         if not finished and fm.get("status") != "abandoned":
             live.append(build)
+            if me and fm.get("owner") == me:
+                mine.append(build)
     if len(live) == 1:
         return live[0]
+    if len(mine) == 1:
+        return mine[0]
     if not live:
         done = builds(root)
         if done:

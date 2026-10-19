@@ -3,7 +3,7 @@
 import os
 import re
 
-from . import cmd_index, docs, layout, model, state
+from . import build_id, cmd_index, docs, layout, model, state
 
 SLUG_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 
@@ -23,13 +23,13 @@ def run(args, out):
         return 1
 
     root = layout.repo_root()
-    for existing in layout.builds(root):
-        if existing.split("-", 1)[1] == slug:
-            out.fail("a build with that slug already exists: %s" % existing)
-            return 1
-
-    number = layout.next_number(root)
-    build = "%s-%s" % (number, slug)
+    # The id alone is unique, so two developers may both pick a slug like login-page.
+    try:
+        ident = build_id.next_id(root, layout.builds(root))
+    except build_id.IdError as exc:
+        out.fail(str(exc))
+        return 1
+    build = "%s-%s" % (ident, slug)
     folder = layout.build_dir(root, build)
     os.makedirs(folder, exist_ok=True)
 
@@ -40,7 +40,7 @@ def run(args, out):
 
     text = docs.template("0-build.md", {
         "BUILD": build,
-        "NN": number,
+        "ID": ident,
         "TITLE": title,
         "SIZE": "small" if small else "standard",
         "FORMAT": str(model.FORMAT),
@@ -48,6 +48,13 @@ def run(args, out):
         "NEXT": "scope the build with the developer",
         "DATE": state.today(),
     })
+    owner = layout.current_user(root)
+    if owner:
+        # the developer who drives the build and signs its gates; the hook and current_build use
+        # it to leave teammates' builds to their owners
+        fm, body = state.parse(text)
+        fm["owner"] = owner
+        text = state.render(fm, body)
     with open(path, "w", encoding="utf-8") as fh:
         fh.write(text)
 

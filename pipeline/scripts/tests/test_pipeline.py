@@ -3,6 +3,7 @@
 Each test builds a throwaway git repo, so nothing here touches a real project.
 """
 
+import datetime
 import io
 import os
 import subprocess
@@ -12,14 +13,19 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
-from pipeline_lib import cli, layout, state  # noqa: E402
+from pipeline_lib import build_id, cli, layout, state  # noqa: E402
 
-REQS = "docs/development/01-thing/1-requirements.md"
-DESIGN = "docs/development/01-thing/2-design.md"
-DEV = "docs/development/01-thing/3-development.md"
-REVIEW = "docs/development/01-thing/4-review.md"
-PUBLISH = "docs/development/01-thing/5-publish.md"
-STATE = "docs/development/01-thing/0-build.md"
+# Base.setUp makes the user "t" on branch main, so the first build of the day is T<YYMMDD>.main.01
+TODAY = datetime.date.today().strftime("%y%m%d")
+ID = "T%s.main.01" % TODAY
+ID2 = "T%s.main.02" % TODAY
+BUILD = ID + "-thing"
+REQS = "docs/development/%s/1-requirements.md" % BUILD
+DESIGN = "docs/development/%s/2-design.md" % BUILD
+DEV = "docs/development/%s/3-development.md" % BUILD
+REVIEW = "docs/development/%s/4-review.md" % BUILD
+PUBLISH = "docs/development/%s/5-publish.md" % BUILD
+STATE = "docs/development/%s/0-build.md" % BUILD
 VERSIONS = "docs/development/VERSIONS.md"
 
 
@@ -29,7 +35,7 @@ class Base(unittest.TestCase):
         self.addCleanup(self._cleanup)
         self.prev = os.getcwd()
         os.chdir(self.tmp)
-        subprocess.run(["git", "init", "-q", "."], check=True)
+        subprocess.run(["git", "init", "-q", "-b", "main", "."], check=True)
         for key, value in (("user.email", "t@t"), ("user.name", "t")):
             subprocess.run(["git", "config", key, value], check=True)
 
@@ -148,13 +154,13 @@ class TestNew(Base):
         self.run_cmd("new", "first")
         self.run_cmd("new", "second")
         root = layout.repo_root()
-        self.assertEqual(layout.builds(root), ["01-first", "02-second"])
+        self.assertEqual(layout.builds(root), [ID + "-first", ID2 + "-second"])
 
-    def test_refuses_duplicate_slug(self):
+    def test_same_slug_gets_its_own_id(self):
         self.run_cmd("new", "thing")
-        code, text = self.run_cmd("new", "thing")
-        self.assertEqual(code, 1)
-        self.assertIn("already exists", text)
+        code, _ = self.run_cmd("new", "thing")
+        self.assertEqual(code, 0)
+        self.assertEqual(layout.builds(layout.repo_root()), [BUILD, ID2 + "-thing"])
 
     def test_refuses_bad_slug(self):
         code, text = self.run_cmd("new", "Not A Slug")
@@ -303,7 +309,7 @@ class TestCheck(Base):
 
     def test_c2_build_folder_mismatch(self):
         self.start()
-        self.patch(STATE, "build: 01-thing", "build: 09-other")
+        self.patch(STATE, "build: " + BUILD, "build: 09-other")
         self.assertIn("C2", self._codes())
 
     def test_c3_future_date(self):
@@ -516,7 +522,7 @@ class TestAccepted(Base):
         fm["accepted"] = "0" * 40
         state.write(STATE, fm, body)
         from pipeline_lib import cmd_check, layout
-        problems = cmd_check.bookkeeping_only(cmd_check.validate(layout.repo_root(), "01-thing"))
+        problems = cmd_check.bookkeeping_only(cmd_check.validate(layout.repo_root(), BUILD))
         self.assertIn("C18", [c for c, _ in problems])
 
 
@@ -546,7 +552,7 @@ class TestSignoff(Base):
         self.commit()
         code, text = self.run_cmd("signoff")
         self.assertEqual(code, 0, text)
-        self.assertIn("git push origin build/01-thing v0.1.0-alpha", text)
+        self.assertIn("git push origin build/" + BUILD + " v0.1.0-alpha", text)
         self.assertIn("not releases", text)
 
     def test_is_idempotent(self):
@@ -612,7 +618,7 @@ class TestSignoff(Base):
         code, text = self.run_cmd("signoff")
         self.assertEqual(code, 0, text)
         tags = subprocess.run(["git", "tag", "--list"], capture_output=True, text=True).stdout
-        self.assertIn("build/01-thing", tags)
+        self.assertIn("build/" + BUILD, tags)
 
 
 class TestEditLog(Base):
@@ -665,7 +671,7 @@ class TestReview(Base):
     def test_review_does_not_complete_the_build(self):
         self.through_review()
         tags = subprocess.run(["git", "tag", "--list"], capture_output=True, text=True).stdout
-        self.assertNotIn("build/01-thing", tags)
+        self.assertNotIn("build/" + BUILD, tags)
         fm, _ = state.read(STATE)
         self.assertEqual(fm["next"], "advance to 5-publish")
 
@@ -719,7 +725,7 @@ class TestPublish(Base):
         code, text = self.run_cmd("signoff")
         self.assertEqual(code, 0, text)
         tags = subprocess.run(["git", "tag", "--list"], capture_output=True, text=True).stdout
-        self.assertIn("build/01-thing", tags)
+        self.assertIn("build/" + BUILD, tags)
         self.assertNotIn("v", [t[0] for t in tags.split()])
 
     def test_a_project_that_publishes_needs_a_version_and_stage(self):
@@ -746,7 +752,7 @@ class TestPublish(Base):
         code, text = self.run_cmd("signoff")
         self.assertEqual(code, 0, text)
         tags = subprocess.run(["git", "tag", "--list"], capture_output=True, text=True).stdout
-        self.assertIn("build/01-thing", tags)
+        self.assertIn("build/" + BUILD, tags)
         self.assertIn("v0.1.0-alpha.1", tags)
 
     def test_c21_is_history_once_publish_is_signed_off(self):
@@ -824,9 +830,10 @@ class TestVersions(Base):
         self.run_cmd("new", "second")
         self.run_cmd("index")
         text = self.read(VERSIONS)
-        self.assertIn("| 0.1.0-alpha | alpha | [01](01-thing/0-build.md) | v0.1.0-alpha | "
-                      "published |", text)
-        self.assertIn("| — | — | [02](02-second/0-build.md) | — | not in a version yet |", text)
+        self.assertIn("| 0.1.0-alpha | alpha | [%s](%s/0-build.md) | v0.1.0-alpha | "
+                      "published |" % (ID, BUILD), text)
+        self.assertIn("| — | — | [%s](%s-second/0-build.md) | — | not in a version yet |"
+                      % (ID2, ID2), text)
         self.assertIn("## Version numbering scheme", text)
         self.patch(VERSIONS, "## Version numbering scheme", "## Our own scheme")
         self.run_cmd("index")
@@ -837,7 +844,7 @@ class TestVersions(Base):
         self.run_cmd("phase", "2-design")
         self.plan_version("0.2.0-beta", "beta")
         self.run_cmd("index")
-        self.assertIn("| 0.2.0-beta | beta | [01](01-thing/0-build.md) | — | planned | — |",
+        self.assertIn("| 0.2.0-beta | beta | [%s](%s/0-build.md) | — | planned | — |" % (ID, BUILD),
                       self.read(VERSIONS))
 
 
@@ -908,7 +915,7 @@ class TestFormat(Base):
         self.old_build()
         self.run_cmd("format")
         self.assertNotIn("format", state.read(STATE)[0])
-        self.assertIn("pipeline format 01-thing --upgrade", self.run_cmd("status")[1])
+        self.assertIn("pipeline format " + BUILD + " --upgrade", self.run_cmd("status")[1])
         self.run_cmd("format", "--upgrade")
         self.assertEqual(state.read(STATE)[0]["format"], str(model.FORMAT))
         self.assertNotIn("older format", self.run_cmd("status")[1])
@@ -1007,16 +1014,16 @@ class TestGateSeverity(Base):
         self.start()
         self.run_cmd("phase", "1-requirements")
         from pipeline_lib import cmd_check, layout
-        problems = cmd_check.validate(layout.repo_root(), "01-thing")
+        problems = cmd_check.validate(layout.repo_root(), BUILD)
         self.assertTrue(problems, "an unfilled requirements document should fail check")
         self.assertEqual(cmd_check.bookkeeping_only(problems), [],
                          "nothing about an unfilled document is bookkeeping drift")
 
     def test_real_drift_is_always_blocking(self):
         self.start()
-        self.patch(STATE, "build: 01-thing", "build: 09-wrong")
+        self.patch(STATE, "build: " + BUILD, "build: 09-wrong")
         from pipeline_lib import cmd_check, layout
-        problems = cmd_check.bookkeeping_only(cmd_check.validate(layout.repo_root(), "01-thing"))
+        problems = cmd_check.bookkeeping_only(cmd_check.validate(layout.repo_root(), BUILD))
         self.assertIn("C2", [c for c, _ in problems])
 
     def test_signoff_still_demands_completeness(self):
@@ -1101,7 +1108,7 @@ class TestAbandon(Base):
         self.publish_phase()
         self.commit()
         self.run_cmd("signoff")
-        code, text = self.run_cmd("abandon", "01-thing")
+        code, text = self.run_cmd("abandon", BUILD)
         self.assertEqual(code, 1)
         self.assertIn("complete", text)
 
@@ -1109,7 +1116,7 @@ class TestAbandon(Base):
         self.begin()
         self.run_cmd("abandon")
         self.commit()
-        code, text = self.run_cmd("abandon", "01-thing")
+        code, text = self.run_cmd("abandon", BUILD)
         self.assertEqual(code, 0)
         self.assertIn("already abandoned", text)
 
@@ -1120,28 +1127,28 @@ class TestAbandon(Base):
         self.patch(REQS, "| `make demo` | 2026-10-08 |", "| `make demo` | proposed |")
         self.commit()
         self.run_cmd("abandon")
-        code, text = self.run_cmd("check", "01-thing")
+        code, text = self.run_cmd("check", BUILD)
         self.assertEqual(code, 0, text)
 
     def test_drift_in_an_abandoned_build_still_fails_check(self):
         self.begin()
         self.run_cmd("abandon")
-        self.patch(STATE, "build: 01-thing", "build: 09-wrong")
-        code, text = self.run_cmd("check", "01-thing")
+        self.patch(STATE, "build: " + BUILD, "build: 09-wrong")
+        code, text = self.run_cmd("check", BUILD)
         self.assertIn("C2", text)
 
     def test_cannot_advance_or_sign_off_an_abandoned_build(self):
         self.begin()
         self.run_cmd("abandon")
-        self.assertEqual(self.run_cmd("phase", "2-design", "01-thing")[0], 1)
-        self.assertEqual(self.run_cmd("signoff", "01-thing")[0], 1)
+        self.assertEqual(self.run_cmd("phase", "2-design", BUILD)[0], 1)
+        self.assertEqual(self.run_cmd("signoff", BUILD)[0], 1)
 
     def test_an_abandoned_build_is_in_no_version(self):
         self.begin()
         self.run_cmd("abandon")
         self.run_cmd("index")
         if os.path.exists(VERSIONS):
-            self.assertNotIn("[01]", self.read(VERSIONS))
+            self.assertNotIn("[%s]" % ID, self.read(VERSIONS))
 
 
 class TestBrownfield(Base):
@@ -1151,7 +1158,7 @@ class TestBrownfield(Base):
         self.run_cmd("new", "thing")
         text = self.read("docs/development/README.md")
         self.assertIn("Team notes that must survive.", text)
-        self.assertIn("01-thing", text)
+        self.assertIn(BUILD, text)
 
     def test_existing_brief_is_not_overwritten(self):
         os.makedirs("docs", exist_ok=True)
@@ -1171,6 +1178,79 @@ class TestIdempotence(Base):
         dirty = subprocess.run(["git", "status", "--porcelain"],
                                capture_output=True, text=True).stdout.strip()
         self.assertEqual(dirty, "", "second run was not idempotent:\n%s" % dirty)
+
+
+class TestBuildId(Base):
+    def test_parses_both_forms(self):
+        self.assertEqual(build_id.parse("ST261019.dev-lewis.01-tutor-121"),
+                         ("ST261019.dev-lewis.01", "tutor-121"))
+        self.assertEqual(build_id.parse("01-thing"), ("01", "thing"))
+        self.assertIsNone(build_id.parse("thing"))
+
+    def test_branch_names_are_made_safe(self):
+        self.assertEqual(build_id.safe_branch("feature/X_y"), "feature-x-y")
+        self.assertEqual(build_id.safe_branch("Dev_Lewis--Tutor121"), "dev-lewis-tutor121")
+
+    def test_sorts_by_date_then_initials_with_legacy_first(self):
+        names = ["ZZ261020.main.01-b", "AA261021.main.01-c", "01-legacy",
+                 "ST261019.master.10-z", "ST261019.master.02-a"]
+        self.assertEqual(sorted(names, key=build_id.sort_key),
+                         ["01-legacy", "ST261019.master.02-a", "ST261019.master.10-z",
+                          "ZZ261020.main.01-b", "AA261021.main.01-c"])
+
+    def test_initials_come_from_the_name_unless_overridden(self):
+        subprocess.run(["git", "config", "user.name", "Scott Turner"], check=True)
+        self.assertEqual(build_id.initials(".")[0], "ST")
+        subprocess.run(["git", "config", "pipeline.initials", "stu"], check=True)
+        self.run_cmd("new", "thing")
+        self.assertEqual(layout.builds(layout.repo_root()), ["STU%s.main.01-thing" % TODAY])
+
+    def test_the_branch_is_part_of_the_id(self):
+        subprocess.run(["git", "checkout", "-q", "-b", "feature/Login_Page"], check=True)
+        self.run_cmd("new", "thing")
+        self.assertEqual(layout.builds(layout.repo_root()),
+                         ["T%s.feature-login-page.01-thing" % TODAY])
+
+    def test_detached_head_is_refused(self):
+        self.run_cmd("new", "thing")
+        self.commit()
+        subprocess.run(["git", "checkout", "-q", "--detach"], check=True)
+        code, text = self.run_cmd("new", "other")
+        self.assertEqual(code, 1)
+        self.assertIn("detached", text)
+
+    def test_id_previews_without_creating_anything(self):
+        code, text = self.run_cmd("id")
+        self.assertEqual(code, 0)
+        self.assertIn(ID, text)
+        self.assertEqual(layout.builds(layout.repo_root()), [])
+        self.run_cmd("new", "thing")
+        self.assertIn(ID2, self.run_cmd("id")[1])
+        self.assertIn("branch    main", self.run_cmd("id", "--parse", BUILD)[1])
+
+    def test_a_legacy_build_still_runs(self):
+        self.start()
+        os.rename(os.path.dirname(STATE), "docs/development/01-thing")
+        self.patch("docs/development/01-thing/0-build.md", "build: " + BUILD, "build: 01-thing")
+        self.assertIn("01-thing", self.run_cmd("status")[1])
+        self.assertEqual(self.run_cmd("phase", "1-requirements")[0], 0)
+        self.assertIn("# Build 01 ", self.read("docs/development/01-thing/1-requirements.md"))
+
+
+class TestOwner(Base):
+    def as_user(self, name):
+        subprocess.run(["git", "config", "user.name", name], check=True)
+
+    def test_new_records_the_owner(self):
+        self.start()
+        self.assertEqual(state.read(STATE)[0]["owner"], "t")
+
+    def test_current_build_prefers_my_own(self):
+        self.start()
+        self.as_user("Lewis Jones")
+        self.run_cmd("new", "theirs")
+        self.as_user("t")
+        self.assertEqual(layout.current_build(layout.repo_root()), BUILD)
 
 
 if __name__ == "__main__":

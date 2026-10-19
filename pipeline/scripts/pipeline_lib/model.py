@@ -47,7 +47,7 @@ STATUSES = ["in-progress", "awaiting-signoff", "blocked", "signed-off", "abandon
 SIZES = ["small", "standard"]
 
 REQUIRED_KEYS = ["build", "phase", "status", "size", "gate", "next", "updated"]
-OPTIONAL_KEYS = ["format", "signed_off", "signed_off_by", "blocked_on", "forced", "accepted",
+OPTIONAL_KEYS = ["owner", "format", "signed_off", "signed_off_by", "blocked_on", "forced", "accepted",
                  "reopened", "version", "stage", "rolled_back"]
 LIST_KEYS = ["signed_off", "signed_off_by", "blocked_on", "forced", "reopened"]
 

@@ -8,7 +8,7 @@ them and decides nothing. Every one still needs the developer's yes before it is
 import os
 import re
 
-from . import cmd_check, layout, model, state
+from . import build_id, cmd_check, layout, model, state
 
 # A Won't-have whose destination says it is settled is not a candidate.
 SETTLED = re.compile(r"^\W*(dropped|moved|outside this workflow|done)\b", re.I)
@@ -31,7 +31,7 @@ def run(args, out):
         return 0
 
     for build in sources:
-        number = build.split("-")[0]
+        number = build_id.parse(build)[0]
         out.say("from %s" % build)
         _wont_haves(root, build, number, out)
         _outside_issues(root, build, number, out)
