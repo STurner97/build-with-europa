@@ -56,7 +56,8 @@ signer is not the build's `owner:` it says so: ask whether the owner should be s
 Entering the next phase is a separate, deliberate step: `pipeline phase <name>`.
 
 **Then end the session.** Each phase runs in its own session on its own model (see `pipeline`,
-*Models per phase*). Ask the developer to commit the state file the sign-off rewrote, make sure `next` says exactly where
+*Models per phase*). Run `pipeline suggest`, give the developer the commit for the state file and index the sign-off
+rewrote, make sure `next` says exactly where
 to start, and tell the developer the command `pipeline signoff` printed —
 `claude --model sonnet` or `claude --model opus` — to open the next phase fresh.
 

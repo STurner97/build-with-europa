@@ -123,7 +123,8 @@ will do to accept it.
 ~/.claude/skills/pipeline/scripts/pipeline check
 ```
 
-Then set `status: awaiting-signoff` and walk the developer through the design — especially any
+Run `pipeline suggest` and give the developer the commit for the design documents (with
+`<what changed>` filled in). Then set `status: awaiting-signoff` and walk the developer through the design — especially any
 push-back, any stack choice, the feature plan and the version. Ask them the open questions rather
 than answering them yourself.
 

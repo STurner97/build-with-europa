@@ -570,6 +570,7 @@ class TestSignoff(Base):
         code, text = self.run_cmd("signoff")
         self.assertEqual(code, 1)
         self.assertIn("not clean", text)
+        self.assertIn("git add --", text)  # the refusal carries `pipeline suggest`'s output
         self.assertEqual(before, self.read(STATE), "a refused signoff must change nothing")
 
     def test_development_signoff_records_the_accepted_commit(self):
@@ -1409,6 +1410,119 @@ class TestTeam(Base):
         text = self.run_cmd("abandon", "--dry-run")[1]
         self.assertIn("shared    A src/added.py", text)
         self.assertIn("roll back M src/app.py", text)
+
+
+class TestSuggest(Base):
+    """`suggest` reads git and prints a commit for the developer to run; it never makes one."""
+
+    HISTORY = ["Jupiter - Metis - New message category", "Merge branch 'develop' into Dev-Lewis",
+               "Jupiter - StudentPortal - Update NEA Appeal form", "Add pipeline project doc",
+               "Jupiter - Student portal - update Appeals form", "Jupiter - Metis - BoT Patch"]
+
+    def history(self, subjects=None):
+        self.write("seed.txt", "seed\n")
+        for subject in (subjects or self.HISTORY)[::-1]:  # oldest first
+            subprocess.run(["git", "add", "-A"], check=True)
+            subprocess.run(["git", "commit", "-q", "--allow-empty", "-m", subject], check=True)
+
+    def write(self, path, text):
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        super().write(path, text)
+
+    def git_state(self):
+        log = subprocess.run(["git", "log", "--format=%H"], capture_output=True, text=True).stdout
+        status = subprocess.run(["git", "status", "--porcelain"], capture_output=True,
+                                text=True).stdout
+        staged = subprocess.run(["git", "diff", "--cached"], capture_output=True, text=True).stdout
+        return log, status, staged
+
+    def test_clean_tree_has_nothing_to_commit(self):
+        self.history()
+        code, text = self.run_cmd("suggest")
+        self.assertEqual(code, 0)
+        self.assertIn("nothing to commit", text)
+
+    def test_message_follows_the_history_and_names_the_app(self):
+        self.history()
+        self.write("Metis/Controllers/A.cs", "x\n")
+        self.write("StudentPortal/Views/B.cshtml", "y\n")
+        code, text = self.run_cmd("suggest")
+        self.assertEqual(code, 0)
+        self.assertIn("Jupiter - <App> - <what changed>", text)
+        self.assertIn("4 of the last 6 commits follow it", text)
+        self.assertIn("git commit -m 'Jupiter - Metis - <what changed>'", text)
+        # the history sometimes wrote "Student portal"; the commonest spelling wins
+        self.assertIn("git commit -m 'Jupiter - StudentPortal - <what changed>'", text)
+        self.assertIn("git add -- Metis/Controllers/A.cs", text)
+
+    def test_the_brief_wins_over_the_history(self):
+        self.history()
+        self.run_cmd("new", "thing")
+        self.patch("docs/project.md", "| commits | — |", "| commits | `[<Area>] <what changed>` |")
+        self.write("Metis/A.cs", "x\n")
+        text = self.run_cmd("suggest")[1]
+        self.assertIn("from the brief's `commits` fact", text)
+        self.assertIn("git commit -m '[Metis] <what changed>'", text)
+
+    def test_docs_code_and_other_builds_are_kept_apart(self):
+        self.history()
+        self.write("docs/development/%s/1-requirements.md" % BUILD, "mine\n")
+        self.write("docs/development/ZZ261020.main.01.theirs/0-build.md", "theirs\n")
+        self.write("docs/development/README.md", "index\n")
+        self.write("Ganymede/Lib.cs", "g\n")
+        self.write("Metis/Code.cs", "m\n")
+        os.makedirs("docs/development/%s" % BUILD, exist_ok=True)
+        text = self.run_cmd("suggest", "--build", BUILD)[1]
+        self.assertIn("commit 1 of 3: Ganymede", text)
+        self.assertIn("commit 2 of 3: Metis", text)
+        self.assertIn("commit 3 of 3: build documents", text)
+        self.assertIn("'Jupiter - Docs - <what changed>'", text)
+        self.assertIn("docs/development/README.md", text.split("commit 3 of 3")[1])
+        unclear = text.split("check before committing")[1]
+        self.assertIn("another build's documents", unclear)
+        self.assertIn("ZZ261020.main.01.theirs/0-build.md", unclear)
+
+    def test_run_time_output_is_listed_not_suggested(self):
+        self.history()
+        self.write("Metis/bin/Debug/x.dll", "bin\n")
+        self.write("Metis/Code.cs", "m\n")
+        text = self.run_cmd("suggest")[1]
+        head, tail = text.split("check before committing")
+        self.assertNotIn("bin/Debug", head)
+        self.assertIn("Metis/bin/Debug/x.dll", tail)
+
+    def test_no_history_falls_back_to_a_plain_subject(self):
+        self.write("a.txt", "a\n")
+        text = self.run_cmd("suggest")[1]
+        self.assertIn("no convention found in 0 commits", text)
+        self.assertIn("git commit -m '<what changed>'", text)
+
+    def test_all_lists_everything_in_one_commit(self):
+        self.history()
+        self.write("Metis/A.cs", "x\n")
+        self.write("Ganymede/B.cs", "y\n")
+        text = self.run_cmd("suggest", "--all")[1]
+        self.assertIn("commit 1 of 1", text)
+        self.assertNotIn("commit 2", text)
+
+    def test_suggesting_changes_nothing(self):
+        self.history()
+        self.write("Metis/A.cs", "x\n")
+        self.write("seed.txt", "edited\n")
+        before = self.git_state()
+        self.run_cmd("suggest")
+        self.run_cmd("suggest", "--all")
+        self.assertEqual(self.git_state(), before)
+
+    def test_git_is_only_read(self):
+        from pipeline_lib import gitread
+        for verb in ("commit", "add", "push", "tag", "reset", "checkout", "stash", "merge"):
+            with self.assertRaises(gitread.NotReadOnly):
+                gitread.read(".", verb)
+        with open(os.path.join(os.path.dirname(gitread.__file__), "cmd_suggest.py"),
+                  encoding="utf-8") as fh:
+            source = fh.read()
+        self.assertNotIn("subprocess", source)  # every git call goes through the allow-list
 
 
 if __name__ == "__main__":

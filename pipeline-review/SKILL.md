@@ -144,7 +144,8 @@ an order, with the reason — usually the riskiest unknown first. `check` requir
 ```
 
 Documents match reality, the project's docs are current, the final acceptance passed, the next
-steps are written. The developer commits — review is signed off against a commit — then put it
+steps are written. Run `pipeline suggest` and give the developer the commits (`<what changed>` filled in) —
+review is signed off against a commit, so it must be committed first — then put it
 to the developer. When they sign off, `pipeline signoff` records it and the build moves to
 **`5-publish`** (`pipeline-publish`), which completes and tags it.
 

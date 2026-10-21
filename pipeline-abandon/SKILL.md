@@ -86,13 +86,9 @@ tried and need no correcting.
 ```
 
 Then the developer commits the rollback, the state file and the record together, so the
-abandonment is one commit anyone can read or revert. Suggest this message; do not run it:
-
-```
-state: build <id> abandoned, code back to <short before>
-
-Why, in one line.
-```
+abandonment is one commit anyone can read or revert. Run `pipeline suggest --all` for the file list
+and give the developer the one commit, using the repo's message style with this as the subject's
+words: `build <id> abandoned, code back to <short before>`. Do not run it.
 
 **7. Tell the developer** what was rolled back, what was kept, the `rolled_back` range and how
 to recover a file from it, and that the next build is started with `pipeline new` (which allocates

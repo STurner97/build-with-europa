@@ -110,7 +110,8 @@ A requirements list where everything is a Must is a list that has not been prior
 ~/.claude/skills/pipeline/scripts/pipeline check
 ```
 
-Fix what it reports, then set `status: awaiting-signoff`, put the MoSCoW list in front of the
+Fix what it reports, run `pipeline suggest` and give the developer the commit for the documents
+(with `<what changed>` filled in), then set `status: awaiting-signoff`, put the MoSCoW list in front of the
 developer — **including the Won't-have list, read aloud, because that is the part people skip** —
 and ask them to agree it.
 

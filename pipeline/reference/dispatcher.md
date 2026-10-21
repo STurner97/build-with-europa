@@ -215,6 +215,34 @@ A command a person performs by hand is recorded as `manual: <who does what>` —
 `manual: the developer publishes to the live server`. No machine can run it, so C26 does not look
 for it, and the skills treat it as the developer's step: the agent prepares it and verifies it.
 
+### `suggest [--build <name>] [--all]`
+
+Prints the commits the developer should make, and makes none. It reads git only, through
+`gitread.py`, which refuses every subcommand but `status`, `log`, `diff` and `rev-parse`; a test
+tries `commit`, `add`, `push`, `tag`, `reset` and others against it.
+
+Output: the number of pending files; the **message style** and where it came from; up to three
+recent subjects as examples; then one suggested commit per concern, each with its files, a
+`git add -- <files>` line and a `git commit -m '<message>'` line. The words for what changed are
+left as `<what changed>` for the agent to write.
+
+- **Message style.** The brief's `commits` fact wins (the first backticked pattern in it, with
+  `<App>` or `<Area>` filled from the group). Otherwise it is learned from the last 30 non-merge
+  subjects: the commonest leading part, as `<prefix> - <App> - <what changed>`, used only when at
+  least half of them follow it, and printed with how many do. With no convention it falls back to
+  a plain `<what changed>` subject.
+- **Groups.** Files under `docs/development/` that belong to this build (or sit at its top
+  level, like the index) are one group labelled `Docs`; every other file groups by its top-level
+  folder, so a change to one application is never suggested together with another's. Which build
+  is "this build" is `--build`, else the current one.
+- **Listed, never suggested.** Run-time output (`bin`, `obj`, `node_modules`, `__pycache__`,
+  `*.log`, `*.db` and the like) and other builds' documents appear under "check before
+  committing".
+- `--all` prints one commit for everything pending. A clean tree prints "nothing to commit" and
+  exits 0.
+
+`signoff` runs the same output beneath its "working tree is not clean" refusal.
+
 ### `hook --install | --uninstall | --status`
 
 Registers the sign-off gate as a `Stop` hook in `~/.claude/settings.json`. Once per machine.

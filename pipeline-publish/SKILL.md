@@ -125,7 +125,7 @@ redeploy the previous commit and undo any data step.
 ~/.claude/skills/pipeline/scripts/pipeline check
 ```
 
-Ask the developer to commit, set `status: awaiting-signoff`, and put the version, release notes
+Run `pipeline suggest` and give the developer the commit, set `status: awaiting-signoff`, and put the version, release notes
 and delivery test results to the developer. When they sign off, `pipeline signoff` completes the
 build and tags `build/<id>.<slug>`, plus `v<version>` when a version was recorded. Tell the
-developer both tags and the push command it printed. The developer commits the state file it rewrites.
+developer both tags and the push command it printed. Run `pipeline suggest` again for the state file it rewrites.

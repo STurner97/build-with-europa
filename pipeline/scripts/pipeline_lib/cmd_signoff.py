@@ -6,7 +6,7 @@ structural instead of aspirational.
 
 import subprocess
 
-from . import cmd_check, cmd_index, cmd_new, layout, model, state
+from . import cmd_check, cmd_index, cmd_new, cmd_suggest, layout, model, state
 
 
 def run(args, out):
@@ -50,7 +50,9 @@ def run(args, out):
                      % ("complete the build" if would_complete else "sign off %s" % phase))
             for line in dirty.split("\n")[:10]:
                 out.fail("  %s" % line)
-            out.fail("nothing was recorded. Commit, then run signoff again")
+            out.fail("nothing was recorded. The developer commits, then run signoff again:")
+            out.fail("")
+            cmd_suggest.run(["--build", build], out)
             return 1
 
     signer = _signer(root)

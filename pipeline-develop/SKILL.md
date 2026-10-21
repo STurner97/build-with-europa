@@ -92,9 +92,10 @@ decides whether it is acceptable.
 Ask, with a recommendation; the developer chooses. If the answer is not available yet, record an
 `O<n>` and carry on with everything that does not depend on it.
 
-**5. Hand over and repeat.** The agent does not commit. At each green step, tell the developer what
-is ready to commit and suggest a message in the team's format. Then the next feature, or the same
-one if acceptance failed.
+**5. Hand over and repeat.** The agent does not commit. At each green step, run `pipeline suggest`
+and give the developer its commits with `<what changed>` filled in, then carry on to the next
+feature, or the same one if acceptance failed. Check its "check before committing" list: run-time
+output belongs in `.gitignore`, not in a commit.
 
 ## Keep the documents true, not long
 

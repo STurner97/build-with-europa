@@ -159,10 +159,15 @@ previous session that is not written down.
 
 **The agent never makes git commits** (decided 21 October 2026; to be revisited). Not for code,
 documents, the state file or the index, and not for a rollback. The developer commits. When work
-reaches a point that needs a commit, say so and name what is uncommitted: the files, and a
-suggested message in the team's format (`pipeline project commits`). Every phase from development
-on is signed off against a commit, so its sign-off refuses a dirty tree; ask the developer to
-commit, then run it again.
+reaches a point that needs a commit, run `pipeline suggest`. It only reads git, and prints one
+suggested commit per concern — the files, the `git add`, and a message in the repo's own style
+(the brief's `commits` fact, else learned from recent history). Replace `<what changed>` with a
+short, specific description in the same tense and casing as the examples it shows, then give the
+developer the result. Never run the `git add` or `git commit` it prints. Do it at these points:
+after the requirements and the design are written, at each green step in development, before
+asking for any sign-off, and after a sign-off rewrites the state file. Do not wait for the
+developer unless it is a gate. Every phase from development on is signed off against a commit,
+so its sign-off refuses a dirty tree, and the refusal carries the same suggestion.
 
 ## Never cross a gate on your own
 
@@ -242,6 +247,7 @@ Full reference: [reference/dispatcher.md](reference/dispatcher.md).
 | `candidates [--all]` | Quote what the last finished build left: open Won't-haves, issues, next steps |
 | `format [build] [--upgrade] [--dry-run]` | Bring documents to the current templates' layout; `--upgrade` moves a build to the current format |
 | `project [fact]` | Read a project fact — `stack`, `test`, `build`, `lint`, `delivery`, `deploy`, `publish`, `main`, `merge`, `commits` |
+| `suggest [--build <name>] [--all]` | Read-only: the files and a repo-styled message for each commit the developer should make. Never commits |
 | `hook --install` | Install the sign-off gate (once per machine; each developer on the team installs their own) |
 
 `check` is text matching, so documents must keep their shape: requirement rows start `| M1 |`,
