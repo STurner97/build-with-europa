@@ -92,8 +92,9 @@ decides whether it is acceptable.
 Ask, with a recommendation; the developer chooses. If the answer is not available yet, record an
 `O<n>` and carry on with everything that does not depend on it.
 
-**5. Commit and repeat.** Commit each green step as you go, per `pipeline-git` — small, frequent,
-in the team's commit format. Then the next feature, or the same one if acceptance failed.
+**5. Hand over and repeat.** The agent does not commit. At each green step, tell the developer what
+is ready to commit and suggest a message in the team's format. Then the next feature, or the same
+one if acceptance failed.
 
 ## Keep the documents true, not long
 
@@ -117,13 +118,13 @@ A watcher that polls every second logs failures, not polls.
 ## The gate: an accepted commit
 
 Every Must has a real verdict in the acceptance table, the tests pass, the manual checks are
-recorded, and the build is committed.
+recorded, and the developer has committed the build.
 
 **Look at `git status` before asking.** Anything the build generates at run time — data stores,
 caches, test output, bytecode — must be ignored, not committed. If the pending file count is far
 larger than the work, something is not ignored.
 
-You make the commits (`pipeline-git`); by the gate there should be nothing left to commit. Then:
+The developer makes the commits; by the gate there should be nothing left to commit. Then:
 
 ```
 ~/.claude/skills/pipeline/scripts/pipeline check

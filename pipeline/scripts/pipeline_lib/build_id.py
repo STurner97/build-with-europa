@@ -1,11 +1,13 @@
-"""Build ids: <INITIALS><YYMMDD>.<BRANCH>.<NN>, then -<slug>. Unique without coordination.
+"""Build names: <INITIALS><YYMMDD>.<BRANCH>.<NN>.<SLUG>. Unique without coordination.
+
+The id is the first four parts, <INITIALS><YYMMDD>.<BRANCH>.<NN>; documents and commits cite it.
 
 A sequential number cannot be made safe under git: two developers on two branches allocate the
 same one, and no scan can see a push that has not happened yet. Who, when and on which branch
 together can only collide with yourself, and a scan of your own folders rules that out.
 
-Builds named before this, `NN-slug`, are still read. They are never renamed: their tags and links
-already carry the old name.
+Two older forms are still read and never renamed, because their tags and links already carry the
+name: `<id>-<slug>` (a hyphen before the slug, used until 21 October 2026) and `NN-slug`.
 """
 
 import datetime
@@ -14,7 +16,8 @@ import subprocess
 import unicodedata
 
 SLUG = r"[a-z0-9]+(?:-[a-z0-9]+)*"
-COMPOSITE_RE = re.compile(r"^([A-Z]+)(\d{6})\.(%s)\.(\d{2,})-(%s)$" % (SLUG, SLUG))
+COMPOSITE_RE = re.compile(r"^([A-Z]+)(\d{6})\.(%s)\.(\d{2,})\.(%s)$" % (SLUG, SLUG))
+HYPHEN_RE = re.compile(r"^([A-Z]+)(\d{6})\.(%s)\.(\d{2,})-(%s)$" % (SLUG, SLUG))
 LEGACY_RE = re.compile(r"^(\d{2})-(%s)$" % SLUG)
 
 
@@ -22,13 +25,18 @@ class IdError(Exception):
     pass
 
 
+def _composite(name):
+    """The match for either composite form: groups are initials, date, branch, number, slug."""
+    return COMPOSITE_RE.match(name) or HYPHEN_RE.match(name)
+
+
 def is_build(name):
-    return bool(COMPOSITE_RE.match(name) or LEGACY_RE.match(name))
+    return bool(COMPOSITE_RE.match(name) or HYPHEN_RE.match(name) or LEGACY_RE.match(name))
 
 
 def parse(name):
     """(id, slug) for a build folder name, or None. The id is what documents and commits cite."""
-    match = COMPOSITE_RE.match(name)
+    match = _composite(name)
     if match:
         return "%s%s.%s.%s" % match.group(1, 2, 3, 4), match.group(5)
     match = LEGACY_RE.match(name)
@@ -39,7 +47,7 @@ def parse(name):
 
 def parts(name):
     """Every part of a build name, for `pipeline id --parse`."""
-    match = COMPOSITE_RE.match(name)
+    match = _composite(name)
     if match:
         return {"initials": match.group(1), "date": match.group(2), "branch": match.group(3),
                 "number": match.group(4), "slug": match.group(5)}
@@ -52,7 +60,7 @@ def parts(name):
 def sort_key(name):
     """Oldest first. Legacy numbers predate every composite id; composite ids order by date, then
     who, then branch, then number -- folder order is no longer chronological."""
-    match = COMPOSITE_RE.match(name)
+    match = _composite(name)
     if match:
         return (1, match.group(2), match.group(1), match.group(3), int(match.group(4)))
     match = LEGACY_RE.match(name)
@@ -104,7 +112,7 @@ def next_id(root, existing, today=None):
     prefix = "%s%s.%s." % (who, date_part(today), where)
     taken = []
     for name in existing:
-        match = COMPOSITE_RE.match(name)
+        match = _composite(name)
         if match and name.startswith(prefix):
             taken.append(int(match.group(4)))
     return "%s%02d" % (prefix, max(taken) + 1 if taken else 1)

@@ -100,7 +100,7 @@ either ends the session. Test offline behaviour with the application's own tools
 | 2 | `2-design` | `pipeline-design` | Evidence-backed design and a **feature plan** | Developer approves, including any revised MoSCoW |
 | 3 | `3-development` | `pipeline-develop` | **The accepted commit**, every Must with a real verdict | Developer accepts the build |
 | 4 | `4-review` | `pipeline-review` | Every document true to the build, a **final acceptance test**, **next steps** | Developer passes the final acceptance |
-| 5 | `5-publish` | `pipeline-publish` | The build delivered as the brief's `delivery` says — a distributable at a version and stage, or a deployment gone live — or "nothing to publish yet" | Developer install-tests or live-checks it; tags `build/<id>-<slug>`, and `v<version>` if there is one |
+| 5 | `5-publish` | `pipeline-publish` | The build delivered as the brief's `delivery` says — a distributable at a version and stage, or a deployment gone live — or "nothing to publish yet" | Developer install-tests or live-checks it; tags `build/<id>.<slug>`, and `v<version>` if there is one |
 
 Development is cycled — tests, implement, acceptance with the developer, triage the feedback,
 repeat — because running the thing finds what unit tests cannot, and those findings change the
@@ -157,9 +157,12 @@ previous session that is not written down.
 
 ## Commits
 
-You make them, small and often, in the team's format — `pipeline project commits`, caveman when
-the brief records none: see **`pipeline-git`**. Every phase from development on is signed off
-against a commit, so its sign-off refuses a dirty tree.
+**The agent never makes git commits** (decided 21 October 2026; to be revisited). Not for code,
+documents, the state file or the index, and not for a rollback. The developer commits. When work
+reaches a point that needs a commit, say so and name what is uncommitted: the files, and a
+suggested message in the team's format (`pipeline project commits`). Every phase from development
+on is signed off against a commit, so its sign-off refuses a dirty tree; ask the developer to
+commit, then run it again.
 
 ## Never cross a gate on your own
 
@@ -205,10 +208,11 @@ every session that follows. Write it where it belongs and link to it.
 
 ## The state file
 
-`docs/development/<id>-<slug>/0-build.md`. Read first, written continuously. Flat `key: value`
+`docs/development/<id>.<slug>/0-build.md`, where `<id>` is `<INITIALS><YYMMDD>.<BRANCH>.<NN>`
+(for example `ST261019.recognition.01.recognition`). Read first, written continuously. Flat `key: value`
 front matter, then prose for people. Full reference: [reference/state-file.md](reference/state-file.md).
 
-A build's id is `<INITIALS><YYMMDD>.<BRANCH>.<NN>` — `ST261019.master.01-save-management` —
+A build's id is `<INITIALS><YYMMDD>.<BRANCH>.<NN>` — `ST261019.master.01.save-management` —
 so two developers on two branches never take the same one, however they push. `pipeline new`
 allocates it; **never write or guess an id**. Builds named `NN-slug` before this keep their names.
 
@@ -260,7 +264,7 @@ Those are yours to catch.
   is shared by a team, and a name tells the next reader nothing. Who signed each phase off is
   recorded by `signoff` in the state file, not in prose.
 - Plain, concise English for anything read as prose: the problem, requirements, the design, *How
-  it works*, release notes. **Caveman** (as `pipeline-git` defines it) for the terse parts only:
+  it works*, release notes. **Caveman** (terse: drop articles and filler, keep the facts) for the terse parts only:
   edit-log lines, the state file's `next`, and feedback and triage rows.
 - A requirement row holds its current text. An amendment adds "(amended YYYY-MM-DD)" and puts
   the old wording and the reason in the edit log.

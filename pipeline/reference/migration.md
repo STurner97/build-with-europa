@@ -32,7 +32,7 @@ each existing phase document, and the **Final acceptance** and **Next steps** se
 
 ## Composite build ids, owners and delivery
 
-No migration. New builds get a composite id (`ST261019.master.01-slug`) and an `owner:`; builds
+No migration. New builds get a composite id (`ST261019.master.01.slug`) and an `owner:`; builds
 named `NN-slug` keep their names, tags and links, and are read as before. A build with no owner
 is held to the gate in every developer's sessions, as before.
 

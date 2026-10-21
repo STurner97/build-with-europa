@@ -56,7 +56,7 @@ signer is not the build's `owner:` it says so: ask whether the owner should be s
 Entering the next phase is a separate, deliberate step: `pipeline phase <name>`.
 
 **Then end the session.** Each phase runs in its own session on its own model (see `pipeline`,
-*Models per phase*). Commit the state file the sign-off rewrote, make sure `next` says exactly where
+*Models per phase*). Ask the developer to commit the state file the sign-off rewrote, make sure `next` says exactly where
 to start, and tell the developer the command `pipeline signoff` printed —
 `claude --model sonnet` or `claude --model opus` — to open the next phase fresh.
 
@@ -76,14 +76,14 @@ part?" Approval never carries forward from one phase to the next.
 
 Signing off `3-development` records the commit at `HEAD` as `accepted:` in the state file — the
 exact code the developer accepted. It refuses on a dirty working tree, because code nobody can
-check out again was not really accepted. Commit first; the developer agrees the commits.
+check out again was not really accepted. The developer commits.
 
 It is deliberately not called a beta. Alpha, beta and full are stages of a released version, and a
 version can contain several builds; a build accepted while the project is still in alpha is not a
 beta of anything.
 
-The state file itself changes when the sign-off is recorded. Commit that change afterwards;
-`accepted:` still names the accepted code.
+The state file itself changes when the sign-off is recorded. The developer commits that change
+afterwards; `accepted:` still names the accepted code.
 
 ## When they do not approve
 
@@ -98,12 +98,12 @@ refuses to advance a blocked build, which is the point.
 ## Commits and the clean tree
 
 Development, review and publish are signed off against a commit, so their sign-offs refuse a dirty
-tree and record nothing. Commit first, per `pipeline-git`, then run it again. After every sign-off,
-commit the state file and index it rewrote.
+tree and record nothing. Ask the developer to commit, then run it again. The agent does not commit. After every
+sign-off, ask the developer to commit the state file and index it rewrote.
 
 ## Completing a build
 
-The fifth sign-off, of `5-publish`, completes the build and creates the tag `build/<id>-<slug>`,
+The fifth sign-off, of `5-publish`, completes the build and creates the tag `build/<id>.<slug>`,
 plus `v<version>` when a version was recorded (not for `version: none`). When the brief records a
 `main` branch and this is not it, it says so; tags belong on the commit that went live, so ask
 before going on. Tell the developer the tags and the push command `signoff` printed: `git push`

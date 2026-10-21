@@ -27,8 +27,7 @@ What abandoning does:
 ## The sequence
 
 **1. Commit first.** `abandon` refuses a dirty tree, so uncommitted work is never mixed into the
-rollback. Commit it (per `pipeline-git`) — it stays recoverable in history — or ask the developer
-whether to stash it.
+rollback. Ask the developer to commit it — it stays recoverable in history — or to stash it.
 
 **2. Show the plan before anything changes.**
 
@@ -80,14 +79,14 @@ fact in `docs/project.md`, a recorded decision. Search for the names, commands a
 build introduced and fix each one, as review would. The build's own documents describe what was
 tried and need no correcting.
 
-**6. Check and commit, once.**
+**6. Check, then the developer commits, once.**
 
 ```
 ~/.claude/skills/pipeline/scripts/pipeline check
 ```
 
-Then commit the rollback, the state file and the record together, so the abandonment is one
-commit anyone can read or revert:
+Then the developer commits the rollback, the state file and the record together, so the
+abandonment is one commit anyone can read or revert. Suggest this message; do not run it:
 
 ```
 state: build <id> abandoned, code back to <short before>

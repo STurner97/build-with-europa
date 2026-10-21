@@ -19,7 +19,7 @@ from pipeline_lib import build_id, cli, layout, state  # noqa: E402
 TODAY = datetime.date.today().strftime("%y%m%d")
 ID = "T%s.main.01" % TODAY
 ID2 = "T%s.main.02" % TODAY
-BUILD = ID + "-thing"
+BUILD = ID + ".thing"
 REQS = "docs/development/%s/1-requirements.md" % BUILD
 DESIGN = "docs/development/%s/2-design.md" % BUILD
 DEV = "docs/development/%s/3-development.md" % BUILD
@@ -154,13 +154,13 @@ class TestNew(Base):
         self.run_cmd("new", "first")
         self.run_cmd("new", "second")
         root = layout.repo_root()
-        self.assertEqual(layout.builds(root), [ID + "-first", ID2 + "-second"])
+        self.assertEqual(layout.builds(root), [ID + ".first", ID2 + ".second"])
 
     def test_same_slug_gets_its_own_id(self):
         self.run_cmd("new", "thing")
         code, _ = self.run_cmd("new", "thing")
         self.assertEqual(code, 0)
-        self.assertEqual(layout.builds(layout.repo_root()), [BUILD, ID2 + "-thing"])
+        self.assertEqual(layout.builds(layout.repo_root()), [BUILD, ID2 + ".thing"])
 
     def test_refuses_bad_slug(self):
         code, text = self.run_cmd("new", "Not A Slug")
@@ -832,7 +832,7 @@ class TestVersions(Base):
         text = self.read(VERSIONS)
         self.assertIn("| 0.1.0-alpha | alpha | [%s](%s/0-build.md) | v0.1.0-alpha | "
                       "published |" % (ID, BUILD), text)
-        self.assertIn("| — | — | [%s](%s-second/0-build.md) | — | not in a version yet |"
+        self.assertIn("| — | — | [%s](%s.second/0-build.md) | — | not in a version yet |"
                       % (ID2, ID2), text)
         self.assertIn("## Version numbering scheme", text)
         self.patch(VERSIONS, "## Version numbering scheme", "## Our own scheme")
@@ -1182,9 +1182,12 @@ class TestIdempotence(Base):
 
 class TestBuildId(Base):
     def test_parses_both_forms(self):
-        self.assertEqual(build_id.parse("ST261019.dev-lewis.01-tutor-121"),
+        self.assertEqual(build_id.parse("ST261019.dev-lewis.01.tutor-121"),
                          ("ST261019.dev-lewis.01", "tutor-121"))
         self.assertEqual(build_id.parse("01-thing"), ("01", "thing"))
+        # the hyphen form used until 21 October 2026 is still read, never renamed
+        self.assertEqual(build_id.parse("ST261019.recognition.01-recognition"),
+                         ("ST261019.recognition.01", "recognition"))
         self.assertIsNone(build_id.parse("thing"))
 
     def test_branch_names_are_made_safe(self):
@@ -1192,24 +1195,24 @@ class TestBuildId(Base):
         self.assertEqual(build_id.safe_branch("Dev_Lewis--Tutor121"), "dev-lewis-tutor121")
 
     def test_sorts_by_date_then_initials_with_legacy_first(self):
-        names = ["ZZ261020.main.01-b", "AA261021.main.01-c", "01-legacy",
-                 "ST261019.master.10-z", "ST261019.master.02-a"]
+        names = ["ZZ261020.main.01.b", "AA261021.main.01.c", "01-legacy",
+                 "ST261019.master.10.z", "ST261019.master.02-a"]
         self.assertEqual(sorted(names, key=build_id.sort_key),
-                         ["01-legacy", "ST261019.master.02-a", "ST261019.master.10-z",
-                          "ZZ261020.main.01-b", "AA261021.main.01-c"])
+                         ["01-legacy", "ST261019.master.02-a", "ST261019.master.10.z",
+                          "ZZ261020.main.01.b", "AA261021.main.01.c"])
 
     def test_initials_come_from_the_name_unless_overridden(self):
         subprocess.run(["git", "config", "user.name", "Scott Turner"], check=True)
         self.assertEqual(build_id.initials(".")[0], "ST")
         subprocess.run(["git", "config", "pipeline.initials", "stu"], check=True)
         self.run_cmd("new", "thing")
-        self.assertEqual(layout.builds(layout.repo_root()), ["STU%s.main.01-thing" % TODAY])
+        self.assertEqual(layout.builds(layout.repo_root()), ["STU%s.main.01.thing" % TODAY])
 
     def test_the_branch_is_part_of_the_id(self):
         subprocess.run(["git", "checkout", "-q", "-b", "feature/Login_Page"], check=True)
         self.run_cmd("new", "thing")
         self.assertEqual(layout.builds(layout.repo_root()),
-                         ["T%s.feature-login-page.01-thing" % TODAY])
+                         ["T%s.feature-login-page.01.thing" % TODAY])
 
     def test_detached_head_is_refused(self):
         self.run_cmd("new", "thing")
@@ -1334,7 +1337,7 @@ class TestTeam(Base):
         self.as_user("Lewis Jones")
         self.run_cmd("new", "theirs")
         root = layout.repo_root()
-        theirs = [b for b in layout.builds(root) if b.endswith("-theirs")][0]
+        theirs = [b for b in layout.builds(root) if b.endswith(".theirs")][0]
         self.patch(layout.state_path(root, theirs), "build: " + theirs, "build: 09-wrong")
         self.assertEqual(cmd_check.gate(root, "t"), [])
         self.assertIn(theirs, [b for b, _, _ in cmd_check.gate(root, "Lewis Jones")])

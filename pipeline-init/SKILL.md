@@ -57,7 +57,7 @@ build. Record what is true today.
 
 **On a team, the brief reaches the main branch before anyone starts a build.** `pipeline new`
 scaffolds a brief where there is none, so two developers starting builds on separate branches
-each write one, and the merge conflicts. Commit the brief, and have it merged, first.
+each write one, and the merge conflicts. The developer commits the brief, and has it merged, first.
 
 ## 3. Offer the gate
 

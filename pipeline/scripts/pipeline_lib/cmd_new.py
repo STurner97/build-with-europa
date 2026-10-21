@@ -29,7 +29,7 @@ def run(args, out):
     except build_id.IdError as exc:
         out.fail(str(exc))
         return 1
-    build = "%s-%s" % (ident, slug)
+    build = "%s.%s" % (ident, slug)
     folder = layout.build_dir(root, build)
     os.makedirs(folder, exist_ok=True)
 

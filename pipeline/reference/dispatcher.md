@@ -16,7 +16,7 @@ agent, not a better script.
 
 ### `new <slug> [--small] [--title "Human title"]`
 
-Allocates the build's id, creates the folder `<id>-<slug>` and its state file at
+Allocates the build's id, creates the folder `<id>.<slug>` and its state file at
 `phase: 1-requirements` with `owner:` from `git config user.name`, scaffolds `docs/project.md`
 if the project has no brief, and regenerates the index.
 
@@ -26,7 +26,7 @@ if the project has no brief, and regenerates the index.
 
 Read-only. Prints the id `new` would allocate and how each part was derived; `--parse` prints
 the parts of an existing build's name. A build id is `<INITIALS><YYMMDD>.<BRANCH>.<NN>`, for
-example `ST261019.master.01`, and the folder adds the slug: `ST261019.master.01-save-management`.
+example `ST261019.master.01`, and the folder adds the slug: `ST261019.master.01.save-management`.
 
 - **Initials** — `git config pipeline.initials` if set, else the first letter of each word of
   `user.name`. Set the override when two people share initials.
@@ -82,7 +82,7 @@ someone else is recorded, with a note saying so.
 
 Signing off `3-development`, `4-review` or `5-publish` requires a clean working tree — each is
 signed off against a commit. `3-development` records `HEAD` as `accepted:`. `5-publish` completes
-the build and creates the tag `build/<id>-<slug>`, and `v<version>` when a version other than
+the build and creates the tag `build/<id>.<slug>`, and `v<version>` when a version other than
 `none` is recorded — namespaced so build tags never collide with release versioning. When the
 brief records a `main` branch and this is not it, it says so: tags belong on the commit that went
 live. It then prints the `git push <remote> <tags>` command, naming the remote the branch tracks,
@@ -209,7 +209,7 @@ learns a project command or a team convention. Any other two-column fact row is 
 | `publish` | Packages the distributable, or puts the build live | Nothing to publish yet |
 | `main` | The branch that goes live | No branch rules |
 | `merge` | `merge`, `squash` or `rebase`: how a branch reaches `main` | `merge` |
-| `commits` | The team's commit message convention | Caveman (`pipeline-git`) |
+| `commits` | The team's commit message convention | Caveman (terse, no filler) |
 
 A command a person performs by hand is recorded as `manual: <who does what>` — for example
 `manual: the developer publishes to the live server`. No machine can run it, so C26 does not look

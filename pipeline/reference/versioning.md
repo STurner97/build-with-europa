@@ -39,7 +39,7 @@ The developer chooses it.
      (a manifest, an About screen, a --version flag, the distributable's name). -->
 
 Each published version is tagged `v<VERSION>` when its publish phase is signed off. Build tags
-(`build/<id>-<slug>`) are separate. The state file of each build records `version:` and `stage:`,
+(`build/<id>.<slug>`) are separate. The state file of each build records `version:` and `stage:`,
 or `version: none` for a build that publishes nothing, so the table above can match versions to
 builds.
 

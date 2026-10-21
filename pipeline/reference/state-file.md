@@ -1,6 +1,6 @@
 # The state file
 
-`docs/development/<id>-<slug>/0-build.md`, where the id is `<INITIALS><YYMMDD>.<BRANCH>.<NN>`
+`docs/development/<id>.<slug>/0-build.md`, where the id is `<INITIALS><YYMMDD>.<BRANCH>.<NN>`
 (see `pipeline id`; builds from before it are `<NN>-<slug>`). One per build, never one per
 project — a project has many builds in flight, often by several developers at once. Named `0-`
 so it sorts above every phase document; the name is the instruction.
@@ -34,7 +34,7 @@ updated: 2026-10-07
 
 | Key | Required | Vocabulary | Notes |
 |---|---|---|---|
-| `build` | yes | `<id>-<slug>`, or legacy `<NN>-<slug>` | Must equal the folder name. Allocated by `new`, never written by hand |
+| `build` | yes | `<id>.<slug>`, or older `<id>-<slug>` / `<NN>-<slug>` | Must equal the folder name. Allocated by `new`, never written by hand |
 | `phase` | yes | `1-requirements`, `2-design`, `3-development`, `4-review`, `5-publish` | The phase in progress, not the last completed |
 | `status` | yes | `in-progress`, `awaiting-signoff`, `blocked`, `signed-off`, `abandoned` | Describes the **current phase**, not the build |
 | `size` | yes | `small`, `standard` | Drives the size gate |
