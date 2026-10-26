@@ -1,14 +1,28 @@
 ## Version numbering scheme
 
-<!-- The default scheme, for a project that distributes. A project that deploys a service usually
-     has no user-visible version: its builds record version: none, and this section says so, or
-     names the scheme it does use (a date, a release number). Either way the project owns it. -->
+<!-- The default scheme. Keep the half that matches the project's delivery (pipeline project
+     delivery) and delete the other; the project owns this section from then on. -->
 
-A **version** is what people install. A **build** is a unit of development work. One version
-can contain several builds. A build that publishes nothing has no version of its own: its work
-goes out in the next version that is published.
+A **build** is a unit of development work. A **version** is several builds delivered together.
+For a project that distributes, it is what people install. For a project that deploys, it is
+the builds that go live together, in one go-live. A build that goes live alone, or publishes
+nothing, records `version: none`.
 
-### Format
+### A project that deploys
+
+A version is named by its **planned go-live date**, `YYYY-MM-DD`: for example `2026-11-02`,
+tagged `v2026-11-02`. A second go-live planned for the same day is `2026-11-02.2`.
+
+- Dates are unique without coordination, where a counter is not: two branches pick the same
+  next number.
+- The name is an identifier, not a promise. If the go-live slips, the version keeps its name;
+  the tag and the version document's *What was delivered* record when it really went live.
+- Each build that will go live with others names the version in design. It waits in publish
+  (`status: awaiting-version`) until every member is ready, and one sign-off completes them all.
+
+### A project that distributes
+
+#### Format
 
 `MAJOR.MINOR.PATCH`, with an optional `-STAGE` suffix: for example `0.1.0-alpha` or `1.0.0`.
 
@@ -18,7 +32,7 @@ goes out in the next version that is published.
 - **MINOR** goes up when a release adds a body of new scope.
 - **PATCH** goes up for fixes only, with no new behaviour.
 
-### Stages
+#### Stages
 
 **STAGE** is `alpha` or `beta`. A version with no suffix is **full**.
 
@@ -33,7 +47,7 @@ example, `1.1.0-alpha`, then `1.2.0-beta`, then `2.0.0`.
 The stage is judged against the project's roadmap or agreed scope, not against a count of builds.
 The developer chooses it.
 
-### Where the version lives
+#### Where the version lives
 
 <!-- Project-specific: the file that holds the version string, and everywhere the build stamps it
      (a manifest, an About screen, a --version flag, the distributable's name). -->
@@ -43,7 +57,7 @@ Each published version is tagged `v<VERSION>` when its publish phase is signed o
 or `version: none` for a build that publishes nothing, so the table above can match versions to
 builds.
 
-### Choosing the next number
+#### Choosing the next number
 
 Design proposes the version from the build's scope; publish confirms it, or revises it with a
 reason if the scope moved.

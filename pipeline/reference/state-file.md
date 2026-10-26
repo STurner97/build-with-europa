@@ -36,7 +36,7 @@ updated: 2026-10-07
 |---|---|---|---|
 | `build` | yes | `<id>.<slug>`, or older `<id>-<slug>` / `<NN>-<slug>` | Must equal the folder name. Allocated by `new`, never written by hand |
 | `phase` | yes | `1-requirements`, `2-design`, `3-development`, `4-review`, `5-publish` | The phase in progress, not the last completed |
-| `status` | yes | `in-progress`, `awaiting-signoff`, `blocked`, `signed-off`, `abandoned` | Describes the **current phase**, not the build |
+| `status` | yes | `in-progress`, `awaiting-signoff`, `blocked`, `signed-off`, `awaiting-version`, `abandoned` | Describes the **current phase**, not the build |
 | `size` | yes | `small`, `standard` | Drives the size gate |
 | `owner` | no | a name | Written by `new` from `git config user.name`: the developer who drives the build and signs its gates. The hook and the build-guessing commands leave other owners' builds to them |
 | `format` | no | an integer | The template format the build was written to; absent means 1. Checks added in a later format apply only from that format on. `pipeline format --upgrade` moves a build |
@@ -46,7 +46,7 @@ updated: 2026-10-07
 | `next` | yes | free text | One sentence, the immediate next action. The most valuable line in the file |
 | `blocked_on` | no | comma-separated `O<n>` | Each must exist in the body's open questions |
 | `forced` | no | comma-separated phases | Written only when `--force` skipped a gate. An audit trail of a shortcut |
-| `version` | no | e.g. `0.1.0-alpha`, or `none` | Planned in `2-design` (C23), confirmed in `5-publish`; tagged `v<version>` when the build completes. `none`: the build publishes nothing of its own — usual for a project that deploys |
+| `version` | no | e.g. `0.1.0-alpha`, or `none` | Planned in `2-design` (C23), confirmed in `5-publish`; tagged `v<version>` when the build completes. Builds that name the same version go live together. `none`: the build goes live alone (a project that deploys) or publishes nothing of its own |
 | `stage` | no | `alpha`, `beta`, `full` | A distributed version's stage; not set for `none`, nor for a project that deploys |
 | `reopened` | no | comma-separated phases | Written when `phase --reopen` went back to a phase. An audit trail of rework |
 | `rolled_back` | no | `<commit>..<commit>` | Written by `abandon`: the commit the code went back to and the build's last commit, from which anything rolled back can be recovered |
@@ -55,6 +55,14 @@ updated: 2026-10-07
 
 `status: signed-off` means *the current phase* is signed off and the build should advance. The
 build is complete when every phase appears in `signed_off`.
+
+`status: awaiting-version` means the build is reviewed, merged, and waiting in `5-publish` for
+the rest of its version, which goes live and is signed off together (`pipeline signoff
+--version`). Valid only in `5-publish`, with a version, after `4-review` is signed off (C27). The
+build is unfinished and has no tags; commands that guess the build pass over it.
+
+A build that leaves its version changes `version:`, with a dated line under *What changed during
+the build* saying from which version to which, and why.
 
 `status: abandoned` is the exception: it describes the build, which has stopped for good at the
 phase it was in. Set only by `pipeline abandon`, never by hand.

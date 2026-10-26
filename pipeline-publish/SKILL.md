@@ -44,7 +44,8 @@ version includes.
   what>`.
 - **Nothing to deliver yet** — packaging or going live is a later build, say. Record that in
   `5-publish.md` with the reason and the build that will change it, record `version: none`, and
-  go to the gate.
+  go to the gate. A build whose go-live is waiting for other builds is not this: see *Going live
+  with other builds*.
 
 ## Version it
 
@@ -70,11 +71,11 @@ builds. Each version has a stage:
 means — the project's roadmap or agreed scope. Read it, propose the stage with the reason, and let
 the developer choose.
 
-### Deploy: usually no version
+### Deploy: none alone, a version together
 
-A deployed service has no stage, and usually no version users see: `version: none`, unless the
-project's scheme in `VERSIONS.md` names one (a date, a release number). The record of what went
-live is the commit.
+A deployed service has no stage. A build that goes live alone records `version: none`, and the
+record of what went live is the commit. Builds that go live together share a version, named by
+the project's scheme in `VERSIONS.md`: by default the planned go-live date, `2026-11-02`.
 
 ## Distribute: build it, then install it as a user would
 
@@ -92,9 +93,14 @@ not been published.
 
 ## Deploy: go live, then check it live
 
-1. **Merged first.** When the brief records a `main` branch, the build goes live from it: confirm
-   the build's branch is merged by the team's own process before anything else. Tags belong on
-   the commit that went live.
+1. **Merged first, and nothing else unannounced.** When the brief records a `main` branch, the
+   build goes live from it: the build's branch is merged by the team's own process before
+   anything else. The sign-off runs the **go-live precheck** against the tip of `main` (fetch
+   first): this build must be in it with its review signed off, and every other unfinished build
+   already in it is named (C29). For each one, the developer either takes it out of the commit
+   or acknowledges it with a row under **Also in this commit** — the build, its phase in the
+   commit, why it can go live. Draft the reason if you can, with Agreed as `proposed`; only the
+   developer's yes makes it a date. Tags belong on the commit that went live.
 2. **The go-live checklist.** Write it for whoever does the step: the commit going live, any
    configuration to change, any data or schema step and the order it runs in, and the rollback
    for each. A data step needs its own way back.
@@ -105,6 +111,37 @@ not been published.
    and what to look for, and record what they saw.
 5. **Record what went live**, under **What was delivered**: the commit, the environment, when,
    and who put it there.
+
+## Going live with other builds
+
+When several builds go live together they share a version (design planned it), and publish
+runs **once, for the version**. Each build reaches publish on its own:
+
+1. **The build waits.** Once it is reviewed and merged, write its `5-publish.md` — the version,
+   and the **Delivery test** rows review owes, results still to come — and set
+   `status: awaiting-version`. Run `pipeline suggest` for the commit. The build is done for now;
+   the developer can start the next one. Never sign a member's publish off on its own:
+   `signoff` refuses, because that would tag the version before the rest went live.
+2. **The version is assembled.** `pipeline version <v>` lists the members and how ready each
+   is, creates the version document (`docs/development/versions/<v>.md`), and runs the
+   precheck. Until every member waits and the precheck is clean, the version cannot go live:
+   tell the developer what holds it, and **do not write the checklist yet**.
+3. **One checklist.** In the version document's **Go-live checklist**, combine every member's
+   configuration steps, data steps and rollbacks into one ordered list, each step naming the
+   build it comes from, and its way back. The order follows dependencies between the builds,
+   not the order they finished in. Each member's `5-publish.md` links the version document from
+   its *Builds included*, *What was delivered* and *Rolling back*, instead of repeating it.
+4. **One go-live**, by the project's publish step, as above. Record **What was delivered** and
+   **Release notes** in the version document, for the whole version.
+5. **Every member proven.** Each member's **Delivery test** rows get real results: one build's
+   pass never covers another's requirement.
+6. **One sign-off**: `pipeline signoff --version <v>` re-runs the precheck, checks the version
+   document and every member, and tags every `build/<id>.<slug>` and `v<version>` together.
+
+**A build that slips** leaves its version by changing `version:` to a later one. Add a dated
+line to its state file's *What changed during the build* (from which version, to which, and
+why), and to the edit log of the version document it left, if there is one. Run
+`pipeline version` on both: the rest of the first version can go live without it.
 
 ## Release notes, and the way back
 
@@ -127,5 +164,7 @@ redeploy the previous commit and undo any data step.
 
 Run `pipeline suggest` and give the developer the commit, set `status: awaiting-signoff`, and put the version, release notes
 and delivery test results to the developer. When they sign off, `pipeline signoff` completes the
-build and tags `build/<id>.<slug>`, plus `v<version>` when a version was recorded. Tell the
+build and tags `build/<id>.<slug>`, plus `v<version>` when a version was recorded. For a shared
+version, put the version document and every member's results to them, and record their sign-off
+with `pipeline signoff --version <v>`; the members' `status` stays `awaiting-version` until then. Tell the
 developer both tags and the push command it printed. Run `pipeline suggest` again for the state file it rewrites.

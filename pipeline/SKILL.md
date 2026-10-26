@@ -100,7 +100,7 @@ either ends the session. Test offline behaviour with the application's own tools
 | 2 | `2-design` | `pipeline-design` | Evidence-backed design and a **feature plan** | Developer approves, including any revised MoSCoW |
 | 3 | `3-development` | `pipeline-develop` | **The accepted commit**, every Must with a real verdict | Developer accepts the build |
 | 4 | `4-review` | `pipeline-review` | Every document true to the build, a **final acceptance test**, **next steps** | Developer passes the final acceptance |
-| 5 | `5-publish` | `pipeline-publish` | The build delivered as the brief's `delivery` says — a distributable at a version and stage, or a deployment gone live — or "nothing to publish yet" | Developer install-tests or live-checks it; tags `build/<id>.<slug>`, and `v<version>` if there is one |
+| 5 | `5-publish` | `pipeline-publish` | The build delivered as the brief's `delivery` says — a distributable at a version and stage, or a deployment gone live, alone or with the other builds of its version — or "nothing to publish yet" | Developer install-tests or live-checks it; tags `build/<id>.<slug>`, and `v<version>` if there is one |
 
 Development is cycled — tests, implement, acceptance with the developer, triage the feedback,
 repeat — because running the thing finds what unit tests cannot, and those findings change the
@@ -116,8 +116,17 @@ Keep builds and versions apart. A **build** is a unit of work, and its phase 3 d
 *accepted commit*. For a project that distributes, a **version** is what users download and can
 contain several builds; its stage is **alpha** (developer testing; more builds required, not
 public), **beta** (public or third-party testing; mostly complete) or **full** (the public, final
-release; a new major version). A deployed service usually has no version users see, and its
-builds record `version: none`. Never call a build's accepted commit a beta.
+release; a new major version). For a project that deploys, a version is the builds that go
+live together: a build going live alone records `version: none`, and builds sharing one go-live
+share a version, named by its planned date. Never call a build's accepted commit a beta.
+
+**A finished build need not wait to go live before the next begins.** A build reviewed and
+merged sets `status: awaiting-version` in publish and waits for the rest of its version; the
+next build starts at once, and the commands that guess the build pass over the waiting one. One
+go-live and one `pipeline signoff --version <v>` complete every member. Before any go-live,
+alone or shared, the **go-live precheck** confirms each build going live is merged with its
+review signed off, and names every other unfinished build already in the commit going live
+until it is taken out or acknowledged. See `pipeline-publish`.
 
 Builds started under the earlier five-phase model (`3-implementation`, `4-testing`, `5-review`)
 are migrated by hand; builds on an older template format move across with `pipeline format`:
@@ -239,7 +248,8 @@ Full reference: [reference/dispatcher.md](reference/dispatcher.md).
 | `id [--parse <build>]` | Preview the next build id, or name the parts of one |
 | `phase <name> [--reopen]` | Advance, and print the phase's model. Refuses unsigned predecessors; `--reopen` goes back, unsigning that phase and later ones |
 | `next "<text>"` | Set the immediate next action |
-| `signoff` | Record the developer's sign-off of the current phase |
+| `signoff [--version <v>]` | Record the developer's sign-off of the current phase; `--version` signs off publish for every build in a version |
+| `version <v>` | A version's members and readiness, its document, and the go-live precheck |
 | `check` | Validate. Run before asking for sign-off |
 | `evidence <command…>` | Run a command under bash and quote it verbatim into the phase document |
 | `index` | Regenerate the development index, `VERSIONS.md` and navigation |

@@ -50,6 +50,11 @@ documents exist, which phases are signed off, and its open questions.
 Commands that take an optional build fall back to the one the working directory sits in, then
 the only unfinished build, then the only unfinished build **owned by the current git user** — so
 a teammate's build merged in from their branch does not make every command ask which you mean.
+When that still leaves several, builds with `status: awaiting-version` drop out: a build waiting
+for its version is not being worked on.
+
+Below the table, one line per version with a waiting member: how many members wait, and what
+holds the rest (`version 2026-11-02: 1 of 2 waiting; held by … in 3-development (in-progress)`).
 
 ### `phase <name> [build] [--force]`
 
@@ -71,7 +76,7 @@ On a `small` build it updates front matter and writes no document.
 Sets `next`, the one line that makes a build resumable. Use it rather than editing the state file,
 because `phase` writes a placeholder and patching that by hand means guessing its current value.
 
-### `signoff [build] [--phase <name>]`
+### `signoff [build] [--phase <name>]` · `signoff --version <v>`
 
 Runs `check` and refuses on any failure. Records the phase in `signed_off`, sets
 `status: signed-off`, sets `next` to the following phase, regenerates the index.
@@ -88,6 +93,35 @@ brief records a `main` branch and this is not it, it says so: tags belong on the
 live. It then prints the `git push <remote> <tags>` command, naming the remote the branch tracks,
 since `git push` sends no tags, and notes that a tag is not a GitHub Release. It never pushes. On
 a dirty tree it records nothing and says so.
+
+A build's own `5-publish` sign-off is refused when the build is `awaiting-version`, or while
+another unfinished build names the same version: it names `--version` instead, so no member tags
+a version alone. In a project that **deploys**, it also runs the go-live precheck (below) for the
+build going live alone, reading acknowledged builds from its `5-publish.md`.
+
+`--version <v>` signs off `5-publish` for every member of a version at once. It gathers every
+problem first: the go-live precheck, C30 on the version document, and the full `check` of every
+member, so each member's C25 still holds. It refuses on any of them or on a dirty tree, and
+records nothing. Otherwise it signs off each member and tags every `build/<id>.<slug>` and
+`v<version>` at `HEAD`, with the same `main` warning and push command.
+
+### `version <v>`
+
+The builds that go live together. Lists the version's members (every unfinished build whose
+`version:` is `<v>`) and how ready each is; creates `docs/development/versions/<v>.md` from the
+version template if it is not there; refreshes its generated members list between
+`<!-- pipeline:members -->` fences; then runs the **go-live precheck** and exits 1 on any problem.
+
+The precheck reads the commit that would go live: the tip of the brief's `main` branch, else
+`HEAD`. It prints the commit, and reads the local branch, so fetch first. A build counts as
+merged when its state file is in that commit with `4-review` signed off, which reads the same
+after a merge, a squash or a rebase.
+
+| Code | Precheck |
+|---|---|
+| C28 | A member is not waiting; is not merged with review signed off in the go-live commit; or, for a distributable, members disagree on stage |
+| C29 | An unfinished build that is not going live is in the go-live commit, and *Also in this commit* has no row for it, a row with no reason, or a row whose Agreed cell is not a date |
+| C30 | At `signoff --version` only: the version document has an empty *What was delivered* or no dated edit-log entry |
 
 ### `check [build]`
 
@@ -122,6 +156,7 @@ to approve something that fails.
 | C24 | Format 2, from review: **Requirements met** has a row for every M, S and C, with a real verdict now |
 | C25 | Format 2, in publish: every requirement review owes to publish has a **Delivery test** row (an install test, or a live check; `Install test` still counts) with a real result |
 | C26 | Every command the brief records — `test`, `build`, `lint`, `deploy`, `publish` — resolves on this machine. A step done by hand is written `manual: …` and never looked for |
+| C27 | `awaiting-version` only in `5-publish`, with a version other than `none`, and with `4-review` signed off |
 
 C8 and C10 are the two worth most: C8 is the only mechanical resistance to scope creep in the
 whole workflow, and C10 is the only thing making evidence-not-assertion more than a hope.
@@ -132,7 +167,8 @@ prompts, commented examples and illustrative links never read as content.
 **C7–C10, C16, C17 and C19–C25 are completeness checks**: a phase in progress is supposed to
 fail them.
 `signoff` always enforces every code, but the `Stop` hook ignores these while a phase is
-`in-progress` or `blocked`, so an unfinished document never blocks a turn. They apply from the
+`in-progress`, `blocked` or `awaiting-version`, so an unfinished document, or a live check still
+to come, never blocks a turn. They apply from the
 moment a phase claims to be done.
 
 **C26 is true of a machine, not of the work**: `check` and `signoff` report it, the hook never
@@ -192,7 +228,9 @@ Brings documents to the current templates' layout: known sections in template or
 headings (`Slice plan` to `Feature plan`; `Distributable`, `Install test` and `Withdrawing it`
 to `What was delivered`, `Delivery test` and `Rolling back`) renamed, missing required sections
 added with `_Not recorded: added by pipeline format._`. Unknown sections stay after the one
-they followed; optional ones are never added; text is never changed. `--upgrade` also sets
+they followed; optional ones are never added, except *Also in this commit* in the `5-publish.md`
+of a build in a project that deploys whose publish is not signed off, which the go-live precheck
+reads; text is never changed. `--upgrade` also sets
 `format:` to the current format. `--dry-run` prints and writes nothing. See
 [migration.md](migration.md).
 
