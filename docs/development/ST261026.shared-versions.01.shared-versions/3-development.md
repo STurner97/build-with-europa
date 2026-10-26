@@ -25,8 +25,8 @@ Nothing was scaffolded.
 | 1. Go-live precheck against real git | M7, M8, M11 | accepted |
 | 2. A build waits for its version | M3, M9, S2 | accepted |
 | 3. Joint sign-off, the lone-build precheck, and builds already in publish | M1, M5, M6, M7, M8, S5 | accepted |
-| 4. `VERSIONS.md` and moving between versions | S1, S3, S4, M2 | in acceptance |
-| 5. Documents and regression | M10, M9, M4 | planned |
+| 4. `VERSIONS.md` and moving between versions | S1, S3, S4, M2 | accepted |
+| 5. Documents and regression | M10, M9, M4 | in acceptance |
 
 ## Acceptance — requirement by requirement
 
@@ -36,17 +36,18 @@ Nothing was scaffolded.
 | M8 | Every other open build in the go-live commit named, until acknowledged | `TestPrecheckRules`, `TestVersionCommand`; scratch run in Evidence, lone build in `TestLoneGoLive` and Evidence; developer judged the C29 message | Pass |
 | M11 | `pipeline version <v>` lists members, creates the document, runs the precheck | `TestVersionCommand`; scratch run in Evidence | Pass |
 | M3 | A reviewed, merged build waits in publish with its own status, never shown finished | `TestWaiting`; scratch run in Evidence: `next` and `status` with no build named, hook silent, sole sign-off refused; developer judged | Pass |
-| M9 | Single-build publish and existing builds unchanged | The 161 original tests pass unmodified; full suite 195. Jupiter read-only check in feature 5 | Pass so far; Jupiter check in feature 5 |
+| M9 | Single-build publish and existing builds unchanged | The 161 original tests pass unmodified (full suite 223); `pipeline check` on Jupiter identical from the live and the new code, Evidence | not yet run |
 | S2 | `status` shows a version's readiness and what holds it | `TestWaiting`; scratch run in Evidence; developer judged the readiness line | Pass |
 | M1 | Builds share a version; a tagged version refuses a newcomer | `TestJointSignoff`; joint sign-off in Evidence | Pass |
-| M4 | One version document with one combined go-live checklist | `templates/version.md`; the developer reads a combined checklist written by the agent under the updated `pipeline-publish` skill, in feature 5 | not yet run |
+| M4 | One version document with one combined go-live checklist | Two-build demo version written under the updated `pipeline-publish`: scratchpad `m4-demo/docs/development/versions/2026-11-02.md` | not yet run |
 | M5 | Every member's owed live check has a result before the version signs off | `TestJointSignoff`; refusal on C25 in Evidence | Pass |
 | M6 | One sign-off completes every member and tags all at the go-live commit | `TestJointSignoff`; `git tag --points-at HEAD` in Evidence | Pass |
 | S5 | `pipeline format` moves a deploy build already in publish onto the go-live checks | `TestFormatMovesPublishAcross`; dry run on Jupiter's SLT oversight in Evidence, nothing written | Pass |
 | M2 | A deploy project names versions by its scheme, for example a date | `TestDeploy.test_a_deployed_version_needs_no_stage`, dated versions throughout `TestJointSignoff`; `reference/versioning.md` in feature 5 | not yet run |
-| S1 | `VERSIONS.md` lists each version's members by shared value, with its state | `TestVersionsByValue`; tables in Evidence | not yet run |
-| S3 | A member that slips leaves its version and the rest go live without it | `TestVersionsByValue`, `TestVersionCommand`; table after the slip in Evidence | not yet run |
-| S4 | The same flow serves a project that distributes, stages agreed | `TestDistributedVersion` runs every joint sign-off test for a distributable; stage refusal in Evidence | not yet run |
+| S1 | `VERSIONS.md` lists each version's members by shared value, with its state | `TestVersionsByValue`; tables in Evidence | Pass |
+| S3 | A member that slips leaves its version and the rest go live without it | `TestVersionsByValue`, `TestVersionCommand`; table after the slip in Evidence | Pass |
+| S4 | The same flow serves a project that distributes, stages agreed | `TestDistributedVersion` runs every joint sign-off test for a distributable; stage refusal in Evidence | Pass |
+| M10 | Every Must tested; skills, references and templates match the behaviour | Full suite; `pipeline/SKILL.md`, `pipeline-publish/SKILL.md`, `reference/dispatcher.md`, `reference/state-file.md`, `reference/versioning.md`, `templates/version.md`, `templates/5-publish.md` | not yet run |
 
 ## Manual checks
 
@@ -56,6 +57,9 @@ Nothing was scaffolded.
 
 | # | Check | How | Result |
 |---|---|---|---|
+| MC1 | The `Stop` hook stays silent on a waiting build and blocks on C27 | `hooks/gate.py` run from the worktree with Claude Code's payload shape (`{"cwd": …}`) in a scratch repo, feature 2 Evidence | Pass with a limit: not in a live session, because the installed hook runs the copy in `~/.claude/skills` until publish; repeated live at publish |
+| MC2 | No `docs` skill appears once `docs/` is on `main` in `~/.claude/skills` (R2) | Fresh session after the developer merges and pushes | Not exercised: needs publish; carried to publish's live check |
+| MC3 | Jupiter's `pipeline check` reports what it did before | Live and new dispatcher run read-only in Jupiter, output diffed, Evidence | Pass: identical, SLT oversight ok, Jupiter tree untouched |
 
 ## Feedback and triage
 
@@ -70,6 +74,7 @@ Nothing was scaffolded.
 | Lone `version: none` build has the same stray blind spot | Requirement changed: M7, M8 cover every go-live; lone build checked at its own sign-off | [1-requirements.md](1-requirements.md) M7, M8 |
 | Builds already in publish should move to the new process | Requirement changed: W6 moved to Should as S5, `pipeline format` adds the section | [1-requirements.md](1-requirements.md) S5 |
 | Where a lone build acknowledges a stray | `5-publish.md` gains an optional *Also in this commit* section, same columns and rule; `pipeline format` does not add it to older builds | Feature 3, built |
+| Note in `VERSIONS.md` when a build moves version? | No: the table shows the present; the move is a dated line in the build's state file and the old version document's edit log, by the agent (feature 5 docs) | Developer, 2026-10-26 |
 | Which version scheme for deployed projects | Planned go-live date, `2026-11-02`; `.2` for a second the same day; name kept if go-live slips | Feature 5: `reference/versioning.md`; Jupiter's `VERSIONS.md` at publish |
 
 ## How it works
@@ -140,6 +145,9 @@ None known.
 - **2026-10-26** — S5 built: format brings the stray table to deploy builds in publish; M4 moved to feature 5
 - **2026-10-26** — S5 agreed and accepted; feature 3 accepted
 - **2026-10-26** — feature 4 built test-first: VERSIONS.md by version value, stage agreement
+- **2026-10-26** — S1, S4 accepted
+- **2026-10-26** — S3 accepted: moves recorded in history, not in VERSIONS.md; feature 4 accepted
+- **2026-10-26** — feature 5: skills, references, templates updated; Jupiter check identical; M4 demo version written
 
 ## Evidence
 
@@ -257,4 +265,13 @@ $ pipeline signoff --version 2026-11-02
 cannot sign off version 2026-11-02: 1 problem
   C28  version 2026-11-02's members disagree on stage: T261026.main.01.thing alpha, T261026.main.02.second beta
 (exit 1)
+```
+
+```console
+$ cd /Users/sturner/Projects/GitHub/Jupiter && ~/.claude/skills/pipeline/scripts/pipeline check > /tmp/live.txt 2>&1; echo "live exit $?"; /Users/sturner/Projects/GitHub/pipeline-skills/pipeline/scripts/pipeline check > /tmp/new.txt 2>&1; echo "new exit $?"; diff /tmp/live.txt /tmp/new.txt && echo 'identical output'; cat /tmp/new.txt; git status --short | wc -l
+live exit 0
+new exit 0
+identical output
+ST261021.teacher-dashboard.01.slt-oversight: ok
+       0
 ```
