@@ -7,7 +7,7 @@ prose below the fence, not the table.
 
 | Build | Phase | Status | Blocked | Next |
 |---|---|---|---|---|
-| [Build ST261026.shared-versions.01 — Builds that go live together](ST261026.shared-versions.01.shared-versions/0-build.md) | 4-review | in progress | — | developer commits review fixes; then final acceptance FA1-FA6 on that commit |
+| [Build ST261026.shared-versions.01 — Builds that go live together](ST261026.shared-versions.01.shared-versions/0-build.md) | 4-review | awaiting sign-off | — | developer signs off review: final acceptance passed on 86c5119 |
 
 **By phase**
 

@@ -1,7 +1,7 @@
 ---
 build: ST261026.shared-versions.01.shared-versions
 phase: 4-review
-status: in-progress
+status: awaiting-signoff
 size: standard
 owner: Scott Turner
 format: 2
@@ -11,7 +11,7 @@ blocked_on:
 accepted: f6e45f667c403ac39a82c2fb4be8d776cc5f1fd2
 version: none
 gate: documents match reality, final acceptance passed, next steps written
-next: developer commits review fixes; then final acceptance FA1-FA6 on that commit
+next: developer signs off review: final acceptance passed on 86c5119
 updated: 2026-10-26
 ---
 
