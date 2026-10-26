@@ -1,17 +1,17 @@
 ---
 build: ST261026.shared-versions.01.shared-versions
 phase: 4-review
-status: awaiting-signoff
+status: signed-off
 size: standard
 owner: Scott Turner
 format: 2
-signed_off: 1-requirements, 2-design, 3-development
-signed_off_by: 1-requirements=Scott Turner, 2-design=Scott Turner, 3-development=Scott Turner
+signed_off: 1-requirements, 2-design, 3-development, 4-review
+signed_off_by: 1-requirements=Scott Turner, 2-design=Scott Turner, 3-development=Scott Turner, 4-review=Scott Turner
 blocked_on: 
 accepted: f6e45f667c403ac39a82c2fb4be8d776cc5f1fd2
 version: none
 gate: documents match reality, final acceptance passed, next steps written
-next: developer signs off review: final acceptance passed on 86c5119
+next: advance to 5-publish
 updated: 2026-10-26
 ---
 

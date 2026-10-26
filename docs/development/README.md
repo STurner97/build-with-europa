@@ -7,14 +7,14 @@ prose below the fence, not the table.
 
 | Build | Phase | Status | Blocked | Next |
 |---|---|---|---|---|
-| [Build ST261026.shared-versions.01 — Builds that go live together](ST261026.shared-versions.01.shared-versions/0-build.md) | 4-review | awaiting sign-off | — | developer signs off review: final acceptance passed on 86c5119 |
+| [Build ST261026.shared-versions.01 — Builds that go live together](ST261026.shared-versions.01.shared-versions/0-build.md) | 4-review | signed off | — | advance to 5-publish |
 
 **By phase**
 
 - Requirements — [ST261026.shared-versions.01](ST261026.shared-versions.01.shared-versions/1-requirements.md) ✓
 - Design — [ST261026.shared-versions.01](ST261026.shared-versions.01.shared-versions/2-design.md) ✓
 - Development — [ST261026.shared-versions.01](ST261026.shared-versions.01.shared-versions/3-development.md) ✓
-- Review — [ST261026.shared-versions.01](ST261026.shared-versions.01.shared-versions/4-review.md)
+- Review — [ST261026.shared-versions.01](ST261026.shared-versions.01.shared-versions/4-review.md) ✓
 - Publish — none yet
 
 ✓ marks a phase the developer has signed off.
