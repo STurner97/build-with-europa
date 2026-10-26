@@ -55,10 +55,10 @@
 
 <!-- The version this build is planned to go out in, chosen from the scope against the scheme in
      docs/development/VERSIONS.md. Recorded in the state file as version: and, for a project that
-     distributes, stage:; approved with the design. A deployed service has no stage, and often no
-     version: none, unless its scheme says otherwise. Publish confirms it, or revises it with a
-     reason. A build that publishes nothing records version: none here and names the version its
-     work will go out in. -->
+     distributes, stage:; approved with the design. A deployed service has no stage, and no
+     version (none) when it goes live alone; builds that go live together share one, by the
+     scheme. Publish confirms it, or revises it with a reason. A build that publishes nothing
+     records version: none here and names the version its work will go out in. -->
 
 | | |
 |---|---|

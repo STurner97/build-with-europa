@@ -108,5 +108,9 @@ The fifth sign-off, of `5-publish`, completes the build and creates the tag `bui
 plus `v<version>` when a version was recorded (not for `version: none`). When the brief records a
 `main` branch and this is not it, it says so; tags belong on the commit that went live, so ask
 before going on. Tell the developer the tags and the push command `signoff` printed: `git push`
-alone sends no tags. Pushing them, and
-making a GitHub Release from the version tag, are the developer's acts; a tag is not a Release.
+alone sends no tags. Pushing them, and making a GitHub Release from the version tag, are the
+developer's acts; a tag is not a Release.
+
+Builds that went live together in one version are signed off together, once the developer has
+judged every member's live check: `pipeline signoff --version <v>`. A member's own `5-publish`
+sign-off is refused, because it would tag the version before the rest went live.

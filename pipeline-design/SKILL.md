@@ -71,11 +71,13 @@ index` creates it with the default scheme for the project to adjust.
 Propose the version this build's scope earns, with the reason, reading the brief's `delivery`
 first. A project that **distributes** gets a version and a stage: "0.2.0-alpha — the import
 screen is a body of new scope, and the roadmap is far from full". A project that **deploys**
-usually has no version users see: "none — this goes live as a deployment; the commit is the
-record", unless its scheme in `VERSIONS.md` says otherwise. Record it in the state file as
-`version:` (and `stage:` for a distributable), and in the design's Version section. A build that
-will publish nothing records `version: none` and names the version its work will go out in. The
-developer approves it with the design; `check` refuses the sign-off without it (C23).
+has a version only when builds go live together: "none — this goes live alone; the commit is
+the record", or the version it shares with them, named by the scheme in `VERSIONS.md` (by
+default a working name such as `import-screen` until the go-live date is known). Record it in
+the state file as `version:` (and `stage:` for a distributable), and in the design's Version
+section. A build that will publish nothing records `version: none` and names the version its
+work will go out in. The developer approves it with the design; `check` refuses the sign-off
+without it (C23).
 
 When teammates publish too, `git fetch --tags` before choosing a number: `check` only sees the
 tags this clone has, and two branches can plan the same one.
