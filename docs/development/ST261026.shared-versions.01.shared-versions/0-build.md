@@ -1,0 +1,46 @@
+---
+build: ST261026.shared-versions.01.shared-versions
+phase: 1-requirements
+status: signed-off
+size: standard
+owner: Scott Turner
+format: 2
+signed_off: 1-requirements
+signed_off_by: 1-requirements=Scott Turner
+blocked_on: 
+gate: developer agrees the MoSCoW list, Won't-have included
+next: advance to 2-design
+updated: 2026-10-26
+---
+
+# Build ST261026.shared-versions.01 — Builds that go live together
+
+**Read this file first.** It is the only file you need to know where this build stands.
+
+## What this build is
+
+Lets several finished builds go live together as one version: builds share a `version:`, wait
+in publish until the version is ready, and are put live, live-checked, signed off and tagged
+together, with `check` refusing a version whose members are not ready and naming any build that
+would go live without being in it.
+
+## Why it is this build
+
+Builds are arriving faster than manual go-lives, and today every build must go live on its own
+or work around the publish gate. See [1-requirements.md](1-requirements.md).
+
+## What changed during the build
+
+- **2026-10-26** — first build in this repository: brief written, development in a git worktree
+  on branch `shared-versions` (brief's ground rules).
+
+## Open questions
+
+| # | Question | Status |
+|---|---|---|
+
+## Notes for whoever picks this up
+
+- Work in the worktree, never in `~/.claude/skills`: that checkout is live for every session.
+- Test the dispatcher from the worktree's own `pipeline/scripts/`; the `pipeline` script under
+  `~/.claude/skills` is the live copy on `main`.
