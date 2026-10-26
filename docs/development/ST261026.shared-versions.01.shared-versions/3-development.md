@@ -23,8 +23,8 @@ Nothing was scaffolded.
 | Feature | Requirements | Status |
 |---|---|---|
 | 1. Go-live precheck against real git | M7, M8, M11 | accepted |
-| 2. A build waits for its version | M3, M9, S2 | in acceptance |
-| 3. The version document and joint sign-off, and the lone-build precheck | M1, M4, M5, M6, M7, M8 | planned |
+| 2. A build waits for its version | M3, M9, S2 | accepted |
+| 3. The version document and joint sign-off, and the lone-build precheck | M1, M4, M5, M6, M7, M8 | in acceptance |
 | 4. `VERSIONS.md` and moving between versions | S1, S3, S4, M2 | planned |
 | 5. Documents and regression | M10, M9 | planned |
 
@@ -32,12 +32,16 @@ Nothing was scaffolded.
 
 | # | Requirement | Demonstrated by | Verdict |
 |---|---|---|---|
-| M7 | Go-live refused while a build going live is unmerged or in an earlier phase | `TestPrecheckRules`, `TestVersionCommand`; scratch run in Evidence, developer judged the C28 message | Pass for a shared version; lone build in feature 3 |
-| M8 | Every other open build in the go-live commit named, until acknowledged | `TestPrecheckRules`, `TestVersionCommand`; scratch run in Evidence, developer judged the C29 message | Pass for a shared version; lone build in feature 3 |
+| M7 | Go-live refused while a build going live is unmerged or in an earlier phase | `TestPrecheckRules`, `TestVersionCommand`; scratch run in Evidence, lone build in `TestLoneGoLive` and Evidence; developer judged the C28 message | not yet run |
+| M8 | Every other open build in the go-live commit named, until acknowledged | `TestPrecheckRules`, `TestVersionCommand`; scratch run in Evidence, lone build in `TestLoneGoLive` and Evidence; developer judged the C29 message | not yet run |
 | M11 | `pipeline version <v>` lists members, creates the document, runs the precheck | `TestVersionCommand`; scratch run in Evidence | Pass |
-| M3 | A reviewed, merged build waits in publish with its own status, never shown finished | `TestWaiting`; scratch run in Evidence: `next` and `status` with no build named, hook silent, sole sign-off refused | not yet run |
-| M9 | Single-build publish and existing builds unchanged | The 161 original tests pass unmodified; full suite 195 | not yet run |
-| S2 | `status` shows a version's readiness and what holds it | `TestWaiting`; scratch run in Evidence | not yet run |
+| M3 | A reviewed, merged build waits in publish with its own status, never shown finished | `TestWaiting`; scratch run in Evidence: `next` and `status` with no build named, hook silent, sole sign-off refused; developer judged | Pass |
+| M9 | Single-build publish and existing builds unchanged | The 161 original tests pass unmodified; full suite 195. Jupiter read-only check in feature 5 | Pass so far; Jupiter check in feature 5 |
+| S2 | `status` shows a version's readiness and what holds it | `TestWaiting`; scratch run in Evidence; developer judged the readiness line | Pass |
+| M1 | Builds share a version; a tagged version refuses a newcomer | `TestJointSignoff`; joint sign-off in Evidence | not yet run |
+| M4 | One version document with one combined go-live checklist | `TestVersionCommand`; `templates/version.md` | not yet run |
+| M5 | Every member's owed live check has a result before the version signs off | `TestJointSignoff`; refusal on C25 in Evidence | not yet run |
+| M6 | One sign-off completes every member and tags all at the go-live commit | `TestJointSignoff`; `git tag --points-at HEAD` in Evidence | not yet run |
 
 ## Manual checks
 
@@ -59,7 +63,7 @@ Nothing was scaffolded.
 |---|---|---|
 | Go-live may not be the prechecked commit | No change: TeamCity builds from `master`, so the tip of `main` is what goes live; joint sign-off re-runs the precheck against the tip then | Developer, 2026-10-26 |
 | Lone `version: none` build has the same stray blind spot | Requirement changed: M7, M8 cover every go-live; lone build checked at its own sign-off | [1-requirements.md](1-requirements.md) M7, M8 |
-| Where a lone build acknowledges a stray | `5-publish.md` gains an optional *Also in this commit* section, same columns and rule; `pipeline format` does not add it to older builds | Feature 3 |
+| Where a lone build acknowledges a stray | `5-publish.md` gains an optional *Also in this commit* section, same columns and rule; `pipeline format` does not add it to older builds | Feature 3, built |
 | Which version scheme for deployed projects | Planned go-live date, `2026-11-02`; `.2` for a second the same day; name kept if go-live slips | Feature 5: `reference/versioning.md`; Jupiter's `VERSIONS.md` at publish |
 
 ## How it works
@@ -88,10 +92,22 @@ Start at `versions.py`, then `gitread.builds_at`, then `cmd_version.py`.
   with one member that is not waiting signs off as before (M9).
 - **The hook treats `awaiting-version` as mid-phase**, so a live check still to come does not
   block a turn; C27 is bookkeeping, so a waiting build outside publish does.
-- **The version document is scaffolded here, not in feature 3,** because C29 reads its *Also in
+- **`signoff --version <v>` is one transaction.** It gathers every problem first (precheck
+  against the go-live commit, C30 on the version document, and `validate` on every member, so
+  each member's C25 still holds), refuses on any or on a dirty tree, and only then signs off
+  each member and tags. Nothing is half-recorded.
+- **Completion is one function.** `_complete` tags a list of builds and the version for both
+  the per-build and the joint sign-off; `_record` and `_refuse_dirty` are shared the same way.
+- **A build going live alone is prechecked in its own sign-off** when the brief says the project
+  deploys: merged with review signed off in the tip of `main`, and every other open build there
+  acknowledged in its `5-publish.md` *Also in this commit* table. A project that distributes has
+  no go-live, so it is not prechecked.
+- **The version document is scaffolded in feature 1, not feature 3,** because C29 reads its *Also in
   this commit* table. Feature 3 adds C30 and the joint sign-off.
 
 ## Known issues
+
+- Distribute versions with members on different stages are not yet refused (S4, feature 4).
 
 <!-- What is known to be wrong now, and whether it blocks acceptance. -->
 
@@ -102,6 +118,8 @@ Start at `versions.py`, then `gitread.builds_at`, then `cmd_version.py`.
 - **2026-10-26** — feedback triaged: M7, M8 widened to lone go-lives; date scheme for deploys
 - **2026-10-26** — feature 1 accepted; M7, M8 re-agreed; lone-build stray table goes in 5-publish.md
 - **2026-10-26** — feature 2 built test-first: C27, guess, gate, sole sign-off refused, status readiness
+- **2026-10-26** — feature 2 accepted; raw status kept in the STATUS column
+- **2026-10-26** — feature 3 built test-first: joint sign-off, C30, lone-build precheck; empty stage brackets fixed
 
 ## Evidence
 
@@ -138,4 +156,56 @@ Pipeline gate: the bookkeeping does not match the work.
 
 Fix these, or set PIPELINE_GATE=off for this session.
 exit 2
+```
+
+```console
+$ python3 /private/tmp/claude-503/-Users-sturner-Projects-GitHub-Jupiter/112d378b-c552-4e77-b839-545596334a5c/scratchpad/f3-scene.py 2>&1
+=== shared version, scratch repo /var/folders/b8/jhygkfbs4md1kgxsp_s60fkh0000gq/T/tmpzyttyj8y
+
+$ pipeline version 2026-11-02
+  T261026.main.01.thing                         waiting
+  T261026.main.02.second                        waiting
+go-live commit: 0b1ee24 (HEAD); git fetch first: this reads the local branch
+precheck clean: version 2026-11-02 can go live
+(exit 0)
+
+$ pipeline signoff --version 2026-11-02
+cannot sign off version 2026-11-02: 1 problem
+  C25  T261026.main.01.thing: review owes M1 to publish, but the live check has no row for it
+(exit 1)
+
+$ pipeline signoff --version 2026-11-02
+signed off 5-publish: T261026.main.01.thing
+signed off 5-publish: T261026.main.02.second
+tagged build/T261026.main.01.thing
+tagged build/T261026.main.02.second
+tagged v2026-11-02
+push the tags: git push origin build/T261026.main.01.thing build/T261026.main.02.second v2026-11-02
+tags are not releases: making a GitHub Release from a tag is the developer's act
+(exit 0)
+
+$ git tag --points-at HEAD
+build/T261026.main.01.thing
+build/T261026.main.02.second
+v2026-11-02
+
+$ pipeline status
+BUILD                   PHASE      STATUS      BLOCKED  NEXT
+T261026.main.01.thing   5-publish  signed-off  -        build complete
+T261026.main.02.second  5-publish  signed-off  -        build complete
+(exit 0)
+
+=== build going live alone, scratch repo /var/folders/b8/jhygkfbs4md1kgxsp_s60fkh0000gq/T/tmptr8h3xdi
+
+$ pipeline signoff T261026.main.01.thing
+cannot sign off: 1 problem
+  C29  T261026.main.02.third is in 548eb0e but not going live with T261026.main.01.thing, and the Also in this commit table has no row for it
+(exit 1)
+
+$ pipeline signoff T261026.main.01.thing
+signed off 5-publish
+tagged build/T261026.main.01.thing
+push the tags: git push origin build/T261026.main.01.thing
+tags are not releases: making a GitHub Release from a tag is the developer's act
+(exit 0)
 ```
