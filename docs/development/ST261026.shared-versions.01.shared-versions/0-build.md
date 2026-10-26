@@ -1,7 +1,7 @@
 ---
 build: ST261026.shared-versions.01.shared-versions
 phase: 3-development
-status: in-progress
+status: awaiting-signoff
 size: standard
 owner: Scott Turner
 format: 2
@@ -10,7 +10,7 @@ signed_off_by: 1-requirements=Scott Turner, 2-design=Scott Turner
 blocked_on: 
 version: none
 gate: developer accepts the build: every Must accepted, tests passing, clean tree
-next: write the development document
+next: the developer reviews the acceptance table and signs off development
 updated: 2026-10-26
 ---
 
@@ -34,6 +34,11 @@ or work around the publish gate. See [1-requirements.md](1-requirements.md).
 
 - **2026-10-26** — first build in this repository: brief written, development in a git worktree
   on branch `shared-versions` (brief's ground rules).
+- **2026-10-26** — scope moved in development: M7, M8 cover a build going live alone; M3 lets a
+  build wait before merge; S5 (W6 moved) and S6 (rename, C31) added. See the edit log of
+  [1-requirements.md](1-requirements.md) and the triage in [3-development.md](3-development.md).
+- **2026-10-26** — tested on Jupiter; SLT oversight's waiting state undone until publish, because
+  the installed skills reject the new status (notes below).
 
 ## Open questions
 

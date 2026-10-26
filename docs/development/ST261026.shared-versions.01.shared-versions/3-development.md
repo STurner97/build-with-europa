@@ -1,12 +1,9 @@
 # Build ST261026.shared-versions.01 — Phase 3: Development
 
 <!-- pipeline:nav -->
-> **Build ST261026.shared-versions.01 — Builds that go live together** · Phase 3 of 5 · in progress
+> **Build ST261026.shared-versions.01 — Builds that go live together** · Phase 3 of 5 · awaiting sign-off
 > [← Design](2-design.md) · [State](0-build.md) · Review → · [All builds](../README.md)
 <!-- /pipeline:nav -->
-
-<!-- This document describes the build AS IT IS NOW. Rewrite sections when they change; do not
-     append corrections below them. History goes in one place: the edit log at the end. -->
 
 ## Stack and tooling
 
@@ -26,8 +23,8 @@ Nothing was scaffolded.
 | 2. A build waits for its version | M3, M9, S2 | accepted |
 | 3. Joint sign-off, the lone-build precheck, and builds already in publish | M1, M5, M6, M7, M8, S5 | accepted |
 | 4. `VERSIONS.md` and moving between versions | S1, S3, S4, M2 | accepted |
-| 5. Documents and regression | M10, M9, M4 | in acceptance |
-| 6. Renaming a version | S6 | in acceptance |
+| 5. Documents and regression | M10, M9, M4 | accepted |
+| 6. Renaming a version | S6 | accepted |
 
 ## Acceptance — requirement by requirement
 
@@ -36,39 +33,30 @@ Nothing was scaffolded.
 | M7 | Go-live refused while a build going live is unmerged or in an earlier phase | `TestPrecheckRules`, `TestVersionCommand`; scratch run in Evidence, lone build in `TestLoneGoLive` and Evidence; developer judged the C28 message | Pass |
 | M8 | Every other open build in the go-live commit named, until acknowledged | `TestPrecheckRules`, `TestVersionCommand`; scratch run in Evidence, lone build in `TestLoneGoLive` and Evidence; developer judged the C29 message | Pass |
 | M11 | `pipeline version <v>` lists members, creates the document, runs the precheck | `TestVersionCommand`; scratch run in Evidence | Pass |
-| M3 | A reviewed, merged build waits in publish with its own status, never shown finished | `TestWaiting`; scratch run in Evidence: `next` and `status` with no build named, hook silent, sole sign-off refused; developer judged | not yet run |
-| M9 | Single-build publish and existing builds unchanged | The 161 original tests pass unmodified (full suite 223); `pipeline check` on Jupiter identical from the live and the new code, Evidence | not yet run |
+| M3 | A reviewed build, merged or not, waits in publish with its own status, never shown finished | `TestWaiting`; scratch run in Evidence: `next` and `status` with no build named, hook silent, sole sign-off refused; developer judged; amended M3 shown on Jupiter's SLT oversight, waiting unmerged | Pass |
+| M9 | Single-build publish and existing builds unchanged | The 161 original tests pass unmodified (full suite 233); `pipeline check` on Jupiter identical from the live and the new code, Evidence | Pass |
 | S2 | `status` shows a version's readiness and what holds it | `TestWaiting`; scratch run in Evidence; developer judged the readiness line | Pass |
 | M1 | Builds share a version; a tagged version refuses a newcomer | `TestJointSignoff`; joint sign-off in Evidence | Pass |
-| M4 | One version document with one combined go-live checklist | Two-build demo version written under the updated `pipeline-publish`: scratchpad `m4-demo/docs/development/versions/2026-11-02.md` | not yet run |
+| M4 | One version document with one combined go-live checklist | Two-build demo version written under the updated `pipeline-publish`: scratchpad `m4-demo/docs/development/versions/2026-11-02.md` | Pass |
 | M5 | Every member's owed live check has a result before the version signs off | `TestJointSignoff`; refusal on C25 in Evidence | Pass |
 | M6 | One sign-off completes every member and tags all at the go-live commit | `TestJointSignoff`; `git tag --points-at HEAD` in Evidence | Pass |
 | S5 | `pipeline format` moves a deploy build already in publish onto the go-live checks | `TestFormatMovesPublishAcross`; dry run on Jupiter's SLT oversight in Evidence, nothing written | Pass |
-| S6 | Version rename, and the sign-off refusing an unrenamed working name in a deploy project | `TestRenameVersion`, `TestWorkingNameGuard`; rename and sign-off in Evidence | not yet run |
-| M2 | A deploy project names versions by its scheme, for example a date | `TestDeploy.test_a_deployed_version_needs_no_stage`, dated versions throughout `TestJointSignoff`; `reference/versioning.md` in feature 5 | not yet run |
+| S6 | Version rename, and the sign-off refusing an unrenamed working name in a deploy project | `TestRenameVersion`, `TestWorkingNameGuard`; rename and sign-off in Evidence | Pass |
+| M2 | A deploy project names versions by its scheme, for example a date | `TestDeploy.test_a_deployed_version_needs_no_stage`, dated versions throughout `TestJointSignoff`; `reference/versioning.md` read with M10 | Pass |
 | S1 | `VERSIONS.md` lists each version's members by shared value, with its state | `TestVersionsByValue`; tables in Evidence | Pass |
 | S3 | A member that slips leaves its version and the rest go live without it | `TestVersionsByValue`, `TestVersionCommand`; table after the slip in Evidence | Pass |
 | S4 | The same flow serves a project that distributes, stages agreed | `TestDistributedVersion` runs every joint sign-off test for a distributable; stage refusal in Evidence | Pass |
-| M10 | Every Must tested; skills, references and templates match the behaviour | Full suite; `pipeline/SKILL.md`, `pipeline-publish/SKILL.md`, `reference/dispatcher.md`, `reference/state-file.md`, `reference/versioning.md`, `templates/version.md`, `templates/5-publish.md` | not yet run |
+| M10 | Every Must tested; skills, references and templates match the behaviour | Full suite; `pipeline/SKILL.md`, `pipeline-publish/SKILL.md`, `reference/dispatcher.md`, `reference/state-file.md`, `reference/versioning.md`, `templates/version.md`, `templates/5-publish.md` | Pass |
 
 ## Manual checks
 
-<!-- For code behind a seam that cannot be unit tested. The agent runs every command; the
-     developer does only what needs a person -- an in-game action, a look at a screen -- and
-     reports what they see. Record real results, never "should pass". -->
-
 | # | Check | How | Result |
 |---|---|---|---|
-| MC1 | The `Stop` hook stays silent on a waiting build and blocks on C27 | `hooks/gate.py` from the worktree with Claude Code's payload shape (`{"cwd": …}`): a scratch repo (feature 2 Evidence), then Jupiter's SLT oversight set waiting, silent | Pass with a limit: not in a live session, because the installed hook runs the copy in `~/.claude/skills` until publish; repeated live at publish |
-| MC2 | No `docs` skill appears once `docs/` is on `main` in `~/.claude/skills` (R2) | Fresh session after the developer merges and pushes | Not exercised: needs publish; carried to publish's live check |
+| MC1 | The `Stop` hook stays silent on a waiting build and blocks on C27 | `hooks/gate.py` from the worktree with Claude Code's payload shape (`{"cwd": …}`): a scratch repo (feature 2 Evidence), then Jupiter's SLT oversight set waiting, silent | Pass with a limit: not in a live session, because the installed hook runs the copy in `~/.claude/skills` until publish; developer agreed it is proven live at publish |
+| MC2 | No `docs` skill appears once `docs/` is on `main` in `~/.claude/skills` (R2) | Fresh session after the developer merges and pushes | Not exercised: needs publish; developer agreed it is proven in publish's live check |
 | MC3 | Jupiter's `pipeline check` reports what it did before | Live and new dispatcher run read-only in Jupiter, output diffed, Evidence | Pass: identical, SLT oversight ok, Jupiter tree untouched |
 
 ## Feedback and triage
-
-<!-- Every piece of feedback from acceptance testing, and where it went, in caveman rows.
-     Actioned now (and how), deferred to the Won't-have list with a destination (W<n>), or a
-     requirement changed (amended in 1-requirements.md, set back to proposed until the developer
-     re-agrees it). Nothing is built because it was small and you were already there. -->
 
 | Feedback | Decision | Where |
 |---|---|---|
@@ -159,6 +147,8 @@ None known.
 - **2026-10-26** — S6 built test-first: version rename; scheme is a working name, then the go-live date
 - **2026-10-26** — Jupiter test: SLT oversight waiting in `teacher-dashboard`; new code clean, old hook blocks on C1
 - **2026-10-26** — C31 working-name guard built test-first; S6 amended
+- **2026-10-26** — M3, S6 accepted; MC1, MC2 to be proven at publish (developer)
+- **2026-10-26** — M4, M10 accepted; S6 re-agreed; publish skill: rewrite sentences after a rename
 
 ## Evidence
 
@@ -311,4 +301,11 @@ tagged v2026-10-29
 push the tags: git push origin build/T261026.main.01.thing build/T261026.main.02.second v2026-10-29
 tags are not releases: making a GitHub Release from a tag is the developer's act
 (exit 0)
+```
+
+```console
+$ python3 -m unittest discover -s pipeline/scripts/tests 2>&1 | tail -3
+Ran 233 tests in 55.347s
+
+OK
 ```

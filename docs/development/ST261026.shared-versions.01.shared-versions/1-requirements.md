@@ -62,7 +62,7 @@ every build separately or works around the publish gate, and loses the live-chec
 | S3 | A build that slips can leave its version by changing its `version:`, and the remaining members go live without it | In a test repo, one member moves to a later version and the first version publishes without it | 2026-10-26 |
 | S4 | The same mechanism serves projects that distribute, so several builds can go out in one alpha or beta | A distribute-project test version with two members publishes and tags both | 2026-10-26 |
 | S5 | `pipeline format` adds the *Also in this commit* section to a build already in publish in a project that deploys, so it goes live under the new checks (added 2026-10-26) | `pipeline format` on a deploy-project test build in publish adds the section; a finished build and a distributing build are left alone | 2026-10-26 |
-| S6 | `pipeline version <old> --rename <new>` renames a version before it goes live: every member's `version:`, the version document and the links to it, so a version can carry a working name until its go-live date is known. In a project that deploys, the sign-off refuses a version not named by a date unless the developer passes `--keep-name` (amended 2026-10-26) | In a test repo a two-member version is renamed: both members, the document and a member's link follow; a name already in use or tagged is refused; signing off under a working name is refused with the rename command | proposed |
+| S6 | `pipeline version <old> --rename <new>` renames a version before it goes live: every member's `version:`, the version document and the links to it, so a version can carry a working name until its go-live date is known. In a project that deploys, the sign-off refuses a version not named by a date unless the developer passes `--keep-name` (amended 2026-10-26) | In a test repo a two-member version is renamed: both members, the document and a member's link follow; a name already in use or tagged is refused; signing off under a working name is refused with the rename command | 2026-10-26 |
 
 ### Could have
 
@@ -130,3 +130,4 @@ every build separately or works around the publish gate, and loses the live-chec
 - **2026-10-26** — S6 gains the date guard, from development feedback: a forgotten rename would
   tag the working name and use it up. S6 was the same without its last sentence, accepted by the
   same test without the refused sign-off.
+- **2026-10-26** — developer re-agreed S6 with the guard.

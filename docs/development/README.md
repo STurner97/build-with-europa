@@ -7,7 +7,7 @@ prose below the fence, not the table.
 
 | Build | Phase | Status | Blocked | Next |
 |---|---|---|---|---|
-| [Build ST261026.shared-versions.01 — Builds that go live together](ST261026.shared-versions.01.shared-versions/0-build.md) | 3-development | in progress | — | write the development document |
+| [Build ST261026.shared-versions.01 — Builds that go live together](ST261026.shared-versions.01.shared-versions/0-build.md) | 3-development | awaiting sign-off | — | the developer reviews the acceptance table and signs off development |
 
 **By phase**
 
