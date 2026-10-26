@@ -10,6 +10,8 @@ from . import model
 
 AGREED_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}")
 ALSO_HEADING = re.compile(r"^#{2,4}\s+Also in this commit\b", re.I)
+EDIT_LOG_HEADING = re.compile(r"^#{2,4}\s+Edit log\b", re.I)
+DATED = re.compile(r"^\s*[-*]\s+[*_]*\d{4}-\d{2}-\d{2}")
 
 
 def is_finished(fm):
@@ -39,53 +41,76 @@ def readiness(fm):
 
 
 def acknowledged(text):
-    """{build: (reason, agreed)} from the version document's Also in this commit table."""
-    rows, inside = {}, False
-    for line in text.split("\n"):
-        if ALSO_HEADING.match(line):
-            inside = True
-            continue
-        if inside and line.startswith("#"):
-            break
-        if inside and line.strip().startswith("|"):
-            cells = [c.strip() for c in line.strip().strip("|").split("|")]
-            if len(cells) >= 4 and cells[0] not in ("Build",) and not set(cells[0]) <= set("-: "):
-                rows[cells[0]] = (cells[2], cells[3])
+    """{build: (reason, agreed)} from an Also in this commit table."""
+    rows = {}
+    for line in _section(text, ALSO_HEADING):
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) >= 4 and cells[0] != "Build" and not set(cells[0]) <= set("-: "):
+            rows[cells[0]] = (cells[2], cells[3])
     return rows
 
 
 def precheck(version, builds, at_commit, document, commit):
-    """The go-live precheck, as (code, message). `builds` is the working tree's state files,
-    `at_commit` the state files in the commit that would go live, `document` the version
-    document's text (empty if none yet)."""
-    problems = []
+    """The go-live precheck for a version, as (code, message). `builds` is the working tree's
+    state files, `at_commit` the state files in the commit that would go live, `document` the
+    version document's text (empty if none yet)."""
     names = members(builds, version)
+    problems = []
     for build in names:
-        fm = builds[build]
-        if not is_waiting(fm):
-            problems.append(("C28", "%s is not ready: it is %s" % (build, readiness(fm))))
-        elif build not in at_commit:
-            problems.append(("C28", "%s is not in %s: its state file is not there, so it is not "
-                                    "merged to the branch going live" % (build, commit)))
-        elif "4-review" not in at_commit[build].get("signed_off", []):
-            problems.append(("C28", "%s's state file in %s does not show 4-review signed off"
-                             % (build, commit)))
+        if not is_waiting(builds[build]):
+            problems.append(("C28", "%s is not ready: it is %s"
+                             % (build, readiness(builds[build]))))
+        else:
+            problems += _merged(build, at_commit, commit)
+    return problems + _strays(names, builds, at_commit, document, commit,
+                              "not in version %s" % version)
 
+
+def precheck_alone(build, builds, at_commit, document, commit):
+    """The same precheck for a build going live on its own; `document` is its 5-publish.md."""
+    return _merged(build, at_commit, commit) + _strays(
+        [build], builds, at_commit, document, commit, "not going live with %s" % build)
+
+
+def delivered(document):
+    """C30: once a version has gone live its document says what went live, and when it changed."""
+    problems = []
+    if not _section(document, re.compile(r"^#{2,4}\s+What was delivered\b", re.I)):
+        problems.append(("C30", "the version document's What was delivered is empty"))
+    if not any(DATED.match(l) for l in _section(document, EDIT_LOG_HEADING)):
+        problems.append(("C30", "the version document's edit log has no dated entry"))
+    return problems
+
+
+def _merged(build, at_commit, commit):
+    if build not in at_commit:
+        return [("C28", "%s is not in %s: its state file is not there, so it is not merged to "
+                        "the branch going live" % (build, commit))]
+    if "4-review" not in at_commit[build].get("signed_off", []):
+        return [("C28", "%s's state file in %s does not show 4-review signed off"
+                        % (build, commit))]
+    return []
+
+
+def _strays(going, builds, at_commit, document, commit, phrase):
     known = acknowledged(document)
+    problems = []
     for build, fm in at_commit.items():
         here = builds.get(build)
-        if build in names or not is_live(fm) or (here is not None and not is_live(here)):
+        if build in going or not is_live(fm) or (here is not None and not is_live(here)):
             continue
-        problems.append(("C29", _stray(build, version, commit, known.get(build))))
-    return [p for p in problems if p[1]]
+        message = _stray(build, commit, phrase, known.get(build))
+        if message:
+            problems.append(("C29", message))
+    return problems
 
 
-def _stray(build, version, commit, row):
-    """The message for a build in the go-live commit that is not in the version, or empty when
-    the developer has acknowledged it."""
-    lead = "%s is in %s but not in version %s, and " % (build, commit, version)
+def _stray(build, commit, phrase, row):
+    """The message for a build in the go-live commit that is not going live with it, or empty
+    when the developer has acknowledged it."""
+    lead = "%s is in %s but %s, and " % (build, commit, phrase)
     if row is None:
-        return lead + "the version document's Also in this commit table has no row for it"
+        return lead + "the Also in this commit table has no row for it"
     reason, agreed = row
     if not reason:
         return lead + "its row in Also in this commit gives no reason it can go live"
@@ -93,3 +118,17 @@ def _stray(build, version, commit, row):
         return lead + "its row in Also in this commit is still %r: the developer has not agreed" \
                       % agreed
     return ""
+
+
+def _section(text, heading):
+    """The non-blank lines under a heading, up to the next heading."""
+    lines, inside = [], False
+    for line in text.split("\n"):
+        if heading.match(line):
+            inside = True
+            continue
+        if inside and line.startswith("#"):
+            break
+        if inside and line.strip():
+            lines.append(line)
+    return lines

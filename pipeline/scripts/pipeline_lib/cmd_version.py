@@ -43,7 +43,7 @@ def run(args, out):
     for build in names:
         out.say("  %-45s %s" % (build, versions.readiness(builds[build])))
 
-    commit, label = _golive_commit(root)
+    commit, label = golive_commit(root)
     if not commit:
         out.fail("no commit to go live yet")
         return 1
@@ -61,7 +61,7 @@ def run(args, out):
     return 0
 
 
-def _golive_commit(root):
+def golive_commit(root):
     """The tip of the brief's main branch, else HEAD, and which it was."""
     main = cmd_check.brief_facts(root).get("main", "").strip()
     if main and not cmd_check._blank(main):
@@ -76,7 +76,8 @@ def _write_members(path, names, builds):
     """Refresh the generated list between the fences, leaving every other word alone."""
     with open(path, encoding="utf-8") as fh:
         text = fh.read()
-    lines = ["- [%s](../%s/0-build.md) — %s" % (b, b, versions.readiness(builds[b])) for b in names]
+    lines = ["- [%s](../%s/0-build.md) — %s" % (b, b, versions.readiness(builds[b]))
+             for b in names]
     region = "%s\n%s\n%s" % (MEMBERS_OPEN, "\n".join(lines), MEMBERS_CLOSE)
     text, present = docs.replace_region(text, MEMBERS_OPEN, MEMBERS_CLOSE, region)
     if present:

@@ -1581,9 +1581,11 @@ class TestPrecheckRules(unittest.TestCase):
         self.assertIn("no row", none[0][1])
         bare = self.check(working, at, table % "| S | 3-development |  | 2026-11-02 |")
         self.assertIn("no reason", bare[0][1])
-        proposed = self.check(working, at, table % "| S | 3-development | behind a flag | proposed |")
+        proposed = self.check(working, at,
+                              table % "| S | 3-development | behind a flag | proposed |")
         self.assertIn("proposed", proposed[0][1])
-        agreed = self.check(working, at, table % "| S | 3-development | behind a flag | 2026-11-02 |")
+        agreed = self.check(working, at,
+                            table % "| S | 3-development | behind a flag | 2026-11-02 |")
         self.assertEqual(agreed, [])
 
     def test_finished_and_abandoned_builds_are_not_strays(self):
@@ -1782,16 +1784,17 @@ class TestVersionCommand(Base):
         self.assertNotIn("versions", layout.builds(layout.repo_root()))
 
 
-class TestWaiting(Base):
-    """A build reviewed and merged waits in publish for its version (M3), and is never finished."""
-
+class WaitingBase(Base):
     V = "2026-11-02"
     SECOND = "%s.second" % ID2
 
-    def waiting(self, version=None):
-        self.through_review()
+    def deploys(self):
         self.patch("docs/project.md", "| delivery | — |", "| delivery | deploy |")
         self.patch("docs/project.md", "| publish | — |", "| publish | manual: go live by hand |")
+
+    def waiting(self, version=None):
+        self.through_review()
+        self.deploys()
         self.publish_phase()
         self.set(STATE, version=version or self.V, status="awaiting-version")
 
@@ -1803,6 +1806,14 @@ class TestWaiting(Base):
     def codes(self, build=BUILD):
         from pipeline_lib import cmd_check
         return [c for c, _ in cmd_check.validate(layout.repo_root(), build)]
+
+    def tags_at_head(self):
+        return subprocess.run(["git", "tag", "--points-at", "HEAD"], capture_output=True,
+                              text=True, check=True).stdout.split()
+
+
+class TestWaiting(WaitingBase):
+    """A build reviewed and merged waits in publish for its version (M3), and is never finished."""
 
     def test_a_waiting_build_is_valid_in_publish(self):
         self.waiting()
@@ -1882,6 +1893,147 @@ class TestWaiting(Base):
     def test_a_waiting_build_is_not_finished_for_candidates(self):
         self.waiting()
         self.assertIn("no finished build", self.run_cmd("candidates")[1])
+
+
+class TestJointSignoff(WaitingBase):
+    """One sign-off puts a whole version to bed: every member complete, every tag on one commit."""
+
+    DOC = "docs/development/versions/2026-11-02.md"
+    SECOND_STATE = "docs/development/%s.second/0-build.md" % ID2
+
+    def two_members(self, delivered=True):
+        self.waiting()
+        self.run_cmd("new", "second", "--small")
+        self.set(self.SECOND_STATE, phase="5-publish", status="awaiting-version", version=self.V,
+                 signed_off=["1-requirements", "2-design", "3-development", "4-review"])
+        self.commit()
+        self.run_cmd("version", self.V)
+        if delivered:
+            self.patch(self.DOC, "## What was delivered\n",
+                       "## What was delivered\n\nThe commit went live on the live server.\n")
+        self.patch(self.DOC, "## Edit log\n", "## Edit log\n\n- **2026-11-02** — went live\n")
+        self.commit()
+
+    def test_one_signoff_completes_every_member(self):
+        self.two_members()
+        code, text = self.run_cmd("signoff", "--version", self.V)
+        self.assertEqual(code, 0, text)
+        for path in (STATE, self.SECOND_STATE):
+            fm = state.read(path)[0]
+            self.assertIn("5-publish", fm["signed_off"])
+            self.assertEqual(fm["status"], "signed-off")
+            self.assertEqual(fm["next"], "build complete")
+        self.assertEqual(sorted(self.tags_at_head()),
+                         sorted(["build/" + BUILD, "build/" + self.SECOND, "v" + self.V]))
+        self.assertIn("git push", text)
+        self.assertIn("tagged v%s\n" % self.V, text)  # a deployed version has no stage
+
+    def test_refused_while_a_member_owes_a_live_check(self):
+        self.two_members()
+        self.patch(REVIEW, "| Pass | — |", "| Pass | Reachable on the live site |")
+        self.commit()
+        code, text = self.run_cmd("signoff", "--version", self.V)
+        self.assertEqual(code, 1)
+        self.assertIn("C25", text)
+        self.assertEqual(self.tags_at_head(), [])
+
+    def test_refused_on_a_dirty_tree(self):
+        self.two_members()
+        self.write("stray.txt", "uncommitted\n")
+        code, text = self.run_cmd("signoff", "--version", self.V)
+        self.assertEqual(code, 1)
+        self.assertIn("not clean", text)
+        self.assertNotIn("5-publish", state.read(STATE)[0]["signed_off"])
+
+    def test_c30_needs_what_was_delivered(self):
+        self.two_members(delivered=False)
+        code, text = self.run_cmd("signoff", "--version", self.V)
+        self.assertEqual(code, 1)
+        self.assertIn("C30", text)
+
+    def test_refused_while_a_stray_is_unacknowledged(self):
+        self.two_members()
+        self.run_cmd("new", "third")
+        self.commit()
+        code, text = self.run_cmd("signoff", "--version", self.V)
+        self.assertEqual(code, 1)
+        self.assertIn("C29", text)
+
+    def test_refused_while_a_member_is_not_waiting(self):
+        self.two_members()
+        self.set(self.SECOND_STATE, status="in-progress")
+        self.commit()
+        code, text = self.run_cmd("signoff", "--version", self.V)
+        self.assertEqual(code, 1)
+        self.assertIn("C28", text)
+
+    def test_a_version_nobody_names_is_refused(self):
+        self.two_members()
+        code, text = self.run_cmd("signoff", "--version", "9.9")
+        self.assertEqual(code, 1)
+        self.assertIn("no unfinished build records version: 9.9", text)
+
+    def test_a_published_version_is_never_joined(self):
+        self.two_members()
+        self.run_cmd("signoff", "--version", self.V)
+        fm = state.read(STATE)[0]
+        self.set(STATE, status="in-progress", signed_off=fm["signed_off"][:-1])
+        self.assertIn("C21", self.codes())
+
+
+class TestLoneGoLive(WaitingBase):
+    """A build going live alone is prechecked too (M7, M8 as amended): merged, and no stray."""
+
+    def lone(self):
+        self.through_review()
+        self.deploys()
+        self.patch("docs/project.md", "| main | — |", "| main | main |")
+        self.publish_phase()
+
+    def test_merged_and_alone_signs_off(self):
+        self.lone()
+        self.commit()
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 0, text)
+
+    def test_unmerged_is_refused(self):
+        self.through_review()  # the review sign-off is not yet committed, so main lacks it
+        self.subprocess_git("checkout", "-qb", "feature")
+        self.deploys()
+        self.patch("docs/project.md", "| main | — |", "| main | main |")
+        self.publish_phase()
+        self.commit()
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 1)
+        self.assertIn("C28", text)
+        self.assertNotIn("build/", " ".join(self.tags_at_head()))
+
+    def test_a_stray_is_refused_until_acknowledged(self):
+        self.lone()
+        self.run_cmd("new", "third")
+        self.commit()
+        code, text = self.run_cmd("signoff", BUILD)
+        self.assertEqual(code, 1)
+        self.assertIn("C29", text)
+        self.patch(PUBLISH, "|---|---|---|---|\n\n## Rolling back",
+                   "|---|---|---|---|\n| %s.third | 1-requirements | documents only | 2026-11-02 |\n"
+                   "\n## Rolling back" % ID2)
+        self.commit()
+        code, text = self.run_cmd("signoff", BUILD)
+        self.assertEqual(code, 0, text)
+
+    def test_a_build_that_distributes_is_not_prechecked(self):
+        self.through_review()
+        self.patch("docs/project.md", "| publish | — |", "| publish | python3 |")
+        self.publish_phase()
+        self.plan_version("0.1.0-alpha", "alpha")
+        self.run_cmd("new", "third")
+        self.commit()
+        code, text = self.run_cmd("signoff", BUILD)
+        self.assertEqual(code, 0, text)
+
+    def subprocess_git(self, *argv):
+        subprocess.run(["git"] + list(argv), check=True, capture_output=True)
 
 
 if __name__ == "__main__":

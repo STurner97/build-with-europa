@@ -47,6 +47,15 @@
 | # | Check | Result |
 |---|---|---|
 
+## Also in this commit
+
+<!-- Deploy only, and only when needed: unfinished builds that are in the commit going live but
+     are not going live with this build. One row each, with the reason it can go live; the agent
+     may draft it with Agreed as proposed, and only the developer's yes makes it a date. -->
+
+| Build | Phase in the commit | Why it can go live | Agreed |
+|---|---|---|---|
+
 ## Rolling back
 
 <!-- How to take this back if it turns out to be wrong: withdraw the version, or redeploy the

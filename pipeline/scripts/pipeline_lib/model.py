@@ -40,7 +40,8 @@ RETIRED = {
 FORMAT = 2
 
 # Template sections a build may leave out, so `pipeline format` never adds them.
-OPTIONAL_SECTIONS = {"User interface / front end", "Push-back on the requirements"}
+OPTIONAL_SECTIONS = {"User interface / front end", "Push-back on the requirements",
+                     "Also in this commit"}
 
 # Headings the templates have renamed, old to new. `pipeline format` renames them in place.
 HEADING_ALIASES = {"Slice plan": "Feature plan", "Slices": "Features",
