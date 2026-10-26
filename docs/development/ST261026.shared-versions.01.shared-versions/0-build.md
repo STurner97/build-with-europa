@@ -1,7 +1,7 @@
 ---
 build: ST261026.shared-versions.01.shared-versions
-phase: 2-design
-status: signed-off
+phase: 3-development
+status: in-progress
 size: standard
 owner: Scott Turner
 format: 2
@@ -9,8 +9,8 @@ signed_off: 1-requirements, 2-design
 signed_off_by: 1-requirements=Scott Turner, 2-design=Scott Turner
 blocked_on: 
 version: none
-gate: developer approves the design and feature plan, including any revised MoSCoW
-next: advance to 3-development
+gate: developer accepts the build: every Must accepted, tests passing, clean tree
+next: write the development document
 updated: 2026-10-26
 ---
 

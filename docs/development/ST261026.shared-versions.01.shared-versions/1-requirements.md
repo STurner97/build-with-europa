@@ -47,8 +47,8 @@ every build separately or works around the publish gate, and loses the live-chec
 | M4 | Publish runs once per version: one go-live checklist combining every member build's configuration steps, data steps and rollbacks in order, and one go-live by the developer | The developer reads the combined checklist for a two-build test version and confirms both builds' steps and rollbacks are there, in order | 2026-10-26 |
 | M5 | The live check has a row for every requirement each member build owes to publish, each with a real result. C25 still holds for every member build | `check` refuses the version's sign-off while any member's owed requirement has no row or no result | 2026-10-26 |
 | M6 | One sign-off completes every member build of the version and tags each `build/<id>.<slug>` and `v<version>` on the commit that went live | After the sign-off in a test repo, every member's state file shows all five phases signed off, and every tag points at the go-live commit | 2026-10-26 |
-| M7 | `check` refuses a version's go-live while any member build has not passed review or is not merged to `main` | A test version with one member still in development, or unmerged, is refused with a message naming that build | 2026-10-26 |
-| M8 | Before go-live, `check` names every open build that is not in the version but whose code is already in the commit going live | A test repo where a non-member build's branch is merged to `main` gets a message naming that build before go-live | 2026-10-26 |
+| M7 | `check` refuses a go-live, of a version or of a build going live alone, while any build going live has not passed review or is not merged to `main` (amended 2026-10-26) | A test version with one member still in development, or unmerged, is refused with a message naming that build; so is a `version: none` build publishing unmerged | 2026-10-26 |
+| M8 | Before every go-live, of a version or of a build going live alone, `check` names every open build that is not going live with it but whose code is already in the commit going live, and the sign-off refuses until each is acknowledged (amended 2026-10-26) | A test repo where another build's branch is merged to `main` gets a message naming that build before go-live, both for a shared version and for a `version: none` build publishing alone | 2026-10-26 |
 | M9 | Single-build publish keeps working unchanged, for `version: none` and for a version with one member. Builds that validated before this build still validate and publish as before | The existing test suite passes unchanged, and `pipeline check` on an existing project with builds in flight reports nothing new | 2026-10-26 |
 | M10 | Every Must is covered by tests in `pipeline/scripts/tests/test_pipeline.py`, and the skills, references and templates that describe publish and versions are updated to match | The test suite passes; the developer reads the updated `pipeline`, `pipeline-publish`, state-file, dispatcher and versioning documents and the publish template, and finds them true to the behaviour | 2026-10-26 |
 | M11 | `pipeline version <v>` lists a version's members and their readiness, creates the version's document, and runs the go-live precheck (amended 2026-10-26) | The command lists a test version's members and states, creates its document, and reports the precheck's findings | 2026-10-26 |
@@ -107,3 +107,9 @@ every build separately or works around the publish gate, and loses the live-chec
 - **2026-10-26** — C1 moved to Must as M11, from design push-back: precheck and version
   document need the command. C1 was "A `pipeline version <v>` command lists a version's members
   and their readiness". Developer agreed.
+- **2026-10-26** — M7, M8 widened to every go-live, not only shared versions, from development
+  feedback: a build going live alone has the same blind spot. M7 was "`check` refuses a
+  version's go-live while any member build has not passed review or is not merged to `main`".
+  M8 was "Before go-live, `check` names every open build that is not in the version but whose
+  code is already in the commit going live". Developer agreed the change.
+- **2026-10-26** — developer re-agreed M7, M8 wording.

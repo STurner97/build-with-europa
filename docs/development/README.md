@@ -7,13 +7,13 @@ prose below the fence, not the table.
 
 | Build | Phase | Status | Blocked | Next |
 |---|---|---|---|---|
-| [Build ST261026.shared-versions.01 — Builds that go live together](ST261026.shared-versions.01.shared-versions/0-build.md) | 2-design | signed off | — | advance to 3-development |
+| [Build ST261026.shared-versions.01 — Builds that go live together](ST261026.shared-versions.01.shared-versions/0-build.md) | 3-development | in progress | — | write the development document |
 
 **By phase**
 
 - Requirements — [ST261026.shared-versions.01](ST261026.shared-versions.01.shared-versions/1-requirements.md) ✓
 - Design — [ST261026.shared-versions.01](ST261026.shared-versions.01.shared-versions/2-design.md) ✓
-- Development — none yet
+- Development — [ST261026.shared-versions.01](ST261026.shared-versions.01.shared-versions/3-development.md)
 - Review — none yet
 - Publish — none yet
 
