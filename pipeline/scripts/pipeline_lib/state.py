@@ -1,4 +1,5 @@
-"""The state file: flat key: value front matter, prose below, read and written without loss.
+"""State files -- a build's 0-build.md, a version's version.md: flat key: value front matter,
+prose below, read and written without loss.
 
 Deliberately not YAML. No nesting, no block syntax, no quoting rules to get wrong. Lists are
 comma-separated on one line. The body is never touched by anything in here.
@@ -50,8 +51,9 @@ def parse(text):
 
 def render(fm, body):
     """Front matter back to text, in a stable key order so diffs stay small."""
-    order = model.REQUIRED_KEYS[:]
-    for key in model.OPTIONAL_KEYS:
+    versioned = "build" not in fm and "version" in fm
+    order = (model.VERSION_REQUIRED_KEYS if versioned else model.REQUIRED_KEYS)[:]
+    for key in model.VERSION_OPTIONAL_KEYS if versioned else model.OPTIONAL_KEYS:
         if key in fm and key not in order:
             order.insert(order.index("gate"), key)
     for key in fm:

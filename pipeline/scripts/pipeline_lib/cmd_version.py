@@ -1,149 +1,168 @@
-"""version <v> [--rename <new>] -- the builds that go live together: who is in, how ready each is,
-and whether the commit that would go live is safe to put live.
+"""version new <name> [--small] | version rename <new> [<version>] | version [show] [<version>]
 
-Creates the version's document, refreshes its members list, then runs the go-live precheck
-against the tip of the brief's main branch, the commit the go-live would put live.
-
---rename gives a version its real name, usually the go-live date once it is known: every member's
-version, the document and the links to it move together, so none is left naming the old one.
+A version is the body of work on a branch that goes live together. The developer names it -- the
+branch name is the usual start, since its scope is not known yet -- and may rename it until it is
+live. A branch has at most one version in progress; a version approved and waiting to go live may
+sit beside it.
 """
 
 import os
-import re
 
-from . import cmd_check, docs, gitread, layout, model, state, versions
-
-NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")
-MEMBERS_OPEN = "<!-- pipeline:members -->"
-MEMBERS_CLOSE = "<!-- /pipeline:members -->"
-# none is every build that goes live alone, a teammate's included; gathering them is never meant
-NOT_A_VERSION = "version: none means a build goes live alone, so none is not a version to name"
+from . import cmd_check, cmd_index, docs, gates, gitread, layout, model, state, versions
 
 
 def run(args, out):
-    rename = None
-    if "--rename" in args:
-        i = args.index("--rename")
-        rename = args[i + 1] if i + 1 < len(args) else ""
-        args = args[:i] + args[i + 2:]
-    wanted = [a for a in args if not a.startswith("-")]
-    if len(wanted) != 1 or rename == "":
-        out.usage("version <version> [--rename <new name>]")
-        return 2
-    version = wanted[0]
-    for name in (version, rename or version):
-        if not NAME_RE.match(name):
-            out.fail("a version is letters, digits and . _ + - only: %r" % name)
-            return 1
-        if name == model.NO_VERSION:
-            out.fail(NOT_A_VERSION)
-            return 1
-
+    words = [a for a in args if not a.startswith("-")]
+    action = words[0] if words and words[0] in ("new", "rename", "show") else "show"
+    rest = words[1:] if words and words[0] in ("new", "rename", "show") else words
     root = layout.repo_root()
-    if rename:
-        return _rename(root, version, rename, out)
-    builds = layout.states(root)
-    names = versions.members(builds, version)
-    if not names:
-        out.fail("no unfinished build records version: %s" % version)
+    if action == "new":
+        if len(rest) != 1:
+            out.usage("version new <name> [--small]")
+            return 2
+        return _new(root, rest[0], "--small" in args, out)
+    if action == "rename":
+        if len(rest) not in (1, 2):
+            out.usage("version rename <new name> [<version>]")
+            return 2
+        return _rename(root, rest[1] if len(rest) == 2 else layout.current_version(root),
+                       rest[0], out)
+    return _show(root, rest[0] if rest else layout.current_version(root), out)
+
+
+def _new(root, name, small, out):
+    if not layout.NAME_RE.match(name):
+        out.fail("a version name is lowercase words joined by hyphens: %r" % name)
+        return 1
+    branch = layout.current_branch(root)
+    if not branch:
+        out.fail("HEAD is detached: a version belongs to a branch, so check one out first")
+        return 1
+    already = layout.open_versions(root, branch)
+    if already:
+        out.fail("C27  branch %s already has version %s in progress; a branch holds one version "
+                 "in progress at a time. Finish it (or approve it), or abandon it, first"
+                 % (branch, already[0]))
+        return 1
+    taken = name_taken(root, name)
+    if taken:
+        out.fail(taken)
         return 1
 
-    path = layout.version_path(root, version)
-    if not os.path.exists(path):
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w", encoding="utf-8") as fh:
-            fh.write(docs.template("version.md", {"VERSION": version}))
-        out.say("created %s" % os.path.relpath(path, root))
-    _write_members(path, names, builds)
-
-    for build in names:
-        out.say("  %-45s %s" % (build, versions.readiness(builds[build])))
-
-    commit, label = cmd_check.golive_commit(root)
-    if not commit:
-        out.fail("no commit to go live yet")
-        return 1
-    out.say("go-live commit: %s (%s); git fetch first: this reads the local branch"
-            % (commit[:7], label))
-    with open(path, encoding="utf-8") as fh:
-        document = state.strip_comments(fh.read())
-    problems = versions.precheck(version, builds, gitread.builds_at(root, commit), document,
-                                 commit[:7])
-    for code, message in problems:
-        out.fail("  %s  %s" % (code, message))
-    if problems:
-        return 1
-    out.say("precheck clean: version %s can go live" % version)
+    path = layout.version_path(root, name)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    step = "small" if small else "1-requirements"
+    text = docs.template("version-small.md" if small else "version.md", {
+        "VERSION": name,
+        "BRANCH": branch,
+        "FORMAT": str(model.FORMAT),
+        "GATE": model.GATES["small" if small else "publish"],
+        "NEXT": ("agree the requirements with the developer" if small else
+                 "scope the first build: %s" % model.SKILLS["1-requirements"]),
+        "DATE": state.today(),
+    })
+    fm, body = state.parse(text)
+    owner = layout.current_user(root)
+    if owner:
+        fm["owner"] = owner
+    state.write(path, fm, body)
+    out.say("created %s (%s version on branch %s)"
+            % (layout.rel(root, path), "small" if small else "standard", branch))
+    if _scaffold_brief(root):
+        out.say("created %s -- the project's facts go here, and pipeline reads them from here"
+                % layout.rel(root, layout.brief_path(root)))
+    cmd_index.refresh(root, name)
+    out.say(gates.next_line(step).replace(" in a fresh session", ""))
     return 0
 
 
-def _rename(root, old, new, out):
-    builds = layout.states(root)
-    names = versions.members(builds, old)
-    if not names:
-        out.fail("no unfinished build records version: %s" % old)
-        return 1
-    taken = [b for b, fm in builds.items() if (fm.get("version") or "").strip() == new]
-    if taken:
-        out.fail("%s already names version %s; to move a build between versions, change its "
-                 "version: instead" % (", ".join(taken), new))
-        return 1
-    if gitread.read(root, "rev-parse", "--verify", "--quiet", "refs/tags/v%s" % new,
-                    tolerate_failure=True).strip():
-        out.fail("v%s is already tagged: a published version is never reused" % new)
-        return 1
-    source, target = layout.version_path(root, old), layout.version_path(root, new)
-    if os.path.exists(target):
-        out.fail("%s already exists" % os.path.relpath(target, root))
-        return 1
+def name_taken(root, name):
+    """Why a version name cannot be used, or empty. Names are the developer's, so they are checked
+    against every branch this clone knows and every tag, not only this working tree."""
+    if os.path.exists(layout.version_dir(root, name)):
+        return "%s already exists" % layout.rel(root, layout.version_dir(root, name))
+    if gitread.resolve(root, "refs/tags/v%s" % name):
+        return "v%s is already tagged: a version that went live keeps its name" % name
+    where = layout.rel(root, layout.version_path(root, name))
+    for branch, sha in gitread.branches(root):
+        if gitread.read(root, "ls-tree", "--name-only", sha, where, tolerate_failure=True).strip():
+            return "branch %s already has a version named %s; choose another name" % (branch, name)
+    return ""
 
-    for build in names:
-        path = layout.state_path(root, build)
-        fm, body = state.read(path)
-        fm["version"] = new
-        state.touch(fm)
-        state.write(path, fm, body)
-        out.say("%s: version %s -> %s" % (build, old, new))
-    if os.path.exists(source):
-        with open(source, encoding="utf-8") as fh:
-            text = fh.read()
-        # the title is the template's, naming the version; the developer's text is left alone
-        text = re.sub(r"^# Version %s$" % re.escape(old), "# Version %s" % new, text, count=1,
-                      flags=re.M)
-        with open(target, "w", encoding="utf-8") as fh:
-            fh.write(text)
-        os.remove(source)
-        out.say("moved %s -> %s" % (os.path.relpath(source, root), os.path.relpath(target, root)))
-        for build in names:
-            _relink(root, build, old, new, out)
+
+def _rename(root, old, new, out):
+    path = layout.version_path(root, old)
+    if not os.path.exists(path):
+        out.fail("no version %s" % old)
+        return 1
+    if not layout.NAME_RE.match(new):
+        out.fail("a version name is lowercase words joined by hyphens: %r" % new)
+        return 1
+    fm, body = state.read(path)
+    if "live" in fm.get("signed_off", []):
+        out.fail("version %s is live and tagged v%s; a live version keeps its name" % (old, old))
+        return 1
+    taken = name_taken(root, new)
+    if taken:
+        out.fail(taken)
+        return 1
+    os.rename(layout.version_dir(root, old), layout.version_dir(root, new))
+    path = layout.version_path(root, new)
+    fm["version"] = new
+    body = body.replace("# Version %s\n" % old, "# Version %s\n" % new, 1)
+    state.touch(fm)
+    state.write(path, fm, body)
+    out.say("moved %s -> %s" % (layout.rel(root, layout.version_dir(root, old)),
+                                layout.rel(root, layout.version_dir(root, new))))
+    out.say("updated %s" % layout.rel(root, path))
+    for changed in cmd_index.refresh(root, new):
+        out.say("updated %s" % changed)
     out.say("renamed version %s -> %s" % (old, new))
     return 0
 
 
-def _relink(root, build, old, new, out):
-    """Links from a member's documents to the version document follow it to its new name."""
-    folder = layout.build_dir(root, build)
-    for name in sorted(os.listdir(folder)):
-        if not name.endswith(".md"):
-            continue
-        path = os.path.join(folder, name)
-        with open(path, encoding="utf-8") as fh:
-            text = fh.read()
-        moved = text.replace("(../versions/%s.md)" % old, "(../versions/%s.md)" % new)
-        if moved != text:
-            with open(path, "w", encoding="utf-8") as fh:
-                fh.write(moved)
-            out.say("relinked %s" % os.path.relpath(path, root))
-
-
-def _write_members(path, names, builds):
-    """Refresh the generated list between the fences, leaving every other word alone."""
+def _show(root, version, out):
+    path = layout.version_path(root, version)
+    if not os.path.exists(path):
+        out.fail("no version %s" % version)
+        return 1
+    fm, _ = state.read(path)
+    out.say("version %s · %s · branch %s · %s" % (version, fm.get("type", "standard"),
+                                                  fm.get("branch", "?"), versions.state_word(fm)))
+    out.say("file: %s" % layout.rel(root, path))
+    for build, bfm in layout.states(root).items():
+        if layout.split(build)[0] == version:
+            out.say("  %-40s %s" % (layout.split(build)[1], versions.readiness(bfm)))
     with open(path, encoding="utf-8") as fh:
-        text = fh.read()
-    lines = ["- [%s](../%s/0-build.md) — %s" % (b, b, versions.readiness(builds[b]))
-             for b in names]
-    region = "%s\n%s\n%s" % (MEMBERS_OPEN, "\n".join(lines), MEMBERS_CLOSE)
-    text, present = docs.replace_region(text, MEMBERS_OPEN, MEMBERS_CLOSE, region)
-    if present:
-        with open(path, "w", encoding="utf-8") as fh:
-            fh.write(text)
+        document = state.strip_comments(fh.read())
+    for code, message in versions.scope_open(document):
+        out.say("  open scope: %s" % message)
+    target = merge_target(root, version, fm)
+    if target:
+        out.say("merge into %s: git merge %s" % (cmd_check.main_branch(root) or "main", target[:12]))
+    elif "publish" in fm.get("signed_off", []) and "live" not in fm.get("signed_off", []):
+        out.say("approved at %s; commit the approval, then: pipeline version show"
+                % fm.get("approved", "?")[:12])
+    out.say("next: %s" % fm.get("next", ""))
+    return 0
+
+
+def merge_target(root, version, fm):
+    """The commit to merge for an approved version: the developer's commit of the approval record,
+    which carries everything approved and nothing after it. Empty until it is committed."""
+    approved = (fm.get("approved") or "").strip()
+    if not approved or "live" in fm.get("signed_off", []):
+        return ""
+    return gitread.first_commit_after(root, approved,
+                                      layout.rel(root, layout.version_path(root, version)))
+
+
+def _scaffold_brief(root):
+    """A project with no brief gets an empty one now, so the conversation has somewhere to land."""
+    path = layout.brief_path(root)
+    if os.path.exists(path):
+        return False
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(docs.template("project.md", {"TITLE": os.path.basename(root)}))
+    return True

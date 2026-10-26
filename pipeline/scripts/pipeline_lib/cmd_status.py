@@ -1,89 +1,117 @@
-"""status [build] -- the resume question, answered in one call."""
+"""status [version | build] [--all] -- the resume question, answered in one call.
+
+Branch -> Version -> Builds, as a tree. --all reads every branch this clone knows, through git,
+so a version stalled on a branch nobody has checked out still shows.
+"""
 
 import os
 
-from . import layout, model, state, versions
+from . import gitread, layout, model, state, versions
 
 
 def run(args, out):
     root = layout.repo_root()
-    all_builds = layout.builds(root)
-    if not all_builds:
-        out.say("no builds yet. start one with: pipeline new <slug>")
-        return 0
-
     wanted = [a for a in args if not a.startswith("-")]
+    if "--all" in args:
+        return _all_branches(root, out)
     if wanted:
         return _detail(root, wanted[0], out)
 
-    rows, behind = [], []
-    for build in all_builds:
-        fm, _ = _safe_read(root, build)
-        finished = all(p in fm.get("signed_off", []) for p in model.PHASES)
-        if not finished and fm.get("status") not in ("abandoned", "unreadable") \
-                and str(fm.get("format", "1")) != str(model.FORMAT):
-            behind.append(build)
-        rows.append((
-            build,
-            fm.get("phase", "?"),
-            fm.get("status", "?"),
-            ", ".join(fm.get("blocked_on", [])) or "-",
-            fm.get("next", ""),
-        ))
-
-    widths = [max(len(r[i]) for r in rows + [("BUILD", "PHASE", "STATUS", "BLOCKED", "NEXT")])
-              for i in range(5)]
-    header = ("BUILD", "PHASE", "STATUS", "BLOCKED", "NEXT")
-    out.say("  ".join(h.ljust(widths[i]) for i, h in enumerate(header)).rstrip())
-    for row in rows:
-        out.say("  ".join(c.ljust(widths[i]) for i, c in enumerate(row)).rstrip())
-    for line in _versions(root, all_builds):
-        out.say(line)
+    found = layout.version_states(root)
+    if not found:
+        out.say("no versions yet. start one with: pipeline version new <name>")
+        return 0
+    builds = layout.states(root)
+    branch = layout.current_branch(root)
+    here = [v for v in found if found[v].get("branch") == branch]
+    elsewhere = [v for v in found if v not in here]
+    out.say("branch %s" % (branch or "(detached)"))
+    for version in here:
+        _tree(root, version, found[version], builds, out)
+    if not here:
+        out.say("  no version on this branch: pipeline version new <name>")
+    finished = [v for v in elsewhere if "live" in found[v].get("signed_off", [])
+                or found[v].get("status") == "abandoned"]
+    for version in [v for v in elsewhere if v not in finished]:
+        out.say("from branch %s (merged in)" % found[version].get("branch", "?"))
+        _tree(root, version, found[version], builds, out)
+    if finished:
+        out.say("finished: %s" % ", ".join("%s (%s)" % (v, versions.state_word(found[v]))
+                                          for v in finished))
+    behind = [b for b, fm in builds.items() if str(fm.get("format", "1")) != str(model.FORMAT)]
     for build in behind:
-        out.say("note: %s is written to an older format than %s; to take on the current rules: "
-                "pipeline format %s --upgrade" % (build, model.FORMAT, build))
+        out.say("note: %s is written to format %s; upgrade it: pipeline format --upgrade"
+                % (build, builds[build].get("format", "1")))
+    if _old_builds(root):
+        out.say("note: builds from before versions are in docs/development; move each into a "
+                "version: pipeline format --upgrade <build> --version <name>")
     return 0
 
 
-def _versions(root, all_builds):
-    """One line per version with a member waiting: how many are, and what holds the rest."""
-    builds = {b: _safe_read(root, b)[0] for b in all_builds}
-    named = []
-    for fm in builds.values():
-        version = (fm.get("version") or "").strip()
-        if versions.is_waiting(fm) and version not in named:
-            named.append(version)
-    lines = []
-    for version in named:
-        names = versions.members(builds, version)
-        held = [b for b in names if not versions.is_waiting(builds[b])]
-        line = "version %s: %d of %d waiting" % (version, len(names) - len(held), len(names))
-        if held:
-            line += "; held by %s" % ", ".join("%s %s" % (b, versions.readiness(builds[b]))
-                                               for b in held)
-        lines.append(line)
-    return lines
+def _tree(root, version, fm, builds, out):
+    out.say("  version %s · %s · %s" % (version, fm.get("type", "standard"),
+                                        versions.state_word(fm)))
+    out.say("    file: %s" % layout.rel(root, layout.version_path(root, version)))
+    if fm.get("status") == "awaiting-signoff":
+        out.say("    🚦 awaiting the developer's sign-off")
+    out.say("    next: %s" % fm.get("next", ""))
+    for build in [b for b in builds if layout.split(b)[0] == version]:
+        bfm = builds[build]
+        flag = "  🚦" if bfm.get("status") == "awaiting-signoff" else ""
+        out.say("    %-34s %-15s %s%s" % (layout.split(build)[1], bfm.get("phase", "?"),
+                                          versions.readiness(bfm), flag))
+        if not versions.is_reviewed(bfm) and bfm.get("status") != "abandoned":
+            out.say("      next: %s" % bfm.get("next", ""))
 
 
-def _detail(root, build, out):
-    if build not in layout.builds(root):
-        out.fail("no such build: %s (have: %s)" % (build, ", ".join(layout.builds(root)) or "none"))
+def _all_branches(root, out):
+    """Every branch's versions, read from its tip: the team's picture, not this checkout's."""
+    shown = 0
+    for branch, sha in gitread.branches(root):
+        found, builds = gitread.tree_at(root, sha)
+        mine = {v: fm for v, fm in found.items() if fm.get("branch") in (
+            branch, branch.split("/", 1)[-1])}
+        if not mine:
+            continue
+        shown += 1
+        out.say("%s (%s)" % (branch, sha[:7]))
+        for version, fm in sorted(mine.items()):
+            members = [b for b in builds if layout.split(b)[0] == version]
+            reviewed = sum(1 for b in members if versions.is_reviewed(builds[b]))
+            out.say("  version %s · %s · %s · %d of %d builds reviewed"
+                    % (version, fm.get("type", "standard"), versions.state_word(fm), reviewed,
+                       len(members)))
+            for build in members:
+                if not versions.is_reviewed(builds[build]):
+                    out.say("    %-32s %s · updated %s" % (
+                        layout.split(build)[1], versions.readiness(builds[build]),
+                        builds[build].get("updated", "?")))
+    if not shown:
+        out.say("no versions on any branch this clone knows; git fetch to see teammates'")
+    return 0
+
+
+def _detail(root, target, out):
+    path = layout.state_path(root, target) if "/" in target else layout.version_path(root, target)
+    if not os.path.exists(path):
+        out.fail("no such version or build: %s" % target)
         return 1
-    fm, body = _safe_read(root, build)
-
-    for key in model.REQUIRED_KEYS + model.OPTIONAL_KEYS:
+    fm, body = state.read(path)
+    keys = (model.REQUIRED_KEYS + model.OPTIONAL_KEYS if "/" in target else
+            model.VERSION_REQUIRED_KEYS + model.VERSION_OPTIONAL_KEYS)
+    for key in keys:
         if key in fm and fm[key]:
             value = fm[key]
             out.say("%-11s %s" % (key + ":", ", ".join(value) if isinstance(value, list) else value))
-
     out.say("")
-    out.say("documents:")
-    for phase in model.PHASES:
-        path = layout.phase_path(root, build, phase)
-        mark = "x" if os.path.exists(path) else " "
-        signed = " (signed off)" if phase in fm.get("signed_off", []) else ""
-        out.say("  [%s] %s.md%s" % (mark, phase, signed))
-
+    out.say("file: %s" % layout.rel(root, path))
+    if "/" in target:
+        out.say("documents:")
+        for phase in model.PHASES:
+            doc = layout.phase_path(root, target, phase)
+            mark = "x" if os.path.exists(doc) else " "
+            signed = " (signed off)" if phase in fm.get("signed_off", []) else ""
+            out.say("  [%s] %s%s" % (mark, layout.rel(root, doc), signed))
     questions = state.open_questions(body)
     if questions:
         out.say("")
@@ -91,8 +119,8 @@ def _detail(root, build, out):
     return 0
 
 
-def _safe_read(root, build):
-    try:
-        return state.read(layout.state_path(root, build))
-    except (OSError, state.StateError) as exc:
-        return {"build": build, "status": "unreadable", "next": str(exc)}, ""
+def _old_builds(root):
+    dev = layout.dev_root(root)
+    if not os.path.isdir(dev):
+        return False
+    return any(os.path.isfile(os.path.join(dev, n, "0-build.md")) for n in os.listdir(dev))

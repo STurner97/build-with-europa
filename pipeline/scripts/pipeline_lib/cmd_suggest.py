@@ -1,4 +1,4 @@
-"""suggest [--build <name>] [--all] -- the files to commit and a message in the repo's own style.
+"""suggest [--build <build or version>] [--all] -- the files to commit and a message in the repo's own style.
 
 Pipeline never makes a commit. This command only reads git (see gitread) and prints what the
 developer could run: one suggested commit per concern, each with its files and a message that
@@ -30,7 +30,7 @@ def run(args, out):
         index = args.index("--build")
         wanted = [args[index + 1]] if index + 1 < len(args) else []
         if not wanted:
-            out.usage("suggest [--build <name>] [--all]")
+            out.usage("suggest [--build <build or version>] [--all]")
             return 2
 
     files = pending(root)
@@ -55,8 +55,7 @@ def run(args, out):
         _emit(out, "1 of 1", "everything pending", style, None, files)
         return 0
 
-    build = _build(root, wanted)
-    groups, unclear = group(root, files, build)
+    groups, unclear = group(root, files, _version(root, wanted))
     for number, (label, slot, members) in enumerate(groups, 1):
         _emit(out, "%d of %d" % (number, len(groups)), label, style, slot, members)
     if unclear:
@@ -148,19 +147,21 @@ def _plain(text):
     return re.sub(r"[^a-z0-9]", "", text.lower())
 
 
-def _build(root, wanted):
+def _version(root, wanted):
+    """The version whose documents belong in this commit: named (as a version or a build in it),
+    else the current one."""
     if wanted:
-        return wanted[0]
+        return layout.split(wanted[0])[0]
     try:
-        return layout.current_build(root)
+        return layout.current_version(root)
     except layout.LayoutError:
         return None
 
 
-def group(root, files, build):
-    """([(label, app slot, [(status, path)])], [(status, path, reason)]). Build documents are
-    their own group; code is grouped by top-level folder; run-time output and other developers'
-    builds are listed for the developer to look at, never suggested."""
+def group(root, files, version):
+    """([(label, app slot, [(status, path)])], [(status, path, reason)]). The version's documents
+    are their own group; code is grouped by top-level folder; run-time output and other versions'
+    documents are listed for the developer to look at, never suggested."""
     dev = os.path.relpath(layout.dev_root(root), root).replace(os.sep, "/").lower()
     groups = collections.OrderedDict()
     unclear = []
@@ -174,10 +175,10 @@ def group(root, files, build):
         if lowered.startswith(dev + "/"):
             inside = path[len(dev) + 1:].split("/")
             owner = inside[0] if len(inside) > 1 else None
-            if owner and build and owner != build:
-                unclear.append((status, path, "another build's documents: theirs to commit"))
+            if owner and version and owner != version:
+                unclear.append((status, path, "another version's documents: theirs to commit"))
                 continue
-            key = ("docs", build or "build documents")
+            key = ("docs", "version %s" % version if version else "pipeline")
         else:
             key = ("code", parts[0] if len(parts) > 1 else ROOT_GROUP)
         groups.setdefault(key, []).append((status, path))
@@ -187,7 +188,7 @@ def group(root, files, build):
     for key in ordered:
         kind, name = key
         if kind == "docs":
-            result.append(("build documents (%s)" % name, "Docs", groups[key]))
+            result.append(("documents (%s)" % name, "Docs", groups[key]))
         else:
             result.append((name, None if name == ROOT_GROUP else name, groups[key]))
     return result, unclear
