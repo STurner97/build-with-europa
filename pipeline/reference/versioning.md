@@ -10,13 +10,16 @@ nothing, records `version: none`.
 
 ### A project that deploys
 
-A version is named by its **planned go-live date**, `YYYY-MM-DD`: for example `2026-11-02`,
-tagged `v2026-11-02`. A second go-live planned for the same day is `2026-11-02.2`.
+A version is named by its **go-live date**, `YYYY-MM-DD`: for example `2026-11-02`, tagged
+`v2026-11-02`. A second go-live on the same day is `2026-11-02.2`.
 
+- Until the date is known, the version carries a **working name**: lowercase words joined by
+  hyphens, for the work it gathers (`teacher-dashboard`). When it goes live it is renamed to the
+  date, before the sign-off tags it: `pipeline version <working name> --rename <YYYY-MM-DD>`.
+  Every member, the version document and the links to it follow. The sign-off refuses a
+  version that is not a date (C31), so a forgotten rename never tags the working name.
 - Dates are unique without coordination, where a counter is not: two branches pick the same
   next number.
-- The name is an identifier, not a promise. If the go-live slips, the version keeps its name;
-  the tag and the version document's *What was delivered* record when it really went live.
 - Each build that will go live with others names the version in design. It waits in publish
   (`status: awaiting-version`) until every member is ready, and one sign-off completes them all.
 

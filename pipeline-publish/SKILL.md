@@ -75,7 +75,8 @@ the developer choose.
 
 A deployed service has no stage. A build that goes live alone records `version: none`, and the
 record of what went live is the commit. Builds that go live together share a version, named by
-the project's scheme in `VERSIONS.md`: by default the planned go-live date, `2026-11-02`.
+the project's scheme in `VERSIONS.md`: by default a working name until the go-live, then the
+go-live date, `2026-11-02`.
 
 ## Distribute: build it, then install it as a user would
 
@@ -117,9 +118,10 @@ not been published.
 When several builds go live together they share a version (design planned it), and publish
 runs **once, for the version**. Each build reaches publish on its own:
 
-1. **The build waits.** Once it is reviewed and merged, write its `5-publish.md` — the version,
+1. **The build waits.** Once its review is signed off, write its `5-publish.md` — the version,
    and the **Delivery test** rows review owes, results still to come — and set
-   `status: awaiting-version`. Run `pipeline suggest` for the commit. The build is done for now;
+   `status: awaiting-version`. It need not be merged yet: builds on one branch often merge
+   together, and the precheck refuses the go-live until every member is in `main`. Run `pipeline suggest` for the commit. The build is done for now;
    the developer can start the next one. Never sign a member's publish off on its own:
    `signoff` refuses, because that would tag the version before the rest went live.
 2. **The version is assembled.** `pipeline version <v>` lists the members and how ready each
@@ -132,7 +134,11 @@ runs **once, for the version**. Each build reaches publish on its own:
    not the order they finished in. Each member's `5-publish.md` links the version document from
    its *Builds included*, *What was delivered* and *Rolling back*, instead of repeating it.
 4. **One go-live**, by the project's publish step, as above. Record **What was delivered** and
-   **Release notes** in the version document, for the whole version.
+   **Release notes** in the version document, for the whole version. A version still carrying
+   a working name is renamed to its go-live date now, before the tags are made:
+   `pipeline version <working name> --rename <YYYY-MM-DD>`. The sign-off refuses a working name
+   (C31), because its tag would use the name up; `--keep-name` is for a project whose scheme in
+   `VERSIONS.md` is not dates.
 5. **Every member proven.** Each member's **Delivery test** rows get real results: one build's
    pass never covers another's requirement.
 6. **One sign-off**: `pipeline signoff --version <v>` re-runs the precheck, checks the version

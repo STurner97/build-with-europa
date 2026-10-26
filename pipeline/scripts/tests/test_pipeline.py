@@ -2155,5 +2155,112 @@ class TestDistributedVersion(TestJointSignoff):
         self.assertIn("stage", text)
 
 
+class TestRenameVersion(WaitingBase):
+    """S6: a version carries a working name until its go-live date is known."""
+
+    DOC = TestJointSignoff.DOC
+    SECOND_STATE = TestJointSignoff.SECOND_STATE
+    two_members = TestJointSignoff.two_members
+    NEW = "2026-11-04"
+    NEW_DOC = "docs/development/versions/2026-11-04.md"
+
+    def renamed(self):
+        self.two_members()
+        self.patch(PUBLISH, "| Builds included |  |",
+                   "| Builds included | [version](../versions/%s.md) |" % self.V)
+        self.commit()
+        return self.run_cmd("version", self.V, "--rename", self.NEW)
+
+    def test_every_member_the_document_and_its_links_follow(self):
+        code, text = self.renamed()
+        self.assertEqual(code, 0, text)
+        for path in (STATE, self.SECOND_STATE):
+            self.assertEqual(state.read(path)[0]["version"], self.NEW)
+        self.assertFalse(os.path.exists(self.DOC))
+        doc = self.read(self.NEW_DOC)
+        self.assertIn("# Version %s\n" % self.NEW, doc)
+        self.assertIn("The commit went live", doc, "the document's text moves with it")
+        self.assertIn("../versions/%s.md" % self.NEW, self.read(PUBLISH))
+        self.assertIn("renamed version %s -> %s" % (self.V, self.NEW), text)
+        self.assertEqual(self.run_cmd("check")[0], 0, self.run_cmd("check")[1])
+
+    def test_the_renamed_version_signs_off_under_its_new_name(self):
+        self.renamed()
+        self.commit()
+        code, text = self.run_cmd("signoff", "--version", self.NEW)
+        self.assertEqual(code, 0, text)
+        self.assertIn("v" + self.NEW, self.tags_at_head())
+
+    def test_a_name_another_build_uses_is_refused(self):
+        self.two_members()
+        self.set(self.SECOND_STATE, version=self.NEW)
+        self.commit()
+        code, text = self.run_cmd("version", self.V, "--rename", self.NEW)
+        self.assertEqual(code, 1)
+        self.assertIn("already names version %s" % self.NEW, text)
+        self.assertEqual(state.read(STATE)[0]["version"], self.V)
+
+    def test_a_tagged_name_is_refused(self):
+        self.two_members()
+        subprocess.run(["git", "tag", "v" + self.NEW], check=True)
+        code, text = self.run_cmd("version", self.V, "--rename", self.NEW)
+        self.assertEqual(code, 1)
+        self.assertIn("already tagged", text)
+
+    def test_a_name_with_a_document_already_is_refused(self):
+        self.two_members()
+        self.write(self.NEW_DOC, "# Version 2026-11-04\n")
+        code, text = self.run_cmd("version", self.V, "--rename", self.NEW)
+        self.assertEqual(code, 1)
+        self.assertIn("already exists", text)
+
+    def test_a_name_a_tag_cannot_hold_is_refused(self):
+        self.two_members()
+        self.assertEqual(self.run_cmd("version", self.V, "--rename", "next week")[0], 1)
+        self.assertEqual(self.run_cmd("version", self.V, "--rename", "a/b")[0], 1)
+
+
+class TestWorkingNameGuard(WaitingBase):
+    """S6: a deployed version is tagged by its go-live date, so a forgotten rename is refused."""
+
+    DOC = "docs/development/versions/teacher-dashboard.md"
+    SECOND_STATE = TestJointSignoff.SECOND_STATE
+
+    def working(self):
+        self.V = "teacher-dashboard"
+        TestJointSignoff.two_members(self)
+
+    def test_signing_off_a_working_name_is_refused(self):
+        self.working()
+        code, text = self.run_cmd("signoff", "--version", "teacher-dashboard")
+        self.assertEqual(code, 1)
+        self.assertIn("C31", text)
+        self.assertIn("pipeline version teacher-dashboard --rename <YYYY-MM-DD>", text)
+        self.assertEqual(self.tags_at_head(), [])
+
+    def test_keep_name_signs_it_off_as_it_is(self):
+        self.working()
+        code, text = self.run_cmd("signoff", "--version", "teacher-dashboard", "--keep-name")
+        self.assertEqual(code, 0, text)
+        self.assertIn("vteacher-dashboard", self.tags_at_head())
+
+    def test_a_second_go_live_the_same_day_is_a_date(self):
+        from pipeline_lib import versions
+        for name in ("2026-10-29", "2026-10-29.2"):
+            self.assertTrue(versions.is_dated(name), name)
+        for name in ("teacher-dashboard", "2026-10", "29-10-2026", "0.1.0-alpha"):
+            self.assertFalse(versions.is_dated(name), name)
+
+    def test_a_lone_member_signing_off_alone_is_guarded_too(self):
+        self.through_review()
+        self.deploys()
+        self.publish_phase()
+        self.set(STATE, version="teacher-dashboard")
+        self.commit()
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 1)
+        self.assertIn("C31", text)
+
+
 if __name__ == "__main__":
     unittest.main()

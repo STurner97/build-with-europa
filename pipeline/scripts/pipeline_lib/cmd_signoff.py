@@ -16,7 +16,7 @@ def run(args, out):
     root = layout.repo_root()
     version = _flag(args, "--version")
     if version:
-        return _version(root, version, out)
+        return _version(root, version, "--keep-name" in args, out)
     wanted = [a for a in args if not a.startswith("-")]
     named_phase = _flag(args, "--phase")
 
@@ -47,6 +47,9 @@ def run(args, out):
     problems = cmd_check.validate(root, build)
     if would_complete and phase not in signed and _goes_live(root):
         problems += _precheck_alone(root, build)
+        named = (fm.get("version") or "").strip()
+        if named and named != model.NO_VERSION and "--keep-name" not in args:
+            problems += versions.working_name(named)
     if problems:
         out.fail("cannot sign off: %d problem%s" % (len(problems), "" if len(problems) == 1 else "s"))
         for code, message in problems:
@@ -94,7 +97,7 @@ def run(args, out):
     return 0
 
 
-def _version(root, version, out):
+def _version(root, version, keep_name, out):
     """Every member of a version signed off at once, and tagged on the commit that went live."""
     builds = layout.states(root)
     names = versions.members(builds, version)
@@ -112,6 +115,8 @@ def _version(root, version, out):
     problems = versions.precheck(version, builds, gitread.builds_at(root, commit), document,
                                  commit[:7])
     problems += versions.delivered(document)
+    if _goes_live(root) and not keep_name:
+        problems += versions.working_name(version)
     for build in names:
         problems += [(code, "%s: %s" % (build, message))
                      for code, message in cmd_check.validate(root, build)]

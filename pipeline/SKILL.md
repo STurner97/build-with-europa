@@ -118,10 +118,10 @@ contain several builds; its stage is **alpha** (developer testing; more builds r
 public), **beta** (public or third-party testing; mostly complete) or **full** (the public, final
 release; a new major version). For a project that deploys, a version is the builds that go
 live together: a build going live alone records `version: none`, and builds sharing one go-live
-share a version, named by its planned date. Never call a build's accepted commit a beta.
+share a version, named for its work until it goes live and then renamed to the date. Never call a build's accepted commit a beta.
 
-**A finished build need not wait to go live before the next begins.** A build reviewed and
-merged sets `status: awaiting-version` in publish and waits for the rest of its version; the
+**A finished build need not wait to go live before the next begins.** A build whose review
+is signed off sets `status: awaiting-version` in publish and waits for the rest of its version; the
 next build starts at once, and the commands that guess the build pass over the waiting one. One
 go-live and one `pipeline signoff --version <v>` complete every member. Before any go-live,
 alone or shared, the **go-live precheck** confirms each build going live is merged with its

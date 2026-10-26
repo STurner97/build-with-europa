@@ -9,6 +9,7 @@ import re
 from . import model
 
 AGREED_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}")
+DATED_NAME = re.compile(r"^\d{4}-\d{2}-\d{2}(\.\d+)?$")
 ALSO_HEADING = re.compile(r"^#{2,4}\s+Also in this commit\b", re.I)
 EDIT_LOG_HEADING = re.compile(r"^#{2,4}\s+Edit log\b", re.I)
 DATED = re.compile(r"^\s*[-*]\s+[*_]*\d{4}-\d{2}-\d{2}")
@@ -25,6 +26,21 @@ def is_live(fm):
 
 def is_waiting(fm):
     return fm.get("phase") == "5-publish" and fm.get("status") == model.WAITING
+
+
+def is_dated(version):
+    """A version named by its go-live date: 2026-10-29, or 2026-10-29.2 for a second that day."""
+    return bool(DATED_NAME.match(version))
+
+
+def working_name(version):
+    """C31, or nothing: a deployed version goes live under its date, so a version still carrying
+    its working name has not been renamed. Refused, because the tag would use the name up."""
+    if is_dated(version):
+        return []
+    return [("C31", "version %s is a working name, not a go-live date; rename it first: "
+                    "pipeline version %s --rename <YYYY-MM-DD> (or pass --keep-name to tag it "
+                    "as it is)" % (version, version))]
 
 
 def members(builds, version):

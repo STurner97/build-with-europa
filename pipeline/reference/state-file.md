@@ -56,10 +56,13 @@ updated: 2026-10-07
 `status: signed-off` means *the current phase* is signed off and the build should advance. The
 build is complete when every phase appears in `signed_off`.
 
-`status: awaiting-version` means the build is reviewed, merged, and waiting in `5-publish` for
+`status: awaiting-version` means the build is reviewed and waiting in `5-publish` for
 the rest of its version, which goes live and is signed off together (`pipeline signoff
 --version`). Valid only in `5-publish`, with a version, after `4-review` is signed off (C27). The
-build is unfinished and has no tags; commands that guess the build pass over it.
+build is unfinished and has no tags; commands that guess the build pass over it. It may wait
+before it is merged: the go-live precheck refuses the version until every member is in `main`.
+Copies of these skills from before the status existed reject it (C1), and their hook blocks on
+it: everyone who works on the project updates their skills before a build first waits.
 
 A build that leaves its version changes `version:`, with a dated line under *What changed during
 the build* saying from which version to which, and why.

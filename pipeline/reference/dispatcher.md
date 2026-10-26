@@ -76,7 +76,7 @@ On a `small` build it updates front matter and writes no document.
 Sets `next`, the one line that makes a build resumable. Use it rather than editing the state file,
 because `phase` writes a placeholder and patching that by hand means guessing its current value.
 
-### `signoff [build] [--phase <name>]` · `signoff --version <v>`
+### `signoff [build] [--phase <name>]` · `signoff --version <v> [--keep-name]`
 
 Runs `check` and refuses on any failure. Records the phase in `signed_off`, sets
 `status: signed-off`, sets `next` to the following phase, regenerates the index.
@@ -105,7 +105,7 @@ member, so each member's C25 still holds. It refuses on any of them or on a dirt
 records nothing. Otherwise it signs off each member and tags every `build/<id>.<slug>` and
 `v<version>` at `HEAD`, with the same `main` warning and push command.
 
-### `version <v>`
+### `version <v> [--rename <new>]`
 
 The builds that go live together. Lists the version's members (every unfinished build whose
 `version:` is `<v>`) and how ready each is; creates `docs/development/versions/<v>.md` from the
@@ -122,6 +122,13 @@ after a merge, a squash or a rebase.
 | C28 | A member is not waiting; is not merged with review signed off in the go-live commit; or, for a distributable, members disagree on stage |
 | C29 | An unfinished build that is not going live is in the go-live commit, and *Also in this commit* has no row for it, a row with no reason, or a row whose Agreed cell is not a date |
 | C30 | At `signoff --version` only: the version document has an empty *What was delivered* or no dated edit-log entry |
+| C31 | At sign-off, in a project that deploys: the version is a working name, not a go-live date (`YYYY-MM-DD`, or `YYYY-MM-DD.2`). Rename it first; `--keep-name` tags it as it is, for a project whose scheme is not dates |
+
+`--rename <new>` renames a version that has not gone live: every member's `version:`, the
+document (moved to `versions/<new>.md`, its `# Version` title renamed) and every
+`../versions/<old>.md` link in the members' documents. It refuses a name another build already
+uses (to move one build, change its `version:` instead), a name tagged as `v<new>`, and a name
+whose document already exists.
 
 ### `check [build]`
 

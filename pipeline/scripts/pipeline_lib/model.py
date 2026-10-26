@@ -48,7 +48,7 @@ HEADING_ALIASES = {"Slice plan": "Feature plan", "Slices": "Features",
                    "Distributable": "What was delivered", "Install test": "Delivery test",
                    "Withdrawing it": "Rolling back"}
 
-# A build reviewed and merged, waiting in publish for the rest of its version to be ready. Valid
+# A build reviewed, merged or not, waiting in publish for the rest of its version. Valid
 # only in 5-publish; it is unfinished and carries no tags until the version is signed off.
 WAITING = "awaiting-version"
 
