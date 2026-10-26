@@ -24,8 +24,8 @@ Nothing was scaffolded.
 |---|---|---|
 | 1. Go-live precheck against real git | M7, M8, M11 | accepted |
 | 2. A build waits for its version | M3, M9, S2 | accepted |
-| 3. Joint sign-off, the lone-build precheck, and builds already in publish | M1, M5, M6, M7, M8, S5 | in acceptance |
-| 4. `VERSIONS.md` and moving between versions | S1, S3, S4, M2 | planned |
+| 3. Joint sign-off, the lone-build precheck, and builds already in publish | M1, M5, M6, M7, M8, S5 | accepted |
+| 4. `VERSIONS.md` and moving between versions | S1, S3, S4, M2 | in acceptance |
 | 5. Documents and regression | M10, M9, M4 | planned |
 
 ## Acceptance — requirement by requirement
@@ -42,7 +42,11 @@ Nothing was scaffolded.
 | M4 | One version document with one combined go-live checklist | `templates/version.md`; the developer reads a combined checklist written by the agent under the updated `pipeline-publish` skill, in feature 5 | not yet run |
 | M5 | Every member's owed live check has a result before the version signs off | `TestJointSignoff`; refusal on C25 in Evidence | Pass |
 | M6 | One sign-off completes every member and tags all at the go-live commit | `TestJointSignoff`; `git tag --points-at HEAD` in Evidence | Pass |
-| S5 | `pipeline format` moves a deploy build already in publish onto the go-live checks | `TestFormatMovesPublishAcross`; dry run on Jupiter's SLT oversight in Evidence, nothing written | not yet run |
+| S5 | `pipeline format` moves a deploy build already in publish onto the go-live checks | `TestFormatMovesPublishAcross`; dry run on Jupiter's SLT oversight in Evidence, nothing written | Pass |
+| M2 | A deploy project names versions by its scheme, for example a date | `TestDeploy.test_a_deployed_version_needs_no_stage`, dated versions throughout `TestJointSignoff`; `reference/versioning.md` in feature 5 | not yet run |
+| S1 | `VERSIONS.md` lists each version's members by shared value, with its state | `TestVersionsByValue`; tables in Evidence | not yet run |
+| S3 | A member that slips leaves its version and the rest go live without it | `TestVersionsByValue`, `TestVersionCommand`; table after the slip in Evidence | not yet run |
+| S4 | The same flow serves a project that distributes, stages agreed | `TestDistributedVersion` runs every joint sign-off test for a distributable; stage refusal in Evidence | not yet run |
 
 ## Manual checks
 
@@ -108,6 +112,11 @@ Start at `versions.py`, then `gitread.builds_at`, then `cmd_version.py`.
   `bring_in`, optional sections added as the template has them (prompts removed) rather than as
   a "not recorded" placeholder, because the table is structure the precheck reads. Only a
   deployed build whose publish is not yet signed off gets *Also in this commit* (S5).
+- **`VERSIONS.md` has one row per version value**, in the order versions first appear. Its
+  status is *published* once `v<version>` is tagged, *waiting* once every unfinished member
+  waits, else *planned*. A `version: none` build still rides with the next versioned build, so
+  tables written before this build read the same. A version's stage is the first member's; the
+  precheck refuses members that disagree (C28), since a distributable is one package.
 - **M4 is accepted in feature 5.** The template gives the version one checklist; whether the
   agent combines two builds' steps and rollbacks properly depends on the `pipeline-publish`
   skill's instructions, which feature 5 writes.
@@ -116,9 +125,7 @@ Start at `versions.py`, then `gitread.builds_at`, then `cmd_version.py`.
 
 ## Known issues
 
-- Distribute versions with members on different stages are not yet refused (S4, feature 4).
-
-<!-- What is known to be wrong now, and whether it blocks acceptance. -->
+None known.
 
 ## Edit log
 
@@ -131,6 +138,8 @@ Start at `versions.py`, then `gitread.builds_at`, then `cmd_version.py`.
 - **2026-10-26** — feature 3 built test-first: joint sign-off, C30, lone-build precheck; empty stage brackets fixed
 - **2026-10-26** — feature 3 judged: M1, M5–M8 pass; W6 moved to S5
 - **2026-10-26** — S5 built: format brings the stray table to deploy builds in publish; M4 moved to feature 5
+- **2026-10-26** — S5 agreed and accepted; feature 3 accepted
+- **2026-10-26** — feature 4 built test-first: VERSIONS.md by version value, stage agreement
 
 ## Evidence
 
@@ -225,4 +234,27 @@ tags are not releases: making a GitHub Release from a tag is the developer's act
 $ cd /Users/sturner/Projects/GitHub/Jupiter && /Users/sturner/Projects/GitHub/pipeline-skills/pipeline/scripts/pipeline format ST261021.teacher-dashboard.01.slt-oversight --dry-run && git status --short
 docs/development/ST261021.teacher-dashboard.01.slt-oversight/5-publish.md: added ## Also in this commit
 dry run: nothing written
+```
+
+```console
+$ python3 /private/tmp/claude-503/-Users-sturner-Projects-GitHub-Jupiter/112d378b-c552-4e77-b839-545596334a5c/scratchpad/f4-scene.py 2>&1
+=== VERSIONS.md: one, two, three; one and three in 2026-11-02, two in 2026-12-01
+
+| Version | Stage | Builds | Tag | Status | Date |
+|---|---|---|---|---|---|
+| 2026-11-02 | — | [T261026.main.01](T261026.main.01.one/0-build.md), [T261026.main.03](T261026.main.03.three/0-build.md) | — | planned | — |
+| 2026-12-01 | — | [T261026.main.02](T261026.main.02.two/0-build.md) | — | planned | — |
+
+=== three slips: version 2026-12-01; one waits for 2026-11-02
+
+| Version | Stage | Builds | Tag | Status | Date |
+|---|---|---|---|---|---|
+| 2026-11-02 | — | [T261026.main.01](T261026.main.01.one/0-build.md) | — | waiting | — |
+| 2026-12-01 | — | [T261026.main.02](T261026.main.02.two/0-build.md), [T261026.main.03](T261026.main.03.three/0-build.md) | — | planned | — |
+
+=== distributed version, one member alpha, one beta
+$ pipeline signoff --version 2026-11-02
+cannot sign off version 2026-11-02: 1 problem
+  C28  version 2026-11-02's members disagree on stage: T261026.main.01.thing alpha, T261026.main.02.second beta
+(exit 1)
 ```
