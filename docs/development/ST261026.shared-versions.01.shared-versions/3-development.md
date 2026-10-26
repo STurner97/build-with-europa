@@ -2,7 +2,7 @@
 
 <!-- pipeline:nav -->
 > **Build ST261026.shared-versions.01 — Builds that go live together** · Phase 3 of 5 · signed off
-> [← Design](2-design.md) · [State](0-build.md) · Review → · [All builds](../README.md)
+> [← Design](2-design.md) · [State](0-build.md) · [Review →](4-review.md) · [All builds](../README.md)
 <!-- /pipeline:nav -->
 
 ## Stack and tooling
@@ -68,7 +68,7 @@ Nothing was scaffolded.
 | Jupiter test: go-live date unknown when the version is named | Requirement added: S6, working name renamed to the date at go-live | [1-requirements.md](1-requirements.md) S6 |
 | Jupiter test: the installed (old) skills reject `awaiting-version` (C1), so the live hook blocks every Jupiter turn | Do now: state-file reference says to update skills before a build first waits; this build's publish checklist puts the skills live before Jupiter adopts the status | `reference/state-file.md`; publish checklist |
 | A forgotten rename would tag and use up the working name | Requirement changed: S6 gains C31, `--keep-name` for non-date schemes | [1-requirements.md](1-requirements.md) S6 |
-| Where a lone build acknowledges a stray | `5-publish.md` gains an optional *Also in this commit* section, same columns and rule; `pipeline format` does not add it to older builds | Feature 3, built |
+| Where a lone build acknowledges a stray | `5-publish.md` gains an optional *Also in this commit* section, same columns and rule; `pipeline format` adds it to a deploy build already in publish (S5) | Feature 3, built |
 | Note in `VERSIONS.md` when a build moves version? | No: the table shows the present; the move is a dated line in the build's state file and the old version document's edit log, by the agent (feature 5 docs) | Developer, 2026-10-26 |
 | Which version scheme for deployed projects | A working name until the go-live, then renamed to the go-live date, `2026-11-02`; `.2` for a second the same day | Feature 5: `reference/versioning.md`; S6; Jupiter's `VERSIONS.md` at publish |
 
@@ -85,9 +85,9 @@ Start at `versions.py`, then `gitread.builds_at`, then `cmd_version.py`.
   merge, which breaks branch and ancestry checks, reads the same as a merge commit.
 - **A stray is a build that is unfinished in the commit, not a member, and not finished or
   abandoned in the working tree.** Builds of other versions count as strays.
-- **The precheck always runs**, not only once every member waits (the design said "once"). A
-  member still in development is reported as C28 with its phase, which answers "what is holding
-  this version" in one call; a refusal needs no second command.
+- **The precheck always runs**, not only once every member waits. A member still in
+  development is reported as C28 with its phase, which answers "what is holding this version"
+  in one call; a refusal needs no second command.
 - **`awaiting-version` and `model.WAITING` arrive with feature 1**, because the precheck reads
   the status. Feature 2 adds C27, the guess, the gate and the sign-off refusal.
 - **A waiting build gives way in the guess.** `layout.current_build` tries every unfinished
@@ -104,10 +104,14 @@ Start at `versions.py`, then `gitread.builds_at`, then `cmd_version.py`.
   each member and tags. Nothing is half-recorded.
 - **Completion is one function.** `_complete` tags a list of builds and the version for both
   the per-build and the joint sign-off; `_record` and `_refuse_dirty` are shared the same way.
-- **A build going live alone is prechecked in its own sign-off** when the brief says the project
-  deploys: merged with review signed off in the tip of `main`, and every other open build there
-  acknowledged in its `5-publish.md` *Also in this commit* table. A project that distributes has
-  no go-live, so it is not prechecked.
+- **A build going live alone is prechecked by `check` and again in its own sign-off** when the
+  brief says the project deploys: merged with review signed off in the tip of `main`, and every
+  other open build there acknowledged in its `5-publish.md` *Also in this commit* table (a small
+  build's state file). `check` is where it is named before the go-live; the sign-off comes
+  after. Both call `cmd_check.precheck_alone`, which lives in `cmd_check` with `golive_commit`
+  so that `check`, `signoff` and `version` share them without a circular import. The hook runs
+  `validate` only, so it never reads git for this. A project that distributes has no go-live,
+  so it is not prechecked.
 - **`pipeline format` brings in one optional section on purpose.** `restructure` takes
   `bring_in`, optional sections added as the template has them (prompts removed) rather than as
   a "not recorded" placeholder, because the table is structure the precheck reads. Only a
@@ -149,6 +153,7 @@ None known.
 - **2026-10-26** — C31 working-name guard built test-first; S6 amended
 - **2026-10-26** — M3, S6 accepted; MC1, MC2 to be proven at publish (developer)
 - **2026-10-26** — M4, M10 accepted; S6 re-agreed; publish skill: rewrite sentences after a rename
+- **2026-10-26** — review: How it works follows review's fixes (lone precheck in check, small build)
 
 ## Evidence
 

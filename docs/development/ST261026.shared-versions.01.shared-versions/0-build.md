@@ -1,7 +1,7 @@
 ---
 build: ST261026.shared-versions.01.shared-versions
-phase: 3-development
-status: signed-off
+phase: 4-review
+status: in-progress
 size: standard
 owner: Scott Turner
 format: 2
@@ -10,8 +10,8 @@ signed_off_by: 1-requirements=Scott Turner, 2-design=Scott Turner, 3-development
 blocked_on: 
 accepted: f6e45f667c403ac39a82c2fb4be8d776cc5f1fd2
 version: none
-gate: developer accepts the build: every Must accepted, tests passing, clean tree
-next: advance to 4-review
+gate: documents match reality, final acceptance passed, next steps written
+next: developer commits review fixes; then final acceptance FA1-FA6 on that commit
 updated: 2026-10-26
 ---
 
@@ -40,6 +40,8 @@ or work around the publish gate. See [1-requirements.md](1-requirements.md).
   [1-requirements.md](1-requirements.md) and the triage in [3-development.md](3-development.md).
 - **2026-10-26** — tested on Jupiter; SLT oversight's waiting state undone until publish, because
   the installed skills reject the new status (notes below).
+- **2026-10-26** — review found and fixed three issues, a lone build's precheck now in `check`
+  among them; M9 is a pass with a limit. See [4-review.md](4-review.md).
 
 ## Open questions
 

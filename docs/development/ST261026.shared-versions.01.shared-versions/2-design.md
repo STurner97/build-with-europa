@@ -51,9 +51,12 @@ phase in progress.
 
 ### R4 — Whether this needs template format 3
 
-**Finding: no.** Every new rule is triggered by something only the new flow creates: the
+**Finding: no.** Almost every new rule is triggered by something only the new flow creates: the
 `awaiting-version` status, a version document, or two unfinished builds naming the same
-version. A build that validated before uses none of them. The tagging evidence block shows why
+version. The exception is the go-live precheck for a deployed build going live alone, which
+M7 and M8 were widened to cover in development: it reaches a build already in publish, so
+`pipeline format` brings that build the table it reads (S5), rather than a new format. The
+original test suite passes unchanged. The tagging evidence block shows why
 sharing fails today. C21 refuses only a version that is already tagged (`cmd_check.py:530`),
 but `signoff` tags `v<version>` as each build completes (`cmd_signoff.py:96–98`). So the first
 build to finish locks out the rest. Tagging every member at once removes the conflict without
@@ -84,30 +87,37 @@ off.
 ### Core functionality
 
 A build's life does not change until publish. Design plans its version as now. A build planned
-to go live with others names the same version as they do (for a deploy project, from the
-scheme in `VERSIONS.md`, for example a date).
+to go live with others names the same version as they do: for a deploy project, by the scheme
+in `VERSIONS.md`, by default a working name (`teacher-dashboard`) until the go-live date is known.
 
-1. **The build waits.** The build is reviewed and merged by the team's process. In publish, the
-   agent writes its `5-publish.md` (its version and its Delivery test rows, results still to
-   come) and sets `status: awaiting-version`. The developer can start another build at once.
+1. **The build waits.** Once its review is signed off, the agent writes its `5-publish.md` (its
+   version and its Delivery test rows, results still to come) and sets
+   `status: awaiting-version`. It need not be merged yet: builds on one branch merge together,
+   and the precheck checks the merge at go-live. The developer can start another build at once.
    Commands that guess the build pass over the waiting one.
 2. **The version is assembled.** `pipeline version <v>` lists the version's members and how
-   ready each is, and creates the version document if it does not exist. When every member is
-   waiting, it runs the **go-live precheck** against the commit that will go live. Every member
-   must be merged with its review signed off (M7). Any other unfinished build already in that
-   commit is named (M8). The developer either takes it out of the commit or acknowledges it:
-   a row under *Also in this commit* with the reason it can go live, agreed by the developer.
-   The precheck fails until every stray build is one or the other.
+   ready each is, creates the version document if it does not exist, and runs the **go-live
+   precheck** against the commit that would go live. Every member must be waiting, and merged
+   with its review signed off (M7); a member still being built is reported with its phase, so
+   one call says what holds the version. Any other unfinished build already in that commit is
+   named (M8). The developer either takes it out of the commit or acknowledges it: a row under
+   *Also in this commit* with the reason it can go live, agreed by the developer. The precheck
+   fails until every stray build is one or the other.
 3. **The version goes live.** Only once the precheck passes does the agent give the developer
    the combined checklist from the version document. The developer goes live with the
-   project's own publish step.
+   project's own publish step. A version still carrying its working name is renamed to its
+   go-live date first: `pipeline version <name> --rename <YYYY-MM-DD>` (S6).
 4. **Every member is proven.** Each member's Delivery test rows get real results (M5).
 5. **One sign-off finishes them all.** `pipeline signoff --version <v>` re-runs the precheck,
-   validates the version document and every member, signs off `5-publish` for each, and tags
-   every `build/<id>.<slug>` and `v<version>` on the commit that went live (M6).
+   validates the version document and every member, refuses a working name in a deploy project
+   unless `--keep-name` is passed (C31), signs off `5-publish` for each, and tags every
+   `build/<id>.<slug>` and `v<version>` on the commit that went live (M6).
 
-A build that goes live alone (`version: none`, or a version with only itself in it) publishes
-exactly as today (M9).
+**A build that goes live alone** (`version: none`, or a version with only itself in it)
+publishes as before, with the same go-live precheck in a project that deploys: `pipeline check`
+names an unmerged build or an unacknowledged stray before the go-live, and the sign-off refuses
+on them. Its acknowledgements go in its own `5-publish.md` (a small build's, in its state file).
+A project that distributes has no go-live, so a lone distributable is not prechecked.
 
 ### Technical integration / back end
 
@@ -115,58 +125,66 @@ The stack is the project's and is unchanged: the Python 3 standard library and M
 dispatcher keeps its shape: one `cmd_*.py` per command, the vocabulary in `model.py`, the
 directory shape in `layout.py`.
 
-- **`versions.py` (new): the version logic, kept free of git.** It builds a version from the
-  state files: who the members are, how ready each is, the precheck problems, and the rows of
-  `VERSIONS.md`. Every function takes plain data (build names and front-matter dicts), so the
-  rules are unit tested without a repository.
-- **The git seam: one reader interface.** `builds_at(root, commit)` returns `{build: front
-  matter}` for every state file in that commit. Its adapter is two read-only git calls:
-  `ls-tree --name-only <commit> docs/development/` and `show <commit>:<path>`, both added to
+- **`versions.py` (new): the version logic, kept free of git.** Who the members are, how ready
+  each is, the precheck for a version (`precheck`) and for a build alone (`precheck_alone`),
+  C30 (`delivered`) and C31 (`working_name`). Every function takes plain data (build names,
+  front-matter dicts, document text), so the rules are unit tested without a repository.
+- **The git seam: one reader.** `gitread.builds_at(root, commit)` returns `{build: front
+  matter}` for every state file in that commit, with two read-only git calls: `ls-tree
+  --name-only <commit> docs/development/` and `show <commit>:<path>`, both added to
   `gitread.READ_ONLY`. That keeps the guarantee that pipeline never writes to git outside
-  `signoff`'s tags. The precheck takes the reader as a parameter, so tests can pass a dict.
-- **The go-live commit.** It is the tip of the brief's `main` branch when one is recorded, else
-  `HEAD`. The precheck prints the commit and reminds the developer to fetch first, because it
-  reads the local branch.
-- **`cmd_version.py` (new): `pipeline version <v>`.** It creates the version document from
-  `templates/version.md` if there is none, refreshes its generated members list, prints each
-  member's phase and status, and runs the precheck once every member is waiting.
-- **`cmd_signoff.py`: the joint sign-off.** `--version <v>` runs the precheck and the version
-  document's checks, then `validate` on every member. It refuses on any problem or on a dirty
-  tree, as now. It then records the `5-publish` sign-off on each member and creates every tag
-  at `HEAD`, warning as now when `HEAD` is not the `main` branch. The existing per-build
-  completion code becomes a function that both paths call (DRY). A per-build sign-off of
-  `5-publish` is refused when the build is `awaiting-version`, or when another unfinished build
-  names the same version. It points to `--version` instead, so no member can tag the version
-  alone.
-- **`layout.current_build`.** When more than one unfinished build is left, waiting builds drop
-  out of the guess before it gives up.
-- **`cmd_check`.** New codes, each fired only by the new flow:
-  - **C27:** `awaiting-version` outside `5-publish`, with `version: none`, or before `4-review`
-    is signed off.
-  - **C28:** go-live precheck. A member is not waiting, or not merged with its review signed
-    off in the go-live commit. For a project that distributes, the members also disagree on
-    stage.
-  - **C29:** an unfinished build that is not a member is in the go-live commit, and the version
-    document's *Also in this commit* table has no row for it, a row with no reason, or a row
-    whose Agreed cell is still `proposed` (the same rule C22 applies to requirements).
-  - **C30:** the version document has no dated edit log entry, or its *What was delivered* is
-    empty, at the joint sign-off.
+  `signoff`'s tags.
+- **The go-live commit.** `cmd_check.golive_commit`: the tip of the brief's `main` branch when
+  one is recorded, else `HEAD`. The precheck prints the commit and reminds the developer to
+  fetch first, because it reads the local branch.
+- **`cmd_version.py` (new): `pipeline version <v> [--rename <new>]`.** Creates the version
+  document from `templates/version.md` if there is none, refreshes its generated members list,
+  prints each member's phase and status, and runs the precheck. `--rename` moves every member's
+  `version:`, the document (and its `# Version` title) and the `../versions/<old>.md` links in
+  the members' documents; it refuses a name already used by a build, tagged, or with a
+  document. `none` is refused as a version name, here and by `signoff --version`: it means "goes
+  live alone", and gathering every such build would sweep in unrelated ones.
+- **`cmd_signoff.py`: the joint sign-off.** `--version <v> [--keep-name]` gathers every problem
+  first (precheck, C30, C31 in a deploy project, and `validate` on every member), refuses on
+  any or on a dirty tree, then records the `5-publish` sign-off on each member and creates
+  every tag at `HEAD`, warning as before when `HEAD` is not the `main` branch. One function,
+  `_complete`, tags for both sign-off paths. A per-build sign-off of `5-publish` is refused when
+  the build is `awaiting-version`, or when another unfinished build names the same version,
+  and points to `--version`. A per-build sign-off that would complete a build in a deploy
+  project runs `cmd_check.precheck_alone`, and C31 on a named version.
+- **`layout.current_build`.** Tries every unfinished build, then the developer's own, then each
+  again without waiting builds, and takes the first pool of exactly one.
+- **`cmd_check`.** New codes:
+  - **C27** (in `validate`): `awaiting-version` outside `5-publish`, with `version: none`, or
+    before `4-review` is signed off.
+  - **C28:** a member is not waiting, or not merged with its review signed off in the go-live
+    commit; for a distributable, members disagree on stage.
+  - **C29:** an unfinished build not going live is in the go-live commit, and *Also in this
+    commit* has no row for it, a row with no reason, or a row whose Agreed cell is not a date
+    (the rule C22 applies to requirements).
+  - **C30:** at the joint sign-off, the version document has no dated edit log entry, or its
+    *What was delivered* is empty.
+  - **C31:** at a sign-off that tags a version in a deploy project, the version is not named
+    by a date (`YYYY-MM-DD`, or `.2` for a second that day), unless `--keep-name`.
 
-  C28–C30 are run by `version` and the joint sign-off; the hook treats C27 as bookkeeping.
-- **`hooks/gate.py` and `cmd_check.gate`.** `awaiting-version` is checked like `in-progress`:
-  bookkeeping only.
-- **`cmd_status` and `cmd_index`.** These show the waiting status in words, add one readiness
-  line per version with waiting members (S2), and build `VERSIONS.md` by version value (S1).
+  `check` runs the lone precheck (C28, C29) for a deploy build in `5-publish` going live alone,
+  before its publish is signed off. The hook does not: it runs `validate` only, and treats
+  `awaiting-version` like `in-progress`, bookkeeping only.
+- **`cmd_status` and `cmd_index`.** `status` shows the waiting status and one readiness line per
+  version with a waiting member (S2); `index` builds `VERSIONS.md` by version value (S1).
+- **`cmd_format`.** `restructure` takes optional sections to bring in. The `5-publish.md` of a
+  deploy build whose publish is not signed off gains *Also in this commit*, as the template has
+  it, so builds already in publish go live under the precheck (S5).
 
 ### Data
 
 - **State file:** one new `status:` value, `awaiting-version`. No new keys: membership is the
-  existing `version:` value, so a build leaves a version by changing it (S3). The state-file
-  reference documents the new status.
+  existing `version:` value, so a build leaves a version by changing it (S3). A small build
+  going live alone may hold an *Also in this commit* section.
 - **Version document:** `docs/development/versions/<version>.md`, from the new template
   `templates/version.md`. Sections:
-  - *Members*: generated between `<!-- pipeline:members -->` fences and rewritten by `version`
-    and `index`, like the navigation header.
+  - *Members*: generated between `<!-- pipeline:members -->` fences and rewritten by `version`,
+    like the navigation header.
   - *Go-live checklist*
   - *What was delivered*
   - *Release notes*
@@ -178,33 +196,43 @@ directory shape in `layout.py`.
 
   `layout.builds()` reads only folders named like build ids, so `versions/` is never mistaken
   for a build.
-- **A member's `5-publish.md`:** the same template. Its Version table's *Builds included* row
-  links the version document, and its *What was delivered* and *Rolling back* sections link
+- **A member's `5-publish.md`:** the same template, which gains an optional *Also in this
+  commit* section for a build going live alone. A member's Version table's *Builds included*
+  row links the version document, and its *What was delivered* and *Rolling back* sections link
   there too.
 - **`VERSIONS.md`:**
   - One row per version value, listing every member and the version's state: *planned* (some
     members still being built), *waiting* (every member waiting) or *published* (tagged).
-  - Builds with `version: none` still ride with the next versioned build, as now, so existing
-    tables do not change.
+  - Builds with `version: none` still ride with the next versioned build, as before, so
+    existing tables do not change.
+- **Version names in a deploy project:** a working name, renamed to the go-live date before
+  the sign-off tags it (S6, C31).
 - **Tags:** `build/<id>.<slug>` for every member, and `v<version>`, all at the commit signed
   off.
-- **Upgrade:** none. No format change, and no existing file is rewritten (R4).
+- **Upgrade:** no format change (R4). `pipeline format` adds *Also in this commit* to a deploy
+  build already in publish (S5); nothing else is rewritten.
 
 ### How each requirement is met
 
 | # | Satisfied by |
 |---|---|
 | M1 | Joint sign-off tags all members at once; per-build `5-publish` sign-off refused while another unfinished build shares the version; C21 unchanged, so a tagged version still refuses a newcomer |
-| M2 | Already allowed: C23 needs no stage for a deploy project. `reference/versioning.md` and `pipeline-publish` gain the deploy meaning: a version is the builds that go live together |
-| M3 | `awaiting-version` status (C27); `current_build` passes over it; gate treats it as mid-phase; `status`, index and `candidates` show it unfinished, and it gets no tags |
-| M4 | Version document with one combined *Go-live checklist*, created by `pipeline version` |
+| M2 | C23 needs no stage for a deploy project; `reference/versioning.md` gives the deploy scheme (working name, then go-live date) |
+| M3 | `awaiting-version` status (C27), merged or not; `current_build` passes over it; the hook treats it as mid-phase; `status`, index and `candidates` show it unfinished, and it gets no tags |
+| M4 | Version document with one combined *Go-live checklist*, created by `pipeline version`; `pipeline-publish` says how to combine the members' steps |
 | M5 | Each member's own Delivery test rows, checked by C25 per member inside the joint sign-off |
 | M6 | `signoff --version`: one sign-off for every member, all tags at the go-live commit |
-| M7 | Go-live precheck C28, reading each member's state file in the go-live commit (R1) |
-| M8 | Go-live precheck C29: names every other unfinished build in that commit and requires it acknowledged |
-| M9 | New rules fire only for the new flow (R4); full suite unchanged; `pipeline check` on an existing project reports nothing new |
+| M7 | C28, reading each build's state file in the go-live commit (R1): `pipeline version` and the joint sign-off for a version; `check` and the sign-off for a build alone |
+| M8 | C29, the same places: names every other unfinished build in that commit and requires it acknowledged in *Also in this commit* |
+| M9 | New rules fire only for the new flow and at a deploy build's go-live (R4); the original tests pass unchanged |
 | M10 | Tests per feature below; docs listed in feature 5 |
 | M11 | `cmd_version.py`: members and readiness, the version document scaffold, and the precheck |
+| S1 | `cmd_index._versions_table` by version value |
+| S2 | `cmd_status._versions` readiness line |
+| S3 | Membership is the `version:` value; a build that changes it leaves |
+| S4 | The same joint sign-off for a distributable, with C28 on a stage disagreement |
+| S5 | `cmd_format._brought_in` |
+| S6 | `pipeline version --rename`, and C31 at the sign-off |
 
 ### Feature plan
 
@@ -212,9 +240,10 @@ directory shape in `layout.py`.
 |---|---|---|---|
 | 1. Go-live precheck against real git | M7, M8, M11 | `builds_at` on throwaway repos merged by merge, squash and rebase; precheck rules on plain dicts (member unmerged, review unsigned, stray build present, stray acknowledged) | The developer runs `pipeline version` in a scratch repo with one squash-merged member, one unmerged member and one stray build, and judges the messages |
 | 2. A build waits for its version | M3, M9, S2 | C27 cases; `current_build` with one waiting and one active build; gate silent on a waiting build; per-build `5-publish` sign-off refused when waiting or when the version is shared | In a scratch repo the developer sets a build waiting, starts another, and runs `pipeline next` and `status` without naming a build |
-| 3. The version document and joint sign-off | M1, M4, M5, M6 | Template scaffold and members region; C30; joint sign-off refused on a missing Delivery test result and on a dirty tree; tags all on `HEAD`; every member complete | The developer takes a two-build scratch version through the precheck, the checklist, the delivery rows and `signoff --version`, and checks the tags with `git tag --points-at HEAD` |
+| 3. Joint sign-off, the lone-build precheck, builds already in publish | M1, M5, M6, M7, M8, S5 | C30; joint sign-off refused on a missing Delivery test result and on a dirty tree; tags all on `HEAD`; every member complete; a lone deploy build refused while unmerged or past a stray; `format` adds the table | The developer takes a two-build scratch version through `signoff --version` and checks the tags; a lone build is refused on a stray, then signs off once it is acknowledged |
 | 4. `VERSIONS.md` and moving between versions | S1, S3, S4, M2 | Table by version value with states; `version: none` builds still ride along; a member moved to a later version drops out of the first; a distribute version with a stage mismatch is refused | The developer reads `VERSIONS.md` for a scratch repo with two versions, one member moved between them |
-| 5. Documents and regression | M10, M9 | Full suite; the existing 161 tests pass unmodified | The developer reads the updated `pipeline`, `pipeline-publish`, state-file, dispatcher and versioning documents and the templates. Then `pipeline check` from the new code, run read-only in Jupiter, shows nothing new |
+| 5. Documents and regression | M10, M9, M4 | Full suite; the original 161 tests pass unmodified | The developer reads the updated documents and a two-build demo version document; `pipeline check` from the new code, run read-only in Jupiter, shows nothing new |
+| 6. Renaming a version | S6 | Rename moves members, document and links; refuses a used, tagged or documented name; C31 refuses a working name unless `--keep-name` | The developer renames a scratch version and signs it off under its date |
 
 ### Manual checks
 
@@ -223,8 +252,9 @@ directory shape in `layout.py`.
   build to `5-publish` with `4-review` unsigned: it blocks on C27.
 - **After publish, the skill list (R2).** In a fresh session, confirm no `docs` skill appears
   once `docs/` is on `main` in `~/.claude/skills`.
-- **Jupiter, read-only.** Run `pipeline check` in Jupiter from the published copy: SLT
-  oversight reports what it reported before.
+- **Jupiter, read-only.** Run `pipeline check` in Jupiter from the new code: SLT oversight
+  reports what it reported before, apart from the lone-build precheck (C28, C29), which applies
+  to it while it is in publish going live alone.
 
 ### What this build retires
 
@@ -260,9 +290,9 @@ directory shape in `layout.py`.
   Agreed by the developer, with the reason required.
 - **How M8 is gated.** Pipeline cannot stop a manual go-live, so there are three gates, one of
   them hard:
-  - **Process:** `pipeline version` fails, and the publish skill withholds the go-live
-    checklist, until the precheck passes.
-  - **Hard:** `signoff --version` refuses on C29, so nothing is signed off or tagged.
+  - **Process:** `pipeline version` (or `pipeline check`, for a build going live alone) fails,
+    and the publish skill withholds the go-live checklist, until the precheck passes.
+  - **Hard:** the sign-off refuses on C29, so nothing is signed off or tagged.
   - **The developer:** an acknowledgement counts only once the developer agrees it.
 - **M1 and M2 are mostly true already (R4).** C21 refuses only a tagged version, and C23 needs
   no stage for a deploy project. The real obstacle is per-build tagging. No priority change,
@@ -274,6 +304,8 @@ directory shape in `layout.py`.
 - **2026-10-26** — C1 promoted to M11 as agreed; M11 mapped to `cmd_version.py`, feature 1.
 - **2026-10-26** — M8 acknowledgement agreed: reason and developer's Agreed cell required
   (C29); precheck withholds go-live checklist; gating set out under push-back.
+- **2026-10-26** — rewritten to the build as reviewed: waiting before merge (M3), precheck
+  always run, lone-build precheck in `check` and sign-off, S5, S6 and C31, `none` refused.
 
 ## Evidence
 
