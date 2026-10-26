@@ -62,6 +62,12 @@ def precheck(version, builds, at_commit, document, commit):
                              % (build, readiness(builds[build]))))
         else:
             problems += _merged(build, at_commit, commit)
+    stages = sorted({builds[b].get("stage") for b in names if builds[b].get("stage")})
+    if len(stages) > 1:
+        # a distributable version is one package, so it is one stage
+        problems.append(("C28", "version %s's members disagree on stage: %s"
+                         % (version, ", ".join("%s %s" % (b, builds[b].get("stage") or "none")
+                                               for b in names))))
     return problems + _strays(names, builds, at_commit, document, commit,
                               "not in version %s" % version)
 

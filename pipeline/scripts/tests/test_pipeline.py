@@ -2073,5 +2073,87 @@ class TestFormatMovesPublishAcross(WaitingBase):
         self.assertNotIn("Also in this commit", self.read(PUBLISH))
 
 
+class TestVersionsByValue(WaitingBase):
+    """S1, S3: VERSIONS.md groups by the version builds name, not by where they sit."""
+
+    ID3 = "T%s.main.03" % TODAY
+
+    def three(self, first, second, third):
+        for slug, version in zip(("one", "two", "three"), (first, second, third)):
+            self.run_cmd("new", slug, "--small")
+        self.set("docs/development/%s.one/0-build.md" % ID, version=first)
+        self.set("docs/development/%s.two/0-build.md" % ID2, version=second)
+        self.set("docs/development/%s.three/0-build.md" % self.ID3, version=third)
+        self.run_cmd("index")
+        return self.read(VERSIONS)
+
+    def link(self, ident, slug):
+        return "[%s](%s.%s/0-build.md)" % (ident, ident, slug)
+
+    def test_members_share_one_row_wherever_they_sit(self):
+        text = self.three("2026-11-02", "2026-12-01", "2026-11-02")
+        self.assertIn("| 2026-11-02 | — | %s, %s | — | planned | — |"
+                      % (self.link(ID, "one"), self.link(self.ID3, "three")), text)
+        self.assertIn("| 2026-12-01 | — | %s | — | planned | — |" % self.link(ID2, "two"), text)
+
+    def test_a_build_with_no_version_rides_with_the_next(self):
+        text = self.three("none", "2026-11-02", "none")
+        self.assertIn("| 2026-11-02 | — | %s, %s | — | planned | — |"
+                      % (self.link(ID, "one"), self.link(ID2, "two")), text)
+        self.assertIn("| — | — | %s | — | not in a version yet | — |"
+                      % self.link(self.ID3, "three"), text)
+
+    def test_a_version_whose_members_all_wait_is_waiting(self):
+        self.three("2026-11-02", "2026-11-02", "none")
+        for ident, slug in ((ID, "one"), (ID2, "two")):
+            self.set("docs/development/%s.%s/0-build.md" % (ident, slug), phase="5-publish",
+                     status="awaiting-version")
+        self.run_cmd("index")
+        self.assertIn("| 2026-11-02 | — | %s, %s | — | waiting | — |"
+                      % (self.link(ID, "one"), self.link(ID2, "two")), self.read(VERSIONS))
+
+    def test_a_member_that_slips_moves_to_its_new_version(self):
+        self.three("2026-11-02", "2026-12-01", "2026-11-02")
+        self.set("docs/development/%s.three/0-build.md" % self.ID3, version="2026-12-01")
+        self.run_cmd("index")
+        text = self.read(VERSIONS)
+        self.assertIn("| 2026-11-02 | — | %s | — | planned | — |" % self.link(ID, "one"), text)
+        self.assertIn("| 2026-12-01 | — | %s, %s | — | planned | — |"
+                      % (self.link(ID2, "two"), self.link(self.ID3, "three")), text)
+
+
+class TestDistributedVersion(TestJointSignoff):
+    """S4: the same flow for a project that distributes, where a version also has a stage."""
+
+    def deploys(self):
+        self.patch("docs/project.md", "| publish | — |", "| publish | python3 |")
+
+    def two_members(self, delivered=True):
+        TestJointSignoff.two_members(self, delivered=False)
+        for path in (STATE, self.SECOND_STATE):
+            self.set(path, stage="alpha")
+        if delivered:
+            self.patch(self.DOC, "## What was delivered\n",
+                       "## What was delivered\n\nThe package, with its checksum.\n")
+        self.commit()
+
+    def test_one_signoff_completes_every_member(self):
+        self.two_members()
+        code, text = self.run_cmd("signoff", "--version", self.V)
+        self.assertEqual(code, 0, text)
+        self.assertIn("tagged v%s (alpha)" % self.V, text)
+        self.assertEqual(sorted(self.tags_at_head()),
+                         sorted(["build/" + BUILD, "build/" + self.SECOND, "v" + self.V]))
+
+    def test_members_on_different_stages_are_refused(self):
+        self.two_members()
+        self.set(self.SECOND_STATE, stage="beta")
+        self.commit()
+        code, text = self.run_cmd("signoff", "--version", self.V)
+        self.assertEqual(code, 1)
+        self.assertIn("C28", text)
+        self.assertIn("stage", text)
+
+
 if __name__ == "__main__":
     unittest.main()

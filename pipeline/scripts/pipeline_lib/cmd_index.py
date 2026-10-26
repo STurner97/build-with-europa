@@ -7,7 +7,7 @@ Only fenced generated regions are rewritten, so nothing anyone wrote is touched.
 import os
 import subprocess
 
-from . import build_id, cmd_check, docs, layout, model, state
+from . import build_id, cmd_check, docs, layout, model, state, versions
 
 SKELETON = """# Development
 
@@ -124,26 +124,46 @@ def _write_versions(root, builds, states):
 
 
 def _versions_table(root, builds, states):
-    """Builds with no version of their own go out in the next build that has one."""
+    """One row per version, its members wherever they sit. A build with no version of its own goes
+    out with the next build that has one."""
     rows = ["| Version | Stage | Builds | Tag | Status | Date |", "|---|---|---|---|---|---|"]
-    waiting = []
+    order, members, riding = [], {}, []
     for build in builds:
         fm, _ = states[build]
         if fm.get("status") == "abandoned":
             continue  # never goes out in a version
-        waiting.append("[%s](%s/0-build.md)" % (build_id.parse(build)[0], build))
+        riding.append(build)
         version = _version(fm)
         if not version:
             continue
+        if version not in members:
+            order.append(version)
+            members[version] = []
+        members[version] += riding
+        riding = []
+    for version in order:
+        names = members[version]
         tag = "v%s" % version
         date = _tag_date(root, tag)
+        fms = {b: states[b][0] for b in names}
+        stage = next((fm.get("stage") for fm in fms.values() if fm.get("stage")), "—")
         rows.append("| %s | %s | %s | %s | %s | %s |" % (
-            version, fm.get("stage") or "—", ", ".join(waiting), tag if date else "—",
-            "published" if date else "planned", date or "—"))
-        waiting = []
-    if waiting:
-        rows.append("| — | — | %s | — | not in a version yet | — |" % ", ".join(waiting))
+            version, stage, ", ".join(_link(b) for b in names), tag if date else "—",
+            "published" if date else _readiness(version, fms), date or "—"))
+    if riding:
+        rows.append("| — | — | %s | — | not in a version yet | — |"
+                    % ", ".join(_link(b) for b in riding))
     return rows
+
+
+def _readiness(version, fms):
+    """waiting once every unfinished member waits for the version, else planned."""
+    named = versions.members(fms, version)
+    return "waiting" if named and all(versions.is_waiting(fms[b]) for b in named) else "planned"
+
+
+def _link(build):
+    return "[%s](%s/0-build.md)" % (build_id.parse(build)[0], build)
 
 
 def _version(fm):
