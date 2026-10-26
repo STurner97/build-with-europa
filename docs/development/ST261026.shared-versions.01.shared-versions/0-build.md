@@ -1,15 +1,16 @@
 ---
 build: ST261026.shared-versions.01.shared-versions
-phase: 1-requirements
-status: signed-off
+phase: 2-design
+status: awaiting-signoff
 size: standard
 owner: Scott Turner
 format: 2
 signed_off: 1-requirements
 signed_off_by: 1-requirements=Scott Turner
 blocked_on: 
-gate: developer agrees the MoSCoW list, Won't-have included
-next: advance to 2-design
+version: none
+gate: developer approves the design and feature plan, including any revised MoSCoW
+next: the developer signs off the design (M11 and M8 gating now folded in)
 updated: 2026-10-26
 ---
 

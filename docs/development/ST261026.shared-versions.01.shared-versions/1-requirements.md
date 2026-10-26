@@ -2,7 +2,7 @@
 
 <!-- pipeline:nav -->
 > **Build ST261026.shared-versions.01 — Builds that go live together** · Phase 1 of 5 · signed off
-> [State](0-build.md) · Design → · [All builds](../README.md)
+> [State](0-build.md) · [Design →](2-design.md) · [All builds](../README.md)
 <!-- /pipeline:nav -->
 
 ## The problem
@@ -51,6 +51,7 @@ every build separately or works around the publish gate, and loses the live-chec
 | M8 | Before go-live, `check` names every open build that is not in the version but whose code is already in the commit going live | A test repo where a non-member build's branch is merged to `main` gets a message naming that build before go-live | 2026-10-26 |
 | M9 | Single-build publish keeps working unchanged, for `version: none` and for a version with one member. Builds that validated before this build still validate and publish as before | The existing test suite passes unchanged, and `pipeline check` on an existing project with builds in flight reports nothing new | 2026-10-26 |
 | M10 | Every Must is covered by tests in `pipeline/scripts/tests/test_pipeline.py`, and the skills, references and templates that describe publish and versions are updated to match | The test suite passes; the developer reads the updated `pipeline`, `pipeline-publish`, state-file, dispatcher and versioning documents and the publish template, and finds them true to the behaviour | 2026-10-26 |
+| M11 | `pipeline version <v>` lists a version's members and their readiness, creates the version's document, and runs the go-live precheck (amended 2026-10-26) | The command lists a test version's members and states, creates its document, and reports the precheck's findings | 2026-10-26 |
 
 ### Should have
 
@@ -65,7 +66,7 @@ every build separately or works around the publish gate, and loses the live-chec
 
 | # | Requirement | Accepted by | Agreed |
 |---|---|---|---|
-| C1 | A `pipeline version <v>` command lists a version's members and their readiness | The command lists a test version's members and states | 2026-10-26 |
+| C1 | Moved to Must as M11 (amended 2026-10-26) | Accepted as M11 | 2026-10-26 |
 
 ### Won't have — in this build
 
@@ -103,3 +104,6 @@ every build separately or works around the publish gate, and loses the live-chec
 
 - **2026-10-26** — first draft: M1–M10, S1–S4, C1, W1–W6, R1–R6 proposed from the agreed plan.
 - **2026-10-26** — developer agreed all rows as drafted via sign-off; M8, S1 kept at their priority.
+- **2026-10-26** — C1 moved to Must as M11, from design push-back: precheck and version
+  document need the command. C1 was "A `pipeline version <v>` command lists a version's members
+  and their readiness". Developer agreed.
