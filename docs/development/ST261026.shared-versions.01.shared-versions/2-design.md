@@ -1,7 +1,7 @@
 # Build ST261026.shared-versions.01 — Phase 2: Design
 
 <!-- pipeline:nav -->
-> **Build ST261026.shared-versions.01 — Builds that go live together** · Phase 2 of 5 · awaiting sign-off
+> **Build ST261026.shared-versions.01 — Builds that go live together** · Phase 2 of 5 · signed off
 > [← Requirements](1-requirements.md) · [State](0-build.md) · Development → · [All builds](../README.md)
 <!-- /pipeline:nav -->
 
