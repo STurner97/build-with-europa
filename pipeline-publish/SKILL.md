@@ -138,7 +138,8 @@ runs **once, for the version**. Each build reaches publish on its own:
    a working name is renamed to its go-live date now, before the tags are made:
    `pipeline version <working name> --rename <YYYY-MM-DD>`. The sign-off refuses a working name
    (C31), because its tag would use the name up; `--keep-name` is for a project whose scheme in
-   `VERSIONS.md` is not dates.
+   `VERSIONS.md` is not dates. The rename moves names and links, never sentences: rewrite any
+   sentence in the members' documents that still names the working name.
 5. **Every member proven.** Each member's **Delivery test** rows get real results: one build's
    pass never covers another's requirement.
 6. **One sign-off**: `pipeline signoff --version <v>` re-runs the precheck, checks the version
