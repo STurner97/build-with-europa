@@ -24,24 +24,25 @@ Nothing was scaffolded.
 |---|---|---|
 | 1. Go-live precheck against real git | M7, M8, M11 | accepted |
 | 2. A build waits for its version | M3, M9, S2 | accepted |
-| 3. The version document and joint sign-off, and the lone-build precheck | M1, M4, M5, M6, M7, M8 | in acceptance |
+| 3. Joint sign-off, the lone-build precheck, and builds already in publish | M1, M5, M6, M7, M8, S5 | in acceptance |
 | 4. `VERSIONS.md` and moving between versions | S1, S3, S4, M2 | planned |
-| 5. Documents and regression | M10, M9 | planned |
+| 5. Documents and regression | M10, M9, M4 | planned |
 
 ## Acceptance — requirement by requirement
 
 | # | Requirement | Demonstrated by | Verdict |
 |---|---|---|---|
-| M7 | Go-live refused while a build going live is unmerged or in an earlier phase | `TestPrecheckRules`, `TestVersionCommand`; scratch run in Evidence, lone build in `TestLoneGoLive` and Evidence; developer judged the C28 message | not yet run |
-| M8 | Every other open build in the go-live commit named, until acknowledged | `TestPrecheckRules`, `TestVersionCommand`; scratch run in Evidence, lone build in `TestLoneGoLive` and Evidence; developer judged the C29 message | not yet run |
+| M7 | Go-live refused while a build going live is unmerged or in an earlier phase | `TestPrecheckRules`, `TestVersionCommand`; scratch run in Evidence, lone build in `TestLoneGoLive` and Evidence; developer judged the C28 message | Pass |
+| M8 | Every other open build in the go-live commit named, until acknowledged | `TestPrecheckRules`, `TestVersionCommand`; scratch run in Evidence, lone build in `TestLoneGoLive` and Evidence; developer judged the C29 message | Pass |
 | M11 | `pipeline version <v>` lists members, creates the document, runs the precheck | `TestVersionCommand`; scratch run in Evidence | Pass |
 | M3 | A reviewed, merged build waits in publish with its own status, never shown finished | `TestWaiting`; scratch run in Evidence: `next` and `status` with no build named, hook silent, sole sign-off refused; developer judged | Pass |
 | M9 | Single-build publish and existing builds unchanged | The 161 original tests pass unmodified; full suite 195. Jupiter read-only check in feature 5 | Pass so far; Jupiter check in feature 5 |
 | S2 | `status` shows a version's readiness and what holds it | `TestWaiting`; scratch run in Evidence; developer judged the readiness line | Pass |
-| M1 | Builds share a version; a tagged version refuses a newcomer | `TestJointSignoff`; joint sign-off in Evidence | not yet run |
-| M4 | One version document with one combined go-live checklist | `TestVersionCommand`; `templates/version.md` | not yet run |
-| M5 | Every member's owed live check has a result before the version signs off | `TestJointSignoff`; refusal on C25 in Evidence | not yet run |
-| M6 | One sign-off completes every member and tags all at the go-live commit | `TestJointSignoff`; `git tag --points-at HEAD` in Evidence | not yet run |
+| M1 | Builds share a version; a tagged version refuses a newcomer | `TestJointSignoff`; joint sign-off in Evidence | Pass |
+| M4 | One version document with one combined go-live checklist | `templates/version.md`; the developer reads a combined checklist written by the agent under the updated `pipeline-publish` skill, in feature 5 | not yet run |
+| M5 | Every member's owed live check has a result before the version signs off | `TestJointSignoff`; refusal on C25 in Evidence | Pass |
+| M6 | One sign-off completes every member and tags all at the go-live commit | `TestJointSignoff`; `git tag --points-at HEAD` in Evidence | Pass |
+| S5 | `pipeline format` moves a deploy build already in publish onto the go-live checks | `TestFormatMovesPublishAcross`; dry run on Jupiter's SLT oversight in Evidence, nothing written | not yet run |
 
 ## Manual checks
 
@@ -63,6 +64,7 @@ Nothing was scaffolded.
 |---|---|---|
 | Go-live may not be the prechecked commit | No change: TeamCity builds from `master`, so the tip of `main` is what goes live; joint sign-off re-runs the precheck against the tip then | Developer, 2026-10-26 |
 | Lone `version: none` build has the same stray blind spot | Requirement changed: M7, M8 cover every go-live; lone build checked at its own sign-off | [1-requirements.md](1-requirements.md) M7, M8 |
+| Builds already in publish should move to the new process | Requirement changed: W6 moved to Should as S5, `pipeline format` adds the section | [1-requirements.md](1-requirements.md) S5 |
 | Where a lone build acknowledges a stray | `5-publish.md` gains an optional *Also in this commit* section, same columns and rule; `pipeline format` does not add it to older builds | Feature 3, built |
 | Which version scheme for deployed projects | Planned go-live date, `2026-11-02`; `.2` for a second the same day; name kept if go-live slips | Feature 5: `reference/versioning.md`; Jupiter's `VERSIONS.md` at publish |
 
@@ -102,6 +104,13 @@ Start at `versions.py`, then `gitread.builds_at`, then `cmd_version.py`.
   deploys: merged with review signed off in the tip of `main`, and every other open build there
   acknowledged in its `5-publish.md` *Also in this commit* table. A project that distributes has
   no go-live, so it is not prechecked.
+- **`pipeline format` brings in one optional section on purpose.** `restructure` takes
+  `bring_in`, optional sections added as the template has them (prompts removed) rather than as
+  a "not recorded" placeholder, because the table is structure the precheck reads. Only a
+  deployed build whose publish is not yet signed off gets *Also in this commit* (S5).
+- **M4 is accepted in feature 5.** The template gives the version one checklist; whether the
+  agent combines two builds' steps and rollbacks properly depends on the `pipeline-publish`
+  skill's instructions, which feature 5 writes.
 - **The version document is scaffolded in feature 1, not feature 3,** because C29 reads its *Also in
   this commit* table. Feature 3 adds C30 and the joint sign-off.
 
@@ -120,6 +129,8 @@ Start at `versions.py`, then `gitread.builds_at`, then `cmd_version.py`.
 - **2026-10-26** — feature 2 built test-first: C27, guess, gate, sole sign-off refused, status readiness
 - **2026-10-26** — feature 2 accepted; raw status kept in the STATUS column
 - **2026-10-26** — feature 3 built test-first: joint sign-off, C30, lone-build precheck; empty stage brackets fixed
+- **2026-10-26** — feature 3 judged: M1, M5–M8 pass; W6 moved to S5
+- **2026-10-26** — S5 built: format brings the stray table to deploy builds in publish; M4 moved to feature 5
 
 ## Evidence
 
@@ -208,4 +219,10 @@ tagged build/T261026.main.01.thing
 push the tags: git push origin build/T261026.main.01.thing
 tags are not releases: making a GitHub Release from a tag is the developer's act
 (exit 0)
+```
+
+```console
+$ cd /Users/sturner/Projects/GitHub/Jupiter && /Users/sturner/Projects/GitHub/pipeline-skills/pipeline/scripts/pipeline format ST261021.teacher-dashboard.01.slt-oversight --dry-run && git status --short
+docs/development/ST261021.teacher-dashboard.01.slt-oversight/5-publish.md: added ## Also in this commit
+dry run: nothing written
 ```

@@ -61,6 +61,7 @@ every build separately or works around the publish gate, and loses the live-chec
 | S2 | `pipeline status` shows a version's readiness: which members are waiting, and which are still in earlier phases | The developer reads `pipeline status` for a part-ready test version and can tell what is holding it | 2026-10-26 |
 | S3 | A build that slips can leave its version by changing its `version:`, and the remaining members go live without it | In a test repo, one member moves to a later version and the first version publishes without it | 2026-10-26 |
 | S4 | The same mechanism serves projects that distribute, so several builds can go out in one alpha or beta | A distribute-project test version with two members publishes and tags both | 2026-10-26 |
+| S5 | `pipeline format` adds the *Also in this commit* section to a build already in publish in a project that deploys, so it goes live under the new checks (added 2026-10-26) | `pipeline format` on a deploy-project test build in publish adds the section; a finished build and a distributing build are left alone | proposed |
 
 ### Could have
 
@@ -77,7 +78,7 @@ every build separately or works around the publish gate, and loses the live-chec
 | W3 | Merging build branches for the developer | Dropped: the team's own process |
 | W4 | Regrouping finished builds into versions after the fact | Dropped |
 | W5 | Running the check for non-member builds (M8) in CI | A later build |
-| W6 | Moving builds already waiting in publish onto the new flow | Dropped: they publish alone, as today |
+| W6 | Moved to Should as S5 (amended 2026-10-26) | Built in this build |
 
 ## Decisions taken in this phase
 
@@ -113,3 +114,7 @@ every build separately or works around the publish gate, and loses the live-chec
   M8 was "Before go-live, `check` names every open build that is not in the version but whose
   code is already in the commit going live". Developer agreed the change.
 - **2026-10-26** — developer re-agreed M7, M8 wording.
+- **2026-10-26** — W6 moved to Should as S5, from development feedback: builds already in
+  publish move onto the new go-live checks through `pipeline format`. W6 was "Moving builds
+  already waiting in publish onto the new flow", destination "Dropped: they publish alone, as
+  today".
