@@ -2,7 +2,6 @@
 build: __BUILD__
 phase: 1-requirements
 status: in-progress
-size: __SIZE__
 format: __FORMAT__
 signed_off: 
 gate: __GATE__
@@ -13,7 +12,9 @@ updated: __DATE__
 
 # Build __ID__ — __TITLE__
 
-**Read this file first.** It is the only file you need to know where this build stands.
+**Read this file first.** It is the only file you need to know where this build stands. It is
+one build in version [__VERSION__](../version.md), which says what the version is for and what
+is still to come.
 
 ## What this build is
 
@@ -21,7 +22,7 @@ updated: __DATE__
 
 ## Why it is this build
 
-<!-- What it unblocks, or why now. -->
+<!-- What it unblocks, or why now, and which items of the version's scope (V<n>) it takes. -->
 
 ## What changed during the build
 

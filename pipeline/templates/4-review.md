@@ -7,8 +7,8 @@
 
 <!-- To a test or staging environment, with the project's own deploy step (pipeline project
      deploy), if it has one; a manual: step is the developer's, and the agent verifies it. What
-     went where, and how to roll it back. Final acceptance runs here. Going live, or packaging a
-     distributable, is phase 5's. -->
+     went where, and how to roll it back. Final acceptance runs here. Going live is the
+     version's, once every build in it is reviewed. -->
 
 ## Documents checked against reality
 
@@ -22,12 +22,11 @@
 
 <!-- Every Must, Should and Could from 1-requirements.md, and whether the build as reviewed meets
      it. At development: the verdict from 3-development.md's acceptance table ("Not built" for a
-     Should or Could left out). Now: the verdict after review's fixes, real only. Owed to publish:
-     anything only the delivered build can prove -- following the install notes on a clean
-     machine, or a check on the live site; publish's delivery test must carry a row for it. A
-     dash when nothing is owed. check reads this table. -->
+     Should or Could left out). Now: the verdict after review's fixes, real only. Owed to go-live:
+     anything only the live build can prove; the version's Live checks table must carry a row
+     for it, named <NN>/<id> (e.g. 01/M3). A dash when nothing is owed. check reads this table. -->
 
-| # | Requirement | At development | Now | Owed to publish |
+| # | Requirement | At development | Now | Owed to go-live |
 |---|---|---|---|---|
 
 ## Existing documentation brought up to date
@@ -48,6 +47,12 @@
 | Issue | Evidence | Size | Outcome |
 |---|---|---|---|
 
+## Commits
+
+<!-- Review is where the build is committed. The agent runs `pipeline suggest` and lists the
+     commits it suggested; the developer makes them. The sign-off pins the reviewed commit as
+     accepted. -->
+
 ## Final acceptance
 
 <!-- The last user acceptance test, on the reviewed commit: the developer runs the build as it
@@ -64,8 +69,10 @@
 
 ## Next steps
 
-<!-- What the next build should be, and why: the deferred Won't-have items, issues sent to a new
-     build, and anything the review showed is missing. check requires this section. -->
+<!-- What comes next, and why: another build in this version (from its open scope), or publish
+     if the version is complete -- the developer decides. Then the deferred Won't-have items,
+     issues sent to a new build, and anything the review showed is missing. check requires this
+     section. -->
 
 ## Edit log
 
