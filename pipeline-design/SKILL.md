@@ -1,6 +1,6 @@
 ---
 name: pipeline-design
-description: Phase 2 of the pipeline workflow — research the requirements for feasibility, then design the system. Use once requirements are signed off, when a build's state file reads phase 2-design, or when asked to plan, design, or research how something should be built. Produces evidence-backed research, a design document covering core functionality, back end and stack, front end, data and every Must requirement, and open push-back on anything research contradicts. Use before writing any implementation code.
+description: Phase 2 of a pipeline build — research the requirements for feasibility, then design the system. Use once requirements are signed off, when a build's state file reads phase 2-design, or when asked to plan, design, or research how something should be built. Produces evidence-backed research, a design document covering core functionality, back end and stack, front end, data and every Must requirement, and open push-back on anything research contradicts. Use before writing any implementation code.
 model: opus
 ---
 
@@ -10,7 +10,8 @@ model: opus
 phase 2-design` refuses otherwise, and that refusal is correct.
 
 A fresh session reads the state file, `1-requirements.md` (its research list above all) and
-`docs/project.md`. Earlier builds only where a research topic points at them.
+`docs/project.md`; `version.md` only for what the version is for. Earlier builds only where a
+research topic points at them.
 
 ## Research comes first
 
@@ -59,30 +60,12 @@ Fill in `2-design.md`. Every section, except where noted:
 8. **What this build retires** — code, documents and tools this makes redundant. In an existing
    codebase what you can delete is often the biggest win, and nothing else in the workflow asks
    for it.
-9. **Version** — see below.
 
-## Choose the version
+## The developer decides the shape
 
-Read `docs/development/VERSIONS.md`: its table gives the previous version, and the scheme below
-its fence says how numbers move. If the project keeps its scheme somewhere else, move it below
-that fence now, so there is one place to read it. If the file does not exist yet, `pipeline
-index` creates it with the default scheme for the project to adjust.
-
-Propose the version this build's scope earns, with the reason, reading the brief's `delivery`
-first. A project that **distributes** gets a version and a stage: "0.2.0-alpha — the import
-screen is a body of new scope, and the roadmap is far from full". A project that **deploys**
-has a version only when builds go live together: "none — this goes live alone; the commit is
-the record", or the version it shares with them, named by the scheme in `VERSIONS.md` (by
-default a working name such as `import-screen` until the go-live date is known). Record it in
-the state file as `version:` (and `stage:` for a distributable), and in the design's Version
-section. A build that will publish nothing records `version: none` and names the version its
-work will go out in. The developer approves it with the design; `check` refuses the sign-off
-without it (C23).
-
-When teammates publish too, `git fetch --tags` before choosing a number: `check` only sees the
-tags this clone has, and two branches can plan the same one.
-
-Deciding now means development stamps the number once, and publish only confirms it.
+**Architecture, the front end, and names** — of components, screens, tables, endpoints — are the
+developer's decisions. For each, put the options with a recommendation and the trade-off, and
+record what they chose in the design. Do not settle one by writing it into the document first.
 
 ## Architectural constraints
 
@@ -121,17 +104,10 @@ will do to accept it.
 
 ## The gate
 
-```
-~/.claude/skills/pipeline/scripts/pipeline check
-```
+Set `status: awaiting-signoff`, run `pipeline check`, and put the gate to the developer as
+`pipeline-signoff` describes: the 🚦 banner, then the design walked through — especially any
+push-back, the architecture and front-end choices, and the feature plan. Ask the open questions
+rather than answering them yourself. No commit is needed here; the build is committed at review.
 
-Run `pipeline suggest` and give the developer the commit for the design documents (with
-`<what changed>` filled in). Then set `status: awaiting-signoff` and walk the developer through the design — especially any
-push-back, any stack choice, the feature plan and the version. Ask them the open questions rather
-than answering them yourself.
-
-**Do not write implementation code until they approve it.** When they do:
-
-```
-~/.claude/skills/pipeline/scripts/pipeline signoff
-```
+**Do not write implementation code until they approve it.** Then `pipeline signoff`, and pass on
+its ✅ banner.
