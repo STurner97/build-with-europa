@@ -93,7 +93,10 @@ derived.*
 ## The size gate
 
 `size: small` means the build is one document — this file and nothing else. No phase documents,
-no MoSCoW table, and `check` does not ask for them. Work the phases inside this file.
+no MoSCoW table, and `check` does not ask for them. Work the phases inside this file. In a
+project that deploys, a small build going live alone acknowledges the other unfinished builds in
+the commit going live in an *Also in this commit* section here, the table `5-publish.md` would
+hold (see `pipeline-publish`).
 
 This exists because the full ceremony is right for a subsystem and absurd for a null check, and a
 workflow that cannot tell the difference gets abandoned by the people it is meant to help.

@@ -1778,6 +1778,20 @@ class TestVersionCommand(Base):
         self.run_cmd("version", self.V)
         self.assertIn("Users can do the thing.", self.read(self.DOC))
 
+    def test_none_is_not_a_version(self):
+        # none means "goes live alone"; gathering every such build would sweep in a teammate's
+        self.scenario()
+        code, text = self.run_cmd("version", "none")
+        self.assertEqual(code, 1)
+        self.assertIn("goes live alone", text)
+        self.assertFalse(os.path.exists("docs/development/versions/none.md"))
+        code, text = self.run_cmd("version", self.V, "--rename", "none")
+        self.assertEqual(code, 1)
+        self.assertIn("goes live alone", text)
+        code, text = self.run_cmd("signoff", "--version", "none")
+        self.assertEqual(code, 1)
+        self.assertIn("goes live alone", text)
+
     def test_versions_folder_is_not_a_build(self):
         self.scenario()
         self.run_cmd("version", self.V)
@@ -2008,6 +2022,12 @@ class TestLoneGoLive(WaitingBase):
         self.assertIn("C28", text)
         self.assertNotIn("build/", " ".join(self.tags_at_head()))
 
+    THIRD_ROW = "| %s.third | 1-requirements | documents only | 2026-11-02 |\n" % ID2
+
+    def acknowledge_third(self):
+        self.patch(PUBLISH, "|---|---|---|---|\n\n## Rolling back",
+                   "|---|---|---|---|\n%s\n## Rolling back" % self.THIRD_ROW)
+
     def test_a_stray_is_refused_until_acknowledged(self):
         self.lone()
         self.run_cmd("new", "third")
@@ -2015,11 +2035,48 @@ class TestLoneGoLive(WaitingBase):
         code, text = self.run_cmd("signoff", BUILD)
         self.assertEqual(code, 1)
         self.assertIn("C29", text)
-        self.patch(PUBLISH, "|---|---|---|---|\n\n## Rolling back",
-                   "|---|---|---|---|\n| %s.third | 1-requirements | documents only | 2026-11-02 |\n"
-                   "\n## Rolling back" % ID2)
+        self.acknowledge_third()
         self.commit()
         code, text = self.run_cmd("signoff", BUILD)
+        self.assertEqual(code, 0, text)
+
+    def test_check_names_a_stray_before_the_go_live(self):
+        # the sign-off comes after the go-live, so check is where the developer hears of it first
+        self.lone()
+        self.run_cmd("new", "third", "--small")  # small, so check has nothing else to say of it
+        self.commit()
+        code, text = self.run_cmd("check")
+        self.assertEqual(code, 1)
+        self.assertIn("C29", text)
+        self.acknowledge_third()
+        code, text = self.run_cmd("check")
+        self.assertEqual(code, 0, text)
+
+    def test_check_leaves_a_waiting_member_to_its_version(self):
+        self.waiting()
+        self.patch("docs/project.md", "| main | — |", "| main | main |")
+        self.run_cmd("new", "third")
+        self.commit()
+        _, text = self.run_cmd("check")
+        self.assertNotIn("C29", text)
+
+    def test_a_small_build_acknowledges_in_its_state_file(self):
+        tiny = "docs/development/%s.tiny/0-build.md" % ID
+        self.run_cmd("new", "tiny", "--small")
+        self.deploys()
+        self.patch("docs/project.md", "| main | — |", "| main | main |")
+        self.patch("docs/project.md", "| test | — |", "| test | python3 |")
+        self.set(tiny, phase="5-publish", status="in-progress",
+                 signed_off=["1-requirements", "2-design", "3-development", "4-review"])
+        self.run_cmd("new", "third")
+        self.commit()
+        code, text = self.run_cmd("signoff", ID + ".tiny")
+        self.assertEqual(code, 1)
+        self.assertIn("C29", text)
+        self.write(tiny, self.read(tiny) + "\n## Also in this commit\n\n| Build | Phase in the commit "
+                   "| Why it can go live | Agreed |\n|---|---|---|---|\n" + self.THIRD_ROW)
+        self.commit()
+        code, text = self.run_cmd("signoff", ID + ".tiny")
         self.assertEqual(code, 0, text)
 
     def test_a_build_that_distributes_is_not_prechecked(self):

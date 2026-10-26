@@ -118,15 +118,16 @@ contain several builds; its stage is **alpha** (developer testing; more builds r
 public), **beta** (public or third-party testing; mostly complete) or **full** (the public, final
 release; a new major version). For a project that deploys, a version is the builds that go
 live together: a build going live alone records `version: none`, and builds sharing one go-live
-share a version, named for its work until it goes live and then renamed to the date. Never call a build's accepted commit a beta.
+share a version, named for its work until it goes live and then renamed to the date. Never call
+a build's accepted commit a beta.
 
 **A finished build need not wait to go live before the next begins.** A build whose review
-is signed off sets `status: awaiting-version` in publish and waits for the rest of its version; the
-next build starts at once, and the commands that guess the build pass over the waiting one. One
-go-live and one `pipeline signoff --version <v>` complete every member. Before any go-live,
-alone or shared, the **go-live precheck** confirms each build going live is merged with its
-review signed off, and names every other unfinished build already in the commit going live
-until it is taken out or acknowledged. See `pipeline-publish`.
+is signed off sets `status: awaiting-version` in publish and waits for the rest of its version;
+the next build starts at once, and the commands that guess the build pass over the waiting one.
+One go-live and one `pipeline signoff --version <v>` complete every member. Before any go-live,
+alone (`pipeline check`) or shared (`pipeline version`), the **go-live precheck** confirms each
+build going live is merged with its review signed off, and names every other unfinished build
+already in the commit going live until it is taken out or acknowledged. See `pipeline-publish`.
 
 Builds started under the earlier five-phase model (`3-implementation`, `4-testing`, `5-review`)
 are migrated by hand; builds on an older template format move across with `pipeline format`:
@@ -249,7 +250,7 @@ Full reference: [reference/dispatcher.md](reference/dispatcher.md).
 | `phase <name> [--reopen]` | Advance, and print the phase's model. Refuses unsigned predecessors; `--reopen` goes back, unsigning that phase and later ones |
 | `next "<text>"` | Set the immediate next action |
 | `signoff [--version <v>]` | Record the developer's sign-off of the current phase; `--version` signs off publish for every build in a version |
-| `version <v>` | A version's members and readiness, its document, and the go-live precheck |
+| `version <v> [--rename <new>]` | A version's members and readiness, its document, and the go-live precheck; `--rename` gives it its go-live date |
 | `check` | Validate. Run before asking for sign-off |
 | `evidence <command…>` | Run a command under bash and quote it verbatim into the phase document |
 | `index` | Regenerate the development index, `VERSIONS.md` and navigation |

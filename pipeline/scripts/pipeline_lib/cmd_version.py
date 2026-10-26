@@ -11,11 +11,13 @@ version, the document and the links to it move together, so none is left naming 
 import os
 import re
 
-from . import cmd_check, docs, gitread, layout, state, versions
+from . import cmd_check, docs, gitread, layout, model, state, versions
 
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")
 MEMBERS_OPEN = "<!-- pipeline:members -->"
 MEMBERS_CLOSE = "<!-- /pipeline:members -->"
+# none is every build that goes live alone, a teammate's included; gathering them is never meant
+NOT_A_VERSION = "version: none means a build goes live alone, so none is not a version to name"
 
 
 def run(args, out):
@@ -32,6 +34,9 @@ def run(args, out):
     for name in (version, rename or version):
         if not NAME_RE.match(name):
             out.fail("a version is letters, digits and . _ + - only: %r" % name)
+            return 1
+        if name == model.NO_VERSION:
+            out.fail(NOT_A_VERSION)
             return 1
 
     root = layout.repo_root()
@@ -54,7 +59,7 @@ def run(args, out):
     for build in names:
         out.say("  %-45s %s" % (build, versions.readiness(builds[build])))
 
-    commit, label = golive_commit(root)
+    commit, label = cmd_check.golive_commit(root)
     if not commit:
         out.fail("no commit to go live yet")
         return 1
@@ -129,17 +134,6 @@ def _relink(root, build, old, new, out):
             with open(path, "w", encoding="utf-8") as fh:
                 fh.write(moved)
             out.say("relinked %s" % os.path.relpath(path, root))
-
-
-def golive_commit(root):
-    """The tip of the brief's main branch, else HEAD, and which it was."""
-    main = cmd_check.brief_facts(root).get("main", "").strip()
-    if main and not cmd_check._blank(main):
-        tip = gitread.read(root, "rev-parse", "--verify", "--quiet", "%s^{commit}" % main,
-                           tolerate_failure=True).strip()
-        if tip:
-            return tip, "tip of %s" % main
-    return gitread.read(root, "rev-parse", "HEAD", tolerate_failure=True).strip(), "HEAD"
 
 
 def _write_members(path, names, builds):

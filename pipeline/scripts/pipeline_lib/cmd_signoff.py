@@ -46,7 +46,7 @@ def run(args, out):
 
     problems = cmd_check.validate(root, build)
     if would_complete and phase not in signed and _goes_live(root):
-        problems += _precheck_alone(root, build)
+        problems += cmd_check.precheck_alone(root, build, fm)
         named = (fm.get("version") or "").strip()
         if named and named != model.NO_VERSION and "--keep-name" not in args:
             problems += versions.working_name(named)
@@ -99,6 +99,9 @@ def run(args, out):
 
 def _version(root, version, keep_name, out):
     """Every member of a version signed off at once, and tagged on the commit that went live."""
+    if version == model.NO_VERSION:
+        out.fail(cmd_version.NOT_A_VERSION)
+        return 1
     builds = layout.states(root)
     names = versions.members(builds, version)
     if not names:
@@ -111,7 +114,7 @@ def _version(root, version, keep_name, out):
     with open(path, encoding="utf-8") as fh:
         document = state.strip_comments(fh.read())
 
-    commit, _ = cmd_version.golive_commit(root)
+    commit, _ = cmd_check.golive_commit(root)
     problems = versions.precheck(version, builds, gitread.builds_at(root, commit), document,
                                  commit[:7])
     problems += versions.delivered(document)
@@ -204,17 +207,6 @@ def _note_owner(build, fm, signer, out):
 def _goes_live(root):
     """A deployed build goes live when publish completes; a distributable has no go-live."""
     return cmd_check.delivery(cmd_check.brief_facts(root)) == "deploy"
-
-
-def _precheck_alone(root, build):
-    publish = layout.phase_path(root, build, "5-publish")
-    document = ""
-    if os.path.exists(publish):
-        with open(publish, encoding="utf-8") as fh:
-            document = state.strip_comments(fh.read())
-    commit, _ = cmd_version.golive_commit(root)
-    return versions.precheck_alone(build, layout.states(root), gitread.builds_at(root, commit),
-                                   document, commit[:7])
 
 
 def _shares_a_version(root, build, fm):

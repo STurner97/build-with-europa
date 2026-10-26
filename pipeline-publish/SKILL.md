@@ -96,12 +96,15 @@ not been published.
 
 1. **Merged first, and nothing else unannounced.** When the brief records a `main` branch, the
    build goes live from it: the build's branch is merged by the team's own process before
-   anything else. The sign-off runs the **go-live precheck** against the tip of `main` (fetch
-   first): this build must be in it with its review signed off, and every other unfinished build
-   already in it is named (C29). For each one, the developer either takes it out of the commit
-   or acknowledges it with a row under **Also in this commit** — the build, its phase in the
-   commit, why it can go live. Draft the reason if you can, with Agreed as `proposed`; only the
-   developer's yes makes it a date. Tags belong on the commit that went live.
+   anything else. `pipeline check` runs the **go-live precheck** against the tip of `main`
+   (fetch first), and the sign-off runs it again: this build must be in it with its review
+   signed off (C28), and every other unfinished build already in it is named (C29). Run it
+   before writing the checklist, and **do not hand the checklist over until it is clean**. For
+   each build named, the developer either takes it out of the commit or acknowledges it with a
+   row under **Also in this commit** — the build, its phase in the commit, why it can go live.
+   A small build has no `5-publish.md`, so it adds that section, with the same table, to its
+   state file. Draft the reason if you can, with Agreed as `proposed`; only the developer's yes
+   makes it a date. Tags belong on the commit that went live.
 2. **The go-live checklist.** Write it for whoever does the step: the commit going live, any
    configuration to change, any data or schema step and the order it runs in, and the rollback
    for each. A data step needs its own way back.
@@ -121,7 +124,8 @@ runs **once, for the version**. Each build reaches publish on its own:
 1. **The build waits.** Once its review is signed off, write its `5-publish.md` — the version,
    and the **Delivery test** rows review owes, results still to come — and set
    `status: awaiting-version`. It need not be merged yet: builds on one branch often merge
-   together, and the precheck refuses the go-live until every member is in `main`. Run `pipeline suggest` for the commit. The build is done for now;
+   together, and the precheck refuses the go-live until every member is in `main`. Run
+   `pipeline suggest` for the commit. The build is done for now;
    the developer can start the next one. Never sign a member's publish off on its own:
    `signoff` refuses, because that would tag the version before the rest went live.
 2. **The version is assembled.** `pipeline version <v>` lists the members and how ready each
@@ -173,5 +177,5 @@ Run `pipeline suggest` and give the developer the commit, set `status: awaiting-
 and delivery test results to the developer. When they sign off, `pipeline signoff` completes the
 build and tags `build/<id>.<slug>`, plus `v<version>` when a version was recorded. For a shared
 version, put the version document and every member's results to them, and record their sign-off
-with `pipeline signoff --version <v>`; the members' `status` stays `awaiting-version` until then. Tell the
-developer both tags and the push command it printed. Run `pipeline suggest` again for the state file it rewrites.
+with `pipeline signoff --version <v>`; the members' `status` stays `awaiting-version` until
+then. Tell the developer both tags and the push command it printed. Run `pipeline suggest` again for the state file it rewrites.

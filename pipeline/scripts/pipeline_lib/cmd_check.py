@@ -11,7 +11,7 @@ import re
 import shutil
 import subprocess
 
-from . import layout, model, state
+from . import gitread, layout, model, state, versions
 
 MOSCOW_HEADINGS = [
     (re.compile(r"^#{2,4}\s+Must\s+have", re.I), "M"),
@@ -65,7 +65,7 @@ def run(args, out):
 
     failed = 0
     for build in builds:
-        problems = validate(root, build)
+        problems = validate(root, build) + _going_live_alone(root, build)
         if problems:
             failed += 1
             out.fail("%s: %d problem%s" % (build, len(problems), "" if len(problems) == 1 else "s"))
@@ -694,6 +694,46 @@ def delivery(facts):
 
 def is_manual(value):
     return bool(MANUAL.match(value.strip()))
+
+
+def golive_commit(root):
+    """The tip of the brief's main branch, else HEAD, and which it was."""
+    main = brief_facts(root).get("main", "").strip()
+    if main and not _blank(main):
+        tip = gitread.read(root, "rev-parse", "--verify", "--quiet", "%s^{commit}" % main,
+                           tolerate_failure=True).strip()
+        if tip:
+            return tip, "tip of %s" % main
+    return gitread.read(root, "rev-parse", "HEAD", tolerate_failure=True).strip(), "HEAD"
+
+
+def precheck_alone(root, build, fm):
+    """C28, C29 for a deployed build going live on its own. A small build has no 5-publish.md,
+    so it acknowledges other builds in its state file."""
+    where = (layout.state_path(root, build) if fm.get("size") == "small"
+             else layout.phase_path(root, build, "5-publish"))
+    document = state.strip_comments(_read(where)) if os.path.exists(where) else ""
+    commit, _ = golive_commit(root)
+    return versions.precheck_alone(build, layout.states(root), gitread.builds_at(root, commit),
+                                   document, commit[:7])
+
+
+def _going_live_alone(root, build):
+    """The lone precheck, for check only: the sign-off comes after the go-live, so check is the
+    first place a build that would go live unannounced can be named. Not the hook's business."""
+    try:
+        fm, _ = state.read(layout.state_path(root, build))
+    except (OSError, state.StateError):
+        return []  # validate has already said so
+    if (fm.get("phase") != "5-publish" or "5-publish" in fm.get("signed_off", [])
+            or fm.get("status") in (model.WAITING, "abandoned")
+            or delivery(brief_facts(root)) != "deploy"):
+        return []
+    version = (fm.get("version") or "").strip()
+    if version and version != model.NO_VERSION and \
+            len(versions.members(layout.states(root), version)) > 1:
+        return []  # a shared version is prechecked by pipeline version
+    return precheck_alone(root, build, fm)
 
 
 def gate(root, me):

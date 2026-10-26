@@ -97,7 +97,8 @@ a dirty tree it records nothing and says so.
 A build's own `5-publish` sign-off is refused when the build is `awaiting-version`, or while
 another unfinished build names the same version: it names `--version` instead, so no member tags
 a version alone. In a project that **deploys**, it also runs the go-live precheck (below) for the
-build going live alone, reading acknowledged builds from its `5-publish.md`.
+build going live alone, reading acknowledged builds from its `5-publish.md`, or from its state
+file for a small build.
 
 `--version <v>` signs off `5-publish` for every member of a version at once. It gathers every
 problem first: the go-live precheck, C30 on the version document, and the full `check` of every
@@ -130,10 +131,18 @@ document (moved to `versions/<new>.md`, its `# Version` title renamed) and every
 uses (to move one build, change its `version:` instead), a name tagged as `v<new>`, and a name
 whose document already exists.
 
+`none` is never a version here, nor to `signoff --version`: it means a build goes live alone, and
+gathering every such build would sweep in builds that have nothing to do with each other.
+
 ### `check [build]`
 
 Validates everything below. Run it before asking for sign-off, so the developer is never asked
 to approve something that fails.
+
+In a project that **deploys**, `check` also runs the go-live precheck (C28, C29, under `version`)
+for a build in `5-publish` going live alone, before its publish is signed off. The sign-off
+comes after the go-live, so `check` is where a build that would go live unannounced is named
+first. The `Stop` hook does not run it.
 
 | Code | Checks |
 |---|---|
