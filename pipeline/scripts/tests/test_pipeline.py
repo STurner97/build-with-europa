@@ -2036,5 +2036,42 @@ class TestLoneGoLive(WaitingBase):
         subprocess.run(["git"] + list(argv), check=True, capture_output=True)
 
 
+class TestFormatMovesPublishAcross(WaitingBase):
+    """S5: a build already in publish, written before the go-live checks, gains their table."""
+
+    def in_publish(self, deploy=True):
+        self.through_review()
+        if deploy:
+            self.deploys()
+        else:
+            self.patch("docs/project.md", "| publish | — |", "| publish | python3 |")
+        self.publish_phase()
+        start = self.read(PUBLISH).index("## Also in this commit")
+        end = self.read(PUBLISH).index("## Rolling back")
+        self.write(PUBLISH, self.read(PUBLISH)[:start] + self.read(PUBLISH)[end:])
+
+    def test_a_deploying_build_in_publish_gains_the_table(self):
+        self.in_publish()
+        code, text = self.run_cmd("format")
+        self.assertIn("added ## Also in this commit", text)
+        doc = self.read(PUBLISH)
+        self.assertIn("## Also in this commit\n\n| Build | Phase in the commit | Why it can go live "
+                      "| Agreed |\n|---|---|---|---|\n", doc)
+        self.assertLess(doc.index("## Also in this commit"), doc.index("## Rolling back"))
+        self.assertEqual(self.run_cmd("format")[1].strip(), "already in the current layout")
+
+    def test_a_distributing_build_is_left_alone(self):
+        self.in_publish(deploy=False)
+        self.run_cmd("format")
+        self.assertNotIn("Also in this commit", self.read(PUBLISH))
+
+    def test_a_finished_build_is_left_alone(self):
+        self.in_publish()
+        self.commit()
+        self.run_cmd("signoff")
+        self.run_cmd("format")
+        self.assertNotIn("Also in this commit", self.read(PUBLISH))
+
+
 if __name__ == "__main__":
     unittest.main()

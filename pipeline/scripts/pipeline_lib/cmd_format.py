@@ -12,7 +12,7 @@ Without it a finished build keeps the format it was written to, and the rules th
 import os
 import re
 
-from . import docs, layout, model, state
+from . import cmd_check, docs, layout, model, state
 
 PLACEHOLDER = "_Not recorded: added by pipeline format._"
 NUMBERING = re.compile(r"^\d+(\.\d+)*[a-z]?\.?\s+")
@@ -57,13 +57,23 @@ def _format_build(root, build, dry, upgrade, out):
             continue
         with open(path, encoding="utf-8") as fh:
             text = fh.read()
-        new, notes = restructure(text, docs.template("%s.md" % phase, {}))
+        new, notes = restructure(text, docs.template("%s.md" % phase, {}),
+                                 _brought_in(root, fm, phase))
         if notes:
             changed += _report(root, path, notes, out)
             if not dry:
                 with open(path, "w", encoding="utf-8") as fh:
                     fh.write(new)
     return changed
+
+
+def _brought_in(root, fm, phase):
+    """Optional sections a build still in progress takes on. A deployed build not yet live goes
+    live under the go-live precheck, so its publish document needs the table it reads."""
+    if (phase == "5-publish" and phase not in fm.get("signed_off", [])
+            and cmd_check.delivery(cmd_check.brief_facts(root)) == "deploy"):
+        return {"Also in this commit"}
+    return set()
 
 
 def _report(root, path, notes, out):
@@ -73,8 +83,9 @@ def _report(root, path, notes, out):
     return 1
 
 
-def restructure(text, template):
-    """The text in the template's layout, and a note per change. No change gives the text back."""
+def restructure(text, template, bring_in=()):
+    """The text in the template's layout, and a note per change. No change gives the text back.
+    An optional section named in bring_in is added as the template has it, prompts removed."""
     notes = []
     head, sections = _split(text.split("\n"), 2)
     _, wanted = _split(state.strip_comments(template).split("\n"), 2)
@@ -83,10 +94,11 @@ def restructure(text, template):
         _, subs = _split(section[1:], 3)
         children[_key(_title(section[0]))] = [_title(sub[0]) for sub in subs]
     order = [_title(s[0]) for s in wanted]
+    templated = {_key(_title(s[0])): s for s in wanted if _title(s[0]) in bring_in}
 
     sections = [_renamed(s, 2, notes) for s in sections]
     sections = [_children(s, children.get(_key(_title(s[0])), []), notes) for s in sections]
-    result = _arrange(sections, order, 2, notes)
+    result = _arrange(sections, order, 2, notes, templated)
     if not notes:
         return text, []
     return _join(head, result), notes
@@ -106,7 +118,7 @@ def _children(section, wanted, notes):
     return [section[0], ""] + _join_lines(intro, arranged)
 
 
-def _arrange(sections, order, level, notes):
+def _arrange(sections, order, level, notes, templated=None):
     """Known sections in template order; unknown ones stay after the known one they followed."""
     keys = [_key(t) for t in order]
     leading, groups = [], {}
@@ -125,6 +137,10 @@ def _arrange(sections, order, level, notes):
     for title, key in zip(order, keys):
         if key in groups:
             result.extend(groups[key])
+        elif key in (templated or {}):
+            lines = [templated[key][0], ""] + [l for l in templated[key][1:] if l.strip()]
+            result.append(lines + [""])
+            notes.append("added %s %s" % ("#" * level, title))
         elif title not in model.OPTIONAL_SECTIONS:
             result.append(["%s %s" % ("#" * level, title), "", PLACEHOLDER, ""])
             notes.append("added %s %s" % ("#" * level, title))
