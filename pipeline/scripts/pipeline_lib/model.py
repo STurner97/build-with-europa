@@ -47,7 +47,11 @@ HEADING_ALIASES = {"Slice plan": "Feature plan", "Slices": "Features",
                    "Distributable": "What was delivered", "Install test": "Delivery test",
                    "Withdrawing it": "Rolling back"}
 
-STATUSES = ["in-progress", "awaiting-signoff", "blocked", "signed-off", "abandoned"]
+# A build reviewed and merged, waiting in publish for the rest of its version to be ready. Valid
+# only in 5-publish; it is unfinished and carries no tags until the version is signed off.
+WAITING = "awaiting-version"
+
+STATUSES = ["in-progress", "awaiting-signoff", "blocked", "signed-off", WAITING, "abandoned"]
 SIZES = ["small", "standard"]
 
 REQUIRED_KEYS = ["build", "phase", "status", "size", "gate", "next", "updated"]

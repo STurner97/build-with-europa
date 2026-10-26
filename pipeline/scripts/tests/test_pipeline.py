@@ -1525,5 +1525,364 @@ class TestSuggest(Base):
         self.assertNotIn("subprocess", source)  # every git call goes through the allow-list
 
 
+def member(phase="5-publish", status="awaiting-version", version="2026-11-02", review=True):
+    """A build's front matter as the precheck reads it, without a repository."""
+    signed = ["1-requirements", "2-design", "3-development"] + (["4-review"] if review else [])
+    return {"phase": phase, "status": status, "version": version, "signed_off": signed}
+
+
+class TestPrecheckRules(unittest.TestCase):
+    """The go-live precheck on plain data: no git, no files (design: versions.py stays pure)."""
+
+    V = "2026-11-02"
+
+    def check(self, working, at_commit, text=""):
+        from pipeline_lib import versions
+        return versions.precheck(self.V, working, at_commit, text, "abc1234")
+
+    def test_a_ready_version_passes(self):
+        working = {"A": member(), "B": member()}
+        self.assertEqual(self.check(working, dict(working)), [])
+
+    def test_a_member_still_in_development_is_named(self):
+        working = {"A": member(), "B": member(phase="3-development", status="in-progress",
+                                              review=False)}
+        problems = self.check(working, {"A": working["A"]})
+        self.assertEqual([c for c, _ in problems if "B" in _], ["C28"])
+        self.assertTrue(any("3-development" in m for _, m in problems))
+
+    def test_a_waiting_member_not_in_the_commit_is_unmerged(self):
+        working = {"A": member(), "B": member()}
+        problems = self.check(working, {"A": working["A"]})
+        self.assertEqual(len(problems), 1)
+        self.assertEqual(problems[0][0], "C28")
+        self.assertIn("B is not in abc1234", problems[0][1])
+
+    def test_a_member_whose_review_is_unsigned_in_the_commit_is_refused(self):
+        working = {"A": member()}
+        problems = self.check(working, {"A": member(review=False)})
+        self.assertEqual(problems[0][0], "C28")
+        self.assertIn("4-review", problems[0][1])
+
+    def test_a_stray_build_in_the_commit_is_named(self):
+        stray = member(phase="3-development", status="in-progress", version="none", review=False)
+        working = {"A": member(), "S": stray}
+        problems = self.check(working, {"A": working["A"], "S": stray})
+        self.assertEqual([c for c, _ in problems], ["C29"])
+        self.assertIn("S is in abc1234", problems[0][1])
+
+    def test_a_stray_needs_a_reason_and_a_date(self):
+        stray = member(phase="3-development", status="in-progress", version="none", review=False)
+        working = {"A": member(), "S": stray}
+        at = {"A": working["A"], "S": stray}
+        table = "## Also in this commit\n\n| Build | Phase in the commit | Why it can go live | " \
+                "Agreed |\n|---|---|---|---|\n%s\n"
+        none = self.check(working, at, table % "")
+        self.assertIn("no row", none[0][1])
+        bare = self.check(working, at, table % "| S | 3-development |  | 2026-11-02 |")
+        self.assertIn("no reason", bare[0][1])
+        proposed = self.check(working, at, table % "| S | 3-development | behind a flag | proposed |")
+        self.assertIn("proposed", proposed[0][1])
+        agreed = self.check(working, at, table % "| S | 3-development | behind a flag | 2026-11-02 |")
+        self.assertEqual(agreed, [])
+
+    def test_finished_and_abandoned_builds_are_not_strays(self):
+        done = member(phase="5-publish", status="signed-off")
+        done["signed_off"] = ["1-requirements", "2-design", "3-development", "4-review",
+                              "5-publish"]
+        gone = member(phase="3-development", status="abandoned", version="none", review=False)
+        working = {"A": member(), "D": done, "G": gone}
+        self.assertEqual(self.check(working, dict(working)), [])
+
+    def test_another_versions_build_in_the_commit_is_a_stray(self):
+        other = member(version="2026-12-01")
+        working = {"A": member(), "O": other}
+        problems = self.check(working, dict(working))
+        self.assertEqual([c for c, _ in problems], ["C29"])
+
+
+class TestAcknowledgedRows(unittest.TestCase):
+    def test_reads_the_also_in_this_commit_table(self):
+        from pipeline_lib import versions
+        text = ("## Members\n\nx\n\n## Also in this commit\n\n<!-- note -->\n\n"
+                "| Build | Phase in the commit | Why it can go live | Agreed |\n|---|---|---|---|\n"
+                "| S1 | 3-development | behind a flag | 2026-11-02 |\n\n## Rolling back\n")
+        self.assertEqual(versions.acknowledged(text),
+                         {"S1": ("behind a flag", "2026-11-02")})
+
+
+class TestBuildsAt(Base):
+    """builds_at against real git, after each way a branch reaches main (research R1)."""
+
+    def state_file(self, name, signed):
+        os.makedirs("docs/development/%s" % name, exist_ok=True)
+        self.write("docs/development/%s/0-build.md" % name,
+                   "---\nbuild: %s\nphase: 5-publish\nstatus: awaiting-version\n"
+                   "signed_off: %s\nversion: 2026-11-02\n---\n" % (name, signed))
+
+    def git(self, *argv):
+        subprocess.run(["git"] + list(argv), check=True, capture_output=True)
+
+    def merged_by(self, style):
+        """Build B is developed on a branch and reaches main by merge, squash or rebase."""
+        self.write("seed.txt", "seed\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "base")
+        self.git("checkout", "-qb", "feature")
+        self.state_file("T261026.main.01.b", "1-requirements, 2-design, 3-development, 4-review")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "B reviewed")
+        self.git("checkout", "-q", "main")
+        self.write("other.txt", "main moves on\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "main moves on")
+        if style == "merge":
+            self.git("merge", "-q", "--no-ff", "feature", "-m", "merge B")
+        elif style == "squash":
+            self.git("merge", "-q", "--squash", "feature")
+            self.git("commit", "-qm", "B squashed")
+        else:
+            self.git("checkout", "-q", "feature")
+            self.git("rebase", "-q", "main")
+            self.git("checkout", "-q", "main")
+            self.git("merge", "-q", "--ff-only", "feature")
+        self.git("branch", "-qD", "feature") if style != "merge" else None
+
+    def found_after(self, style):
+        from pipeline_lib import gitread
+        self.merged_by(style)
+        found = gitread.builds_at(".", "main")
+        self.assertEqual(list(found), ["T261026.main.01.b"])
+        self.assertIn("4-review", found["T261026.main.01.b"]["signed_off"])
+
+    def test_found_after_a_merge_commit(self):
+        self.found_after("merge")
+
+    def test_found_after_a_squash_merge(self):
+        self.found_after("squash")
+
+    def test_found_after_a_rebase_merge(self):
+        self.found_after("rebase")
+
+    def test_a_build_not_yet_merged_is_not_in_the_commit(self):
+        from pipeline_lib import gitread
+        self.write("seed.txt", "seed\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "base")
+        self.git("checkout", "-qb", "feature")
+        self.state_file("T261026.main.01.b", "1-requirements")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "B")
+        self.git("checkout", "-q", "main")
+        self.assertEqual(gitread.builds_at(".", "main"), {})
+
+    def test_a_repository_without_builds_reads_as_empty(self):
+        from pipeline_lib import gitread
+        self.write("seed.txt", "seed\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "base")
+        self.assertEqual(gitread.builds_at(".", "HEAD"), {})
+
+    def test_show_and_ls_tree_are_read_only(self):
+        from pipeline_lib import gitread
+        self.assertIn("show", gitread.READ_ONLY)
+        self.assertIn("ls-tree", gitread.READ_ONLY)
+
+
+class TestVersionCommand(Base):
+    """`pipeline version`: members, the version document and the precheck, in a scratch repo."""
+
+    A = "T261026.main.01.alpha"
+    B = "T261026.main.02.beta"
+    S = "T261026.main.03.stray"
+    V = "2026-11-02"
+    DOC = "docs/development/versions/2026-11-02.md"
+
+    def git(self, *argv):
+        subprocess.run(["git"] + list(argv), check=True, capture_output=True)
+
+    def state_file(self, name, phase, status, signed, version):
+        os.makedirs("docs/development/%s" % name, exist_ok=True)
+        self.write("docs/development/%s/0-build.md" % name,
+                   "---\nbuild: %s\nphase: %s\nstatus: %s\nsigned_off: %s\nversion: %s\n"
+                   "---\n" % (name, phase, status, signed, version))
+
+    def squash_in(self, name, *state_args):
+        self.git("checkout", "-qb", "work")
+        self.state_file(name, *state_args)
+        self.git("add", "-A")
+        self.git("commit", "-qm", "work on %s" % name)
+        self.git("checkout", "-q", "main")
+        self.git("merge", "-q", "--squash", "work")
+        self.git("commit", "-qm", "squashed %s" % name)
+        self.git("branch", "-qD", "work")
+
+    def scenario(self):
+        """A squash-merged waiting member, an unmerged waiting member, a merged stray build."""
+        os.makedirs("docs")
+        self.write("docs/project.md", "| fact | value |\n|---|---|\n| main | main |\n"
+                   "| merge | squash |\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "base")
+        reviewed = "1-requirements, 2-design, 3-development, 4-review"
+        self.squash_in(self.A, "5-publish", "awaiting-version", reviewed, self.V)
+        self.squash_in(self.S, "3-development", "in-progress", "1-requirements, 2-design", "none")
+        self.state_file(self.B, "5-publish", "awaiting-version", reviewed, self.V)
+
+    def test_it_needs_a_version(self):
+        self.assertEqual(self.run_cmd("version")[0], 2)
+
+    def test_a_version_nobody_names_is_refused(self):
+        self.scenario()
+        code, text = self.run_cmd("version", "9.9")
+        self.assertEqual(code, 1)
+        self.assertIn("no unfinished build records version: 9.9", text)
+
+    def test_names_the_unmerged_member_and_the_stray_build(self):
+        self.scenario()
+        code, text = self.run_cmd("version", self.V)
+        self.assertEqual(code, 1)
+        self.assertIn("go-live commit:", text)
+        self.assertIn("tip of main", text)
+        self.assertIn("C28  %s is not in" % self.B, text)
+        self.assertIn("C29  %s is in" % self.S, text)
+        self.assertNotIn(self.A + " is not", text)
+
+    def test_creates_the_document_and_lists_every_member(self):
+        self.scenario()
+        self.run_cmd("version", self.V)
+        doc = self.read(self.DOC)
+        self.assertIn("# Version %s" % self.V, doc)
+        self.assertIn("[%s](../%s/0-build.md) — waiting" % (self.A, self.A), doc)
+        self.assertIn("[%s](../%s/0-build.md) — waiting" % (self.B, self.B), doc)
+
+    def test_a_clean_version_passes_once_the_stray_is_acknowledged(self):
+        self.scenario()
+        fm, body = state.read("docs/development/%s/0-build.md" % self.B)
+        fm["version"] = "2026-12-01"  # the member that slipped leaves the version (S3)
+        state.write("docs/development/%s/0-build.md" % self.B, fm, body)
+        self.run_cmd("version", self.V)
+        self.patch(self.DOC, "|---|---|---|---|\n",
+                   "|---|---|---|---|\n| %s | 3-development | behind a flag | 2026-11-02 |\n"
+                   % self.S)
+        code, text = self.run_cmd("version", self.V)
+        self.assertEqual(code, 0, text)
+        self.assertIn("precheck clean", text)
+
+    def test_rerunning_keeps_what_the_developer_wrote(self):
+        self.scenario()
+        self.run_cmd("version", self.V)
+        self.patch(self.DOC, "## Release notes\n", "## Release notes\n\nUsers can do the thing.\n")
+        self.run_cmd("version", self.V)
+        self.assertIn("Users can do the thing.", self.read(self.DOC))
+
+    def test_versions_folder_is_not_a_build(self):
+        self.scenario()
+        self.run_cmd("version", self.V)
+        self.assertNotIn("versions", layout.builds(layout.repo_root()))
+
+
+class TestWaiting(Base):
+    """A build reviewed and merged waits in publish for its version (M3), and is never finished."""
+
+    V = "2026-11-02"
+    SECOND = "%s.second" % ID2
+
+    def waiting(self, version=None):
+        self.through_review()
+        self.patch("docs/project.md", "| delivery | — |", "| delivery | deploy |")
+        self.patch("docs/project.md", "| publish | — |", "| publish | manual: go live by hand |")
+        self.publish_phase()
+        self.set(STATE, version=version or self.V, status="awaiting-version")
+
+    def set(self, path, **values):
+        fm, body = state.read(path)
+        fm.update(values)
+        state.write(path, fm, body)
+
+    def codes(self, build=BUILD):
+        from pipeline_lib import cmd_check
+        return [c for c, _ in cmd_check.validate(layout.repo_root(), build)]
+
+    def test_a_waiting_build_is_valid_in_publish(self):
+        self.waiting()
+        self.assertNotIn("C27", self.codes())
+        self.assertNotIn("C1", self.codes())
+
+    def test_c27_waiting_outside_publish(self):
+        self.through_development()
+        self.set(STATE, version=self.V, status="awaiting-version")
+        self.assertIn("C27", self.codes())
+
+    def test_c27_waiting_with_no_version(self):
+        self.waiting(version="none")
+        self.assertIn("C27", self.codes())
+
+    def test_c27_is_bookkeeping_so_the_hook_blocks_on_it(self):
+        from pipeline_lib import cmd_check
+        self.through_development()
+        self.set(STATE, version=self.V, status="awaiting-version")
+        self.assertIn("C27", [c for _, c, _ in cmd_check.gate(layout.repo_root(), "t")])
+
+    def test_the_gate_is_silent_on_a_waiting_build(self):
+        from pipeline_lib import cmd_check
+        self.waiting()
+        self.patch(REVIEW, "| Pass | — |", "| Pass | Reachable on the live site |")
+        self.assertIn("C25", self.codes())  # its live check is still to come
+        self.assertEqual(cmd_check.gate(layout.repo_root(), "t"), [])
+
+    def test_the_guess_passes_over_a_waiting_build(self):
+        self.waiting()
+        self.run_cmd("new", "second")
+        self.assertEqual(layout.current_build(layout.repo_root()), self.SECOND)
+        code, text = self.run_cmd("next", "carry on")
+        self.assertEqual(code, 0, text)
+        self.assertIn("next: carry on", self.read("docs/development/%s/0-build.md"
+                                                  % self.SECOND))
+
+    def test_a_lone_waiting_build_is_still_the_guess(self):
+        self.waiting()
+        self.assertEqual(layout.current_build(layout.repo_root()), BUILD)
+
+    def test_two_waiting_builds_still_ask_which(self):
+        self.waiting()
+        self.run_cmd("new", "second")
+        self.set("docs/development/%s/0-build.md" % self.SECOND, status="awaiting-version")
+        with self.assertRaises(layout.LayoutError):
+            layout.current_build(layout.repo_root())
+
+    def test_a_waiting_build_is_not_signed_off_alone(self):
+        self.waiting()
+        self.commit()
+        code, text = self.run_cmd("signoff", BUILD)
+        self.assertEqual(code, 1)
+        self.assertIn("pipeline signoff --version %s" % self.V, text)
+        self.assertNotIn("build/", subprocess.run(["git", "tag"], capture_output=True,
+                                                  text=True).stdout)
+
+    def test_a_shared_version_is_not_signed_off_by_one_member(self):
+        self.waiting()
+        self.set(STATE, status="in-progress")
+        self.run_cmd("new", "second")
+        self.set("docs/development/%s/0-build.md" % self.SECOND, version=self.V)
+        self.commit()
+        code, text = self.run_cmd("signoff", BUILD)
+        self.assertEqual(code, 1)
+        self.assertIn(self.SECOND, text)
+        self.assertIn("--version", text)
+
+    def test_status_shows_what_holds_a_version(self):
+        self.waiting()
+        self.run_cmd("new", "second")
+        self.set("docs/development/%s/0-build.md" % self.SECOND, version=self.V)
+        text = self.run_cmd("status")[1]
+        self.assertIn("version %s: 1 of 2 waiting" % self.V, text)
+        self.assertIn("%s in 1-requirements (in-progress)" % self.SECOND, text)
+
+    def test_a_waiting_build_is_not_finished_for_candidates(self):
+        self.waiting()
+        self.assertIn("no finished build", self.run_cmd("candidates")[1])
+
+
 if __name__ == "__main__":
     unittest.main()

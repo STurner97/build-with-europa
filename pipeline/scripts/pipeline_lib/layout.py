@@ -52,6 +52,10 @@ def versions_path(root):
     return os.path.join(dev_root(root), "VERSIONS.md")
 
 
+def version_path(root, version):
+    return os.path.join(dev_root(root), "versions", "%s.md" % version)
+
+
 def build_dir(root, build):
     return os.path.join(dev_root(root), build)
 
@@ -81,6 +85,18 @@ def current_user(root):
     return found.stdout.strip().replace(",", " ")
 
 
+def states(root):
+    """{build: front matter} for every readable state file in the working tree, oldest first."""
+    from . import state
+    found = {}
+    for build in builds(root):
+        try:
+            found[build] = state.read(state_path(root, build))[0]
+        except (OSError, state.StateError):
+            continue
+    return found
+
+
 def has_builds(root):
     """The hook's cheap test. No builds means pipeline is not in play here."""
     return bool(builds(root))
@@ -97,7 +113,7 @@ def current_build(root, start=None):
             return name
 
     from . import model, state
-    live, mine = [], []
+    live, mine, waiting = [], [], set()
     me = current_user(root)
     for build in builds(root):
         try:
@@ -109,12 +125,15 @@ def current_build(root, start=None):
         finished = all(p in fm.get("signed_off", []) for p in model.PHASES)
         if not finished and fm.get("status") != "abandoned":
             live.append(build)
+            if fm.get("status") == model.WAITING:
+                waiting.add(build)
             if me and fm.get("owner") == me:
                 mine.append(build)
-    if len(live) == 1:
-        return live[0]
-    if len(mine) == 1:
-        return mine[0]
+    # a build waiting for its version is not being worked on, so it gives way to one that is
+    for pool in (live, mine, [b for b in live if b not in waiting],
+                 [b for b in mine if b not in waiting]):
+        if len(pool) == 1:
+            return pool[0]
     if not live:
         done = builds(root)
         if done:

@@ -10,7 +10,7 @@ import sys
 
 from . import (cmd_abandon, cmd_candidates, cmd_check, cmd_evidence, cmd_format, cmd_hook, cmd_id,
                cmd_index, cmd_new, cmd_next, cmd_phase, cmd_project, cmd_signoff, cmd_status,
-               cmd_suggest, layout, state)
+               cmd_suggest, cmd_version, layout, state)
 
 COMMANDS = {
     "new": (cmd_new, "scaffold a build, before anything else happens"),
@@ -27,6 +27,7 @@ COMMANDS = {
     "index": (cmd_index, "regenerate the development index and navigation headers"),
     "project": (cmd_project, "read a fact from the project's own documentation"),
     "suggest": (cmd_suggest, "suggest the files and message for a commit; never makes one"),
+    "version": (cmd_version, "the builds that go live together, and whether they are ready"),
     "hook": (cmd_hook, "install or remove the sign-off gate"),
 }
 

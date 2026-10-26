@@ -2,7 +2,7 @@
 
 import os
 
-from . import layout, model, state
+from . import layout, model, state, versions
 
 
 def run(args, out):
@@ -37,10 +37,32 @@ def run(args, out):
     out.say("  ".join(h.ljust(widths[i]) for i, h in enumerate(header)).rstrip())
     for row in rows:
         out.say("  ".join(c.ljust(widths[i]) for i, c in enumerate(row)).rstrip())
+    for line in _versions(root, all_builds):
+        out.say(line)
     for build in behind:
         out.say("note: %s is written to an older format than %s; to take on the current rules: "
                 "pipeline format %s --upgrade" % (build, model.FORMAT, build))
     return 0
+
+
+def _versions(root, all_builds):
+    """One line per version with a member waiting: how many are, and what holds the rest."""
+    builds = {b: _safe_read(root, b)[0] for b in all_builds}
+    named = []
+    for fm in builds.values():
+        version = (fm.get("version") or "").strip()
+        if versions.is_waiting(fm) and version not in named:
+            named.append(version)
+    lines = []
+    for version in named:
+        names = versions.members(builds, version)
+        held = [b for b in names if not versions.is_waiting(builds[b])]
+        line = "version %s: %d of %d waiting" % (version, len(names) - len(held), len(names))
+        if held:
+            line += "; held by %s" % ", ".join("%s %s" % (b, versions.readiness(builds[b]))
+                                               for b in held)
+        lines.append(line)
+    return lines
 
 
 def _detail(root, build, out):

@@ -95,6 +95,7 @@ def validate(root, build):
     problems += _front_matter(fm, build)
     problems += _dates(fm)
     problems += _signoff_consistency(fm)
+    problems += _waiting(fm)
     small = fm.get("size") == "small"
     if not small:
         problems += _documents_exist(root, build, fm)
@@ -171,6 +172,22 @@ def _signoff_consistency(fm):
         problems.append(("C5", "in %s but %s never signed off" % (phase, ", ".join(missing))))
     if fm.get("status") == "signed-off" and phase not in signed:
         problems.append(("C5", "status is signed-off but %s is not in signed_off" % phase))
+    return problems
+
+
+def _waiting(fm):
+    """C27: a build waits for its version only in publish, reviewed, with a version to wait for."""
+    if fm.get("status") != model.WAITING:
+        return []
+    problems = []
+    if fm.get("phase") != "5-publish":
+        problems.append(("C27", "%s is only for a build in 5-publish; this one is in %s"
+                                % (model.WAITING, fm.get("phase"))))
+    if (fm.get("version") or "").strip() in ("", model.NO_VERSION):
+        problems.append(("C27", "%s needs a version to wait for; version is %r"
+                                % (model.WAITING, fm.get("version", ""))))
+    if "4-review" not in fm.get("signed_off", []):
+        problems.append(("C27", "%s, but 4-review is not signed off" % model.WAITING))
     return problems
 
 
@@ -697,8 +714,9 @@ def gate(root, me):
                 p in fm.get("signed_off", []) for p in model.PHASES):
             continue
         problems = [(c, m) for c, m in validate(root, build) if c not in MACHINE_ONLY]
-        if fm.get("status") in ("in-progress", "blocked"):
-            # mid-phase: an unfinished document is not a gate crossed
+        if fm.get("status") in ("in-progress", "blocked", model.WAITING):
+            # mid-phase: an unfinished document is not a gate crossed, and a waiting build's live
+            # check is still to come
             problems = bookkeeping_only(problems)
         blocking += [(build, code, message) for code, message in problems]
     return blocking

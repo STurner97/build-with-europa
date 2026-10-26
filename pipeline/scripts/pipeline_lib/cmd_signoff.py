@@ -6,7 +6,7 @@ structural instead of aspirational.
 
 import subprocess
 
-from . import cmd_check, cmd_index, cmd_new, cmd_suggest, layout, model, state
+from . import cmd_check, cmd_index, cmd_new, cmd_suggest, layout, model, state, versions
 
 
 def run(args, out):
@@ -28,6 +28,11 @@ def run(args, out):
     if fm.get("status") == "blocked":
         out.fail("build is blocked on %s; resolve it before signing off"
                  % (", ".join(fm.get("blocked_on", [])) or "an unrecorded question"))
+        return 1
+
+    shared = _shares_a_version(root, build, fm) if phase == "5-publish" else ""
+    if shared:
+        out.fail(shared)
         return 1
 
     problems = cmd_check.validate(root, build)
@@ -115,6 +120,21 @@ def run(args, out):
     state.write(path, fm, body)
     cmd_index.run([], cmd_new._quiet(out))  # status changed, so navigation is now stale
     return 0
+
+
+def _shares_a_version(root, build, fm):
+    """Why this build's publish is not its own to sign off, or empty. A member signing off alone
+    would tag the version before the rest of it went live."""
+    version = (fm.get("version") or "").strip()
+    if not version or version == model.NO_VERSION:
+        return ""
+    others = [b for b in versions.members(layout.states(root), version) if b != build]
+    if fm.get("status") != model.WAITING and not others:
+        return ""
+    why = ("%s is waiting for version %s" % (build, version) if not others else
+           "version %s is shared with %s" % (version, ", ".join(others)))
+    return ("%s, so it goes live and is signed off with the whole version: "
+            "pipeline signoff --version %s" % (why, version))
 
 
 def _flag(args, name):

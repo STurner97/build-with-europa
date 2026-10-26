@@ -5,9 +5,12 @@ Pipeline suggests commits; the developer makes them. The allow-list, and a test 
 get past it, are what keep that true.
 """
 
+import os
 import subprocess
 
-READ_ONLY = ("status", "log", "diff", "rev-parse")
+from . import build_id, layout, state
+
+READ_ONLY = ("status", "log", "diff", "rev-parse", "show", "ls-tree")
 
 
 class NotReadOnly(Exception):
@@ -26,3 +29,23 @@ def read(root, *argv, tolerate_failure=False):
             return ""
         raise subprocess.CalledProcessError(found.returncode, argv, found.stdout, found.stderr)
     return found.stdout
+
+
+def builds_at(root, commit):
+    """{build: front matter} for every build whose state file is in `commit`.
+
+    Reads the commit's own tree, so it answers "is this build's code on that branch" the same way
+    after a merge, a squash or a rebase: ancestry and branch names do not survive the last two.
+    """
+    prefix = os.path.relpath(layout.dev_root(root), root).replace(os.sep, "/") + "/"
+    listed = read(root, "ls-tree", "--name-only", commit, prefix, tolerate_failure=True)
+    found = {}
+    for entry in listed.split("\n"):
+        name = entry[len(prefix):] if entry.startswith(prefix) else ""
+        if not build_id.is_build(name):
+            continue
+        where = os.path.relpath(layout.state_path(root, name), root).replace(os.sep, "/")
+        text = read(root, "show", "%s:%s" % (commit, where), tolerate_failure=True)
+        if text:
+            found[name] = state.parse(text)[0]
+    return found

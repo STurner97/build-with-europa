@@ -35,6 +35,7 @@ STATUS_WORDS = {
     "awaiting-signoff": "awaiting sign-off",
     "blocked": "blocked",
     "signed-off": "signed off",
+    "awaiting-version": "waiting for its version",
     "abandoned": "abandoned",
 }
 
