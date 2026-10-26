@@ -43,7 +43,7 @@ every build separately or works around the publish gate, and loses the live-chec
 |---|---|---|---|
 | M1 | Several builds can record the same `version:`. `check` refuses a version only once it has gone live (is tagged), not while its member builds are still being built | Two builds in a test repo share a version; `check` passes on both until the version is tagged, then refuses a third build that names it | 2026-10-26 |
 | M2 | A project that deploys can name its versions with the scheme in its `VERSIONS.md` (for example a date), and a version there means "the builds that go live together" | A deploy-project test build records a dated version and passes `check`; `reference/versioning.md` describes the deploy meaning | 2026-10-26 |
-| M3 | A build whose review is signed off and whose branch is merged can wait in publish for its version, with a distinct status. `status`, `next`, `candidates` and the hook show it as unfinished and waiting, never as finished | `pipeline status` in a test repo shows a waiting build distinctly; the hook does not block on it; the build has no tags | 2026-10-26 |
+| M3 | A build whose review is signed off can wait, merged or not, in publish for its version, with a distinct status. `status`, `next`, `candidates` and the hook show it as unfinished and waiting, never as finished (amended 2026-10-26) | `pipeline status` in a test repo shows a waiting build distinctly; the hook does not block on it; the build has no tags | 2026-10-26 |
 | M4 | Publish runs once per version: one go-live checklist combining every member build's configuration steps, data steps and rollbacks in order, and one go-live by the developer | The developer reads the combined checklist for a two-build test version and confirms both builds' steps and rollbacks are there, in order | 2026-10-26 |
 | M5 | The live check has a row for every requirement each member build owes to publish, each with a real result. C25 still holds for every member build | `check` refuses the version's sign-off while any member's owed requirement has no row or no result | 2026-10-26 |
 | M6 | One sign-off completes every member build of the version and tags each `build/<id>.<slug>` and `v<version>` on the commit that went live | After the sign-off in a test repo, every member's state file shows all five phases signed off, and every tag points at the go-live commit | 2026-10-26 |
@@ -62,6 +62,7 @@ every build separately or works around the publish gate, and loses the live-chec
 | S3 | A build that slips can leave its version by changing its `version:`, and the remaining members go live without it | In a test repo, one member moves to a later version and the first version publishes without it | 2026-10-26 |
 | S4 | The same mechanism serves projects that distribute, so several builds can go out in one alpha or beta | A distribute-project test version with two members publishes and tags both | 2026-10-26 |
 | S5 | `pipeline format` adds the *Also in this commit* section to a build already in publish in a project that deploys, so it goes live under the new checks (added 2026-10-26) | `pipeline format` on a deploy-project test build in publish adds the section; a finished build and a distributing build are left alone | 2026-10-26 |
+| S6 | `pipeline version <old> --rename <new>` renames a version before it goes live: every member's `version:`, the version document and the links to it, so a version can carry a working name until its go-live date is known. In a project that deploys, the sign-off refuses a version not named by a date unless the developer passes `--keep-name` (amended 2026-10-26) | In a test repo a two-member version is renamed: both members, the document and a member's link follow; a name already in use or tagged is refused; signing off under a working name is refused with the rename command | proposed |
 
 ### Could have
 
@@ -119,3 +120,13 @@ every build separately or works around the publish gate, and loses the live-chec
   already waiting in publish onto the new flow", destination "Dropped: they publish alone, as
   today".
 - **2026-10-26** — developer agreed S5 as a Should.
+- **2026-10-26** — M3 no longer requires the branch merged before waiting, from testing on
+  Jupiter: builds on one branch merge to `main` together, and M7's precheck checks the merge at
+  go-live. M3 was "A build whose review is signed off and whose branch is merged can wait in
+  publish for its version". Developer agreed the change; wording to re-agree.
+- **2026-10-26** — S6 added, from testing on Jupiter: a go-live date is too flexible to name a
+  version in advance, so a version carries a working name and is renamed to the date at go-live.
+- **2026-10-26** — developer re-agreed M3 and agreed S6.
+- **2026-10-26** — S6 gains the date guard, from development feedback: a forgotten rename would
+  tag the working name and use it up. S6 was the same without its last sentence, accepted by the
+  same test without the refused sign-off.

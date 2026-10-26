@@ -45,3 +45,9 @@ or work around the publish gate. See [1-requirements.md](1-requirements.md).
 - Work in the worktree, never in `~/.claude/skills`: that checkout is live for every session.
 - Test the dispatcher from the worktree's own `pipeline/scripts/`; the `pipeline` script under
   `~/.claude/skills` is the live copy on `main`.
+- **After publish, in Jupiter:** SLT oversight joins version `teacher-dashboard` (developer's
+  decision, 2026-10-26; undone until then because the old hook rejects the status). Set its
+  `version: teacher-dashboard` and `status: awaiting-version`; add a dated line to its state
+  file; point its `5-publish.md` Version table at `../versions/teacher-dashboard.md`; run
+  `pipeline version teacher-dashboard`. Rewrite the scheme in Jupiter's `VERSIONS.md` to the
+  deploy scheme in `reference/versioning.md`.
