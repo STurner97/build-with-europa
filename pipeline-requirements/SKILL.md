@@ -1,36 +1,43 @@
 ---
 name: pipeline-requirements
-description: Phase 1 of a pipeline build — turn part of a version's scope into an agreed, bounded build. Use when a developer describes something they want built and the scope is not yet written down: "I want to build", "I have an idea", "can we add", "it should be able to", or when a build's state file reads phase 1-requirements. Produces a numbered MoSCoW requirement list, the problem context behind it, an explicit Won't-have list, the research topics the design phase needs, and the version's scope kept up to date. Use before any design or code.
+description: Phase 1 of the pipeline workflow — turn an idea into an agreed, bounded scope. Use when a developer describes something they want built and the scope is not yet written down: "I want to build", "I have an idea", "can we add", "it should be able to", or when a build's state file reads phase 1-requirements. Produces a numbered MoSCoW requirement list, the problem context behind it, an explicit Won't-have list, and the research topics the design phase needs. Use before any design or code.
 model: opus
 ---
 
 # Phase 1 — Requirements
 
-**Load the `pipeline` skill first if you have not.** Then `pipeline status`. No version on this
-branch: `/pipeline-version` first.
+**Load the `pipeline` skill first if you have not.** Then:
 
-No build open for this work: agree a **build name** with the developer (lowercase words joined
-by hyphens; suggest one, they choose), then `pipeline new <build-name> --title "…"`. It creates
-the build's state file and `1-requirements.md`; link both.
+```
+~/.claude/skills/pipeline/scripts/pipeline status
+```
 
-A fresh session reads `version.md`, the build's `0-build.md`, then `docs/project.md`. From earlier
-builds in the version, only the *Next steps* of the latest `4-review.md`.
+If no build exists for this idea, ask the developer whether it is `small` or `standard` (see the
+size gate), then `pipeline new <slug> --title "…"` and `pipeline phase 1-requirements`.
 
-## Start from the version's scope
+A fresh session reads the state file, then `docs/project.md`, then whatever the candidates below
+point at. Nothing else from earlier builds unless a candidate needs it.
 
-`version.md`'s *Scope* lists the features this version is meant to deliver, and the previous
-build's *Next steps* says what it recommends next. Together with the developer's own ideas, these
-are the **candidates**. Put them to the developer as a list, each with a suggested priority and
-the reason. Rows this build takes get their scope *Status* set to this build (`02-insights`).
+## Start from the candidates
+
+```
+~/.claude/skills/pipeline/scripts/pipeline candidates
+```
+
+This quotes what the last finished build left behind: the Won't-have rows still waiting for a
+build, the review issues sent to a new build, and the review's next steps. Together with the
+developer's own ideas, these are the **candidates**. Put them to the developer as a list, each
+with a suggested priority (Must, Should, Could, or Won't with a destination) and the reason.
 
 **Every candidate needs the developer's explicit yes before it becomes a requirement.** Suggest;
-never assume. Where a candidate can be read two ways, write both readings and ask. A **fix** —
-a defect against behaviour already agreed — may go in without a vote, marked `fix` in Agreed.
+never assume. Where a candidate can be read two ways, write both readings out and ask which is
+meant, because an agent's reading built and tested is how real data gets lost. A candidate the
+developer turns down goes into the Won't-have list as Dropped or with its new destination, so
+the next build's `candidates` does not offer it again.
 
-**Feed the scope back.** Anything agreed for this version but not this build goes into the
-version's *Scope* as a new row, `planned`, for a later build. Anything not for this version at
-all goes into this build's Won't-have list with its destination (a later version, or dropped).
-That is how the scope of a version grows as builds are scoped, since nobody knows it up front.
+The one exception is a **fix**: a defect against behaviour already agreed in an earlier build.
+It may go in without a vote, marked `fix` in the Agreed column, and the developer still sees it
+in the list.
 
 ## This is a conversation, not a form
 
@@ -99,9 +106,17 @@ A requirements list where everything is a Must is a list that has not been prior
 
 ## The gate
 
-Set `status: awaiting-signoff`, run `pipeline check`, fix what it reports, and put the gate to the
-developer as `pipeline-signoff` describes: the 🚦 banner, then the MoSCoW list — **including the
-Won't-have list, read aloud, because that is the part people skip** — and the scope rows you
-added to the version, linked. No commit is needed here; the build is committed at review.
+```
+~/.claude/skills/pipeline/scripts/pipeline check
+```
 
-**Do not begin design until they agree.** Then `pipeline signoff`, and pass on its ✅ banner.
+Fix what it reports, run `pipeline suggest` and give the developer the commit for the documents
+(with `<what changed>` filled in), then set `status: awaiting-signoff`, put the MoSCoW list in front of the
+developer — **including the Won't-have list, read aloud, because that is the part people skip** —
+and ask them to agree it.
+
+**Do not begin design until they have.** When they do:
+
+```
+~/.claude/skills/pipeline/scripts/pipeline signoff
+```

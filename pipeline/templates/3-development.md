@@ -24,10 +24,9 @@
 | Feature | Requirements | Status |
 |---|---|---|
 
-## User acceptance testing — requirement by requirement
+## Acceptance — requirement by requirement
 
-<!-- The developer accepts each feature by running it: user acceptance testing (UAT). The build
-     is accepted against this table, so it grows during the cycles, not at the end.
+<!-- The build is accepted against this table, so it grows during the cycles, not at the end.
      Every Must needs a real verdict before sign-off; check fails on blanks and "not yet run".
      Shoulds and Coulds belong here too when built. Demonstrated by: the command, screen or test
      that shows it. -->

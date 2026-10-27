@@ -1,37 +1,32 @@
 """Tests for the dispatcher. Run: python3 -m unittest discover -s scripts/tests
 
-Each test builds a throwaway git repo, so nothing here touches a real project. The repo has a
-`main` branch that goes live, and the work happens on a branch `feat`, as it does in a team.
+Each test builds a throwaway git repo, so nothing here touches a real project.
 """
 
+import datetime
 import io
-import json
 import os
 import subprocess
 import sys
 import tempfile
 import unittest
 
-HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
-from pipeline_lib import cli, cmd_check, gitread, layout, model, state, versions  # noqa: E402
+from pipeline_lib import build_id, cli, layout, state  # noqa: E402
 
-V = "feat"
-BUILD = "feat/01-thing"
-B = "docs/development/feat/01-thing"
-VERSION = "docs/development/feat/version.md"
-STATE = B + "/0-build.md"
-REQS = B + "/1-requirements.md"
-DESIGN = B + "/2-design.md"
-DEV = B + "/3-development.md"
-REVIEW = B + "/4-review.md"
-GATE_SCRIPT = os.path.join(os.path.dirname(HERE), "hooks", "gate.py")
-
-
-def git(*argv):
-    return subprocess.run(["git"] + list(argv), capture_output=True, text=True,
-                          check=True).stdout.strip()
+# Base.setUp makes the user "t" on branch main, so the first build of the day is T<YYMMDD>.main.01
+TODAY = datetime.date.today().strftime("%y%m%d")
+ID = "T%s.main.01" % TODAY
+ID2 = "T%s.main.02" % TODAY
+BUILD = ID + ".thing"
+REQS = "docs/development/%s/1-requirements.md" % BUILD
+DESIGN = "docs/development/%s/2-design.md" % BUILD
+DEV = "docs/development/%s/3-development.md" % BUILD
+REVIEW = "docs/development/%s/4-review.md" % BUILD
+PUBLISH = "docs/development/%s/5-publish.md" % BUILD
+STATE = "docs/development/%s/0-build.md" % BUILD
+VERSIONS = "docs/development/VERSIONS.md"
 
 
 class Base(unittest.TestCase):
@@ -40,14 +35,9 @@ class Base(unittest.TestCase):
         self.addCleanup(self._cleanup)
         self.prev = os.getcwd()
         os.chdir(self.tmp)
-        git("init", "-q", "-b", "main", ".")
+        subprocess.run(["git", "init", "-q", "-b", "main", "."], check=True)
         for key, value in (("user.email", "t@t"), ("user.name", "t")):
-            git("config", key, value)
-        os.makedirs("docs", exist_ok=True)
-        self.write("docs/project.md", "# P\n\n| Fact | Value |\n|---|---|\n| test | python3 |\n"
-                   "| delivery | deploy |\n| main | main |\n| merge | merge |\n")
-        self.commit("start")
-        git("switch", "-q", "-c", "feat")
+            subprocess.run(["git", "config", key, value], check=True)
 
     def _cleanup(self):
         os.chdir(self.prev)
@@ -59,946 +49,1480 @@ class Base(unittest.TestCase):
         code = cli.main(list(argv), cli.Out(out, err))
         return code, out.getvalue() + err.getvalue()
 
-    def ok(self, *argv):
-        code, text = self.run_cmd(*argv)
-        self.assertEqual(code, 0, "pipeline %s:\n%s" % (" ".join(argv), text))
-        return text
-
     def read(self, path):
         with open(path, encoding="utf-8") as fh:
             return fh.read()
 
     def write(self, path, text):
-        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(text)
 
     def patch(self, path, old, new):
-        text = self.read(path)
-        self.assertIn(old, text, "patch target missing in %s" % path)
-        self.write(path, text.replace(old, new, 1))
+        self.write(path, self.read(path).replace(old, new))
 
-    def set(self, path, **values):
-        fm, body = state.read(path)
-        fm.update(values)
-        state.write(path, fm, body)
-
-    def commit(self, message="wip"):
-        git("add", "-A")
-        subprocess.run(["git", "commit", "-qm", message, "--allow-empty"], check=True)
-
-    def head(self):
-        return git("rev-parse", "HEAD")
+    def good_requirements(self):
+        self.patch(REQS, "| M1 |  |  | proposed |", "| M1 | Do the thing | `make demo` | 2026-10-08 |")
+        self.patch(REQS, "| # | Deferred | Where it goes |\n|---|---|---|",
+                   "| # | Deferred | Where it goes |\n|---|---|---|\n| W1 | Other thing | Build 02 |")
 
     def log(self, path):
-        """An edit-log entry, which every document needs before sign-off (C19)."""
+        """An edit-log entry, which every phase document needs before sign-off (C19)."""
         self.patch(path, "## Edit log\n", "## Edit log\n\n- **2026-10-08** — written\n")
 
-    # ---- a build, phase by phase
+    def good_brief(self):
+        self.patch("docs/project.md", "| test | — |", "| test | python3 |")
 
-    def start(self, name="thing"):
-        self.ok("version", "new", V)
-        self.ok("new", name)
-
-    def good_requirements(self, path=REQS):
-        self.patch(path, "| M1 |  |  | proposed |",
-                   "| M1 | Do the thing | `make demo` | 2026-10-08 |")
-        self.patch(path, "| # | Deferred | Where it goes |\n|---|---|---|",
-                   "| # | Deferred | Where it goes |\n|---|---|---|\n| W1 | Other | Build 02 |")
+    def start(self, *extra):
+        self.run_cmd("new", "thing", *extra)
+        self.good_brief()
 
     def through_requirements(self):
         self.start()
-        self.ok("phase", "1-requirements")
+        self.run_cmd("phase", "1-requirements")
         self.good_requirements()
         self.log(REQS)
-        return self.ok("signoff")
+        return self.run_cmd("signoff")
+
+    def plan_version(self, version="none", stage=""):
+        """Record the version design plans, as the design phase does (C23)."""
+        fm, body = state.read(STATE)
+        fm["version"] = version
+        if stage:
+            fm["stage"] = stage
+        state.write(STATE, fm, body)
 
     def through_design(self):
         self.through_requirements()
-        self.ok("phase", "2-design")
+        self.run_cmd("phase", "2-design")
+        self.plan_version()
         self.patch(DESIGN, "| # | Satisfied by |\n|---|---|",
                    "| # | Satisfied by |\n|---|---|\n| M1 | The thing doer |")
-        self.ok("evidence", "echo proof")
+        self.run_cmd("evidence", "echo proof")
         self.log(DESIGN)
-        return self.ok("signoff")
+        return self.run_cmd("signoff")
 
-    def accept(self, rid="M1", verdict="Pass", path=DEV):
-        self.patch(path, "| # | Requirement | Demonstrated by | Verdict |\n|---|---|---|---|",
+    def accept(self, rid="M1", verdict="Pass"):
+        """Record an acceptance verdict, as the development cycle does."""
+        self.patch(DEV, "| # | Requirement | Demonstrated by | Verdict |\n|---|---|---|---|",
                    "| # | Requirement | Demonstrated by | Verdict |\n|---|---|---|---|\n"
                    "| %s | Do the thing | `make demo` | %s |" % (rid, verdict))
 
     def through_development(self):
         self.through_design()
-        self.ok("phase", "3-development")
+        self.run_cmd("phase", "3-development")
         self.accept()
         self.log(DEV)
-        return self.ok("signoff")
+        self.commit()
+        return self.run_cmd("signoff")
 
-    def review(self, owed="—", verdict="Pass"):
-        self.ok("phase", "4-review")
-        header = ("| # | Requirement | At development | Now | Owed to go-live |\n"
+    def review(self, acceptance=True, next_steps=True, verdict="Pass", met="Pass", owed="—"):
+        self.run_cmd("phase", "4-review")
+        header = ("| # | Requirement | At development | Now | Owed to publish |\n"
                   "|---|---|---|---|---|")
-        self.patch(REVIEW, header, header + "\n| M1 | Do the thing | Pass | Pass | %s |" % owed)
-        self.patch(REVIEW, "| # | Check | How | Result |\n|---|---|---|---|",
-                   "| # | Check | How | Result |\n|---|---|---|---|\n"
-                   "| F1 | It still starts | `make demo` | %s |" % verdict)
-        self.patch(REVIEW, "## Next steps\n", "## Next steps\n\n- Publish the version.\n")
+        if met is not None:
+            self.patch(REVIEW, header, header + "\n| M1 | Do the thing | Pass | %s | %s |"
+                       % (met, owed))
+        if acceptance:
+            self.patch(REVIEW, "| # | Check | How | Result |\n|---|---|---|---|",
+                       "| # | Check | How | Result |\n|---|---|---|---|\n"
+                       "| F1 | It still starts | `make demo` | %s |" % verdict)
+        if next_steps:
+            self.patch(REVIEW, "## Next steps\n", "## Next steps\n\n- Build 02: the next thing.\n")
         self.log(REVIEW)
 
-    def through_review(self, owed="—"):
+    def through_review(self):
         self.through_development()
-        self.review(owed)
+        self.review()
         self.commit()
-        return self.ok("signoff")
+        return self.run_cmd("signoff")
 
-    # ---- the version
+    def publish_phase(self):
+        self.run_cmd("phase", "5-publish")
+        self.log(PUBLISH)
 
-    def prepare_publish(self, live_rows="| 01/M1 | Do the thing live | open the page | "
-                                        "waits for go-live |"):
-        self.ok("phase", "publish")
-        self.patch(VERSION, "| # | Feature | Status |\n|---|---|---|",
-                   "| # | Feature | Status |\n|---|---|---|\n| V1 | The thing | done |")
-        self.patch(VERSION, "## Go-live checklist\n", "## Go-live checklist\n\n1. Merge.\n")
-        self.patch(VERSION, "## Release notes\n", "## Release notes\n\nYou can do the thing.\n")
-        self.patch(VERSION, "## Rolling back\n", "## Rolling back\n\nRedeploy the last commit.\n")
-        self.patch(VERSION, "| # | Check | What to do and look for | Result |\n|---|---|---|---|",
-                   "| # | Check | What to do and look for | Result |\n|---|---|---|---|\n"
-                   + live_rows)
-        self.log(VERSION)
+    def head(self):
+        return subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True,
+                              text=True, check=True).stdout.strip()
 
-    def approve(self):
-        self.through_review(owed="live page")
-        self.prepare_publish()
-        self.commit()
-        return self.ok("signoff", V)
+    def commit(self):
+        subprocess.run(["git", "add", "-A"], check=True)
+        subprocess.run(["git", "commit", "-qm", "wip"], check=True)
 
-    def merge_approval(self):
-        """The developer commits the approval and merges that commit into main."""
-        self.commit("approval")
-        target = self.head()
-        git("switch", "-q", "main")
-        git("merge", "-q", "--no-ff", "-m", "merge feat", target)
-        merged = self.head()
-        git("switch", "-q", "feat")
-        return target, merged
-
-    def record_live(self):
-        self.patch(VERSION, "| waits for go-live |", "| Pass |")
-        self.patch(VERSION, "## What went live\n",
-                   "## What went live\n\nmain at the merge, by the developer.\n")
-
-
-# ======================================================================== versions
-
-class TestVersionNew(Base):
-    def test_creates_the_version_on_this_branch(self):
-        text = self.ok("version", "new", V)
-        fm, _ = state.read(VERSION)
-        self.assertEqual((fm["version"], fm["branch"], fm["type"], fm["step"]),
-                         (V, "feat", "standard", "build"))
-        self.assertIn("created %s" % VERSION, text)
-        self.assertIn("/pipeline-requirements", text)
-
-    def test_one_in_progress_version_per_branch(self):
-        self.ok("version", "new", V)
-        code, text = self.run_cmd("version", "new", "another")
-        self.assertEqual(code, 1)
-        self.assertIn("C27", text)
-
-    def test_an_approved_version_makes_room_for_the_next(self):
-        self.approve()
-        self.commit()
-        self.ok("version", "new", "feat-two")
-        self.assertEqual(layout.open_versions(layout.repo_root(), "feat"), ["feat-two"])
-
-    def test_a_name_used_on_another_branch_is_refused(self):
-        git("switch", "-q", "-c", "other")
-        self.ok("version", "new", "shared-name")
-        self.commit()
-        git("switch", "-q", "feat")
-        code, text = self.run_cmd("version", "new", "shared-name")
-        self.assertEqual(code, 1)
-        self.assertIn("branch other already has", text)
-
-    def test_a_tagged_name_is_refused(self):
-        git("tag", "vold")
-        code, text = self.run_cmd("version", "new", "old")
-        self.assertEqual(code, 1)
-        self.assertIn("already tagged", text)
-
-    def test_names_are_lowercase_hyphenated(self):
-        self.assertEqual(self.run_cmd("version", "new", "Bad_Name")[0], 1)
-
-    def test_small_version_uses_its_own_template(self):
-        self.ok("version", "new", V, "--small")
-        fm, body = state.read(VERSION)
-        self.assertEqual(fm["type"], "small")
-        self.assertIn("## User acceptance testing", body)
-
-
-class TestVersionRename(Base):
-    def test_moves_the_folder_and_keeps_the_builds(self):
-        self.start()
-        text = self.ok("version", "rename", "college-insights")
-        self.assertIn("renamed version feat -> college-insights", text)
-        path = "docs/development/college-insights/version.md"
-        self.assertEqual(state.read(path)[0]["version"], "college-insights")
-        self.assertIn("# Version college-insights", self.read(path))
-        self.assertTrue(os.path.exists("docs/development/college-insights/01-thing/0-build.md"))
-        root = layout.repo_root()
-        for target in ("college-insights", "college-insights/01-thing"):
-            self.assertEqual(cmd_check.bookkeeping_only(cmd_check.validate_any(root, target)), [])
-
-    def test_a_live_version_keeps_its_name(self):
-        self.set_live()
-        code, text = self.run_cmd("version", "rename", "other", V)
-        self.assertEqual(code, 1)
-        self.assertIn("keeps its name", text)
-
-    def set_live(self):
-        self.ok("version", "new", V)
-        self.set(VERSION, signed_off=["publish", "live"])
-
-
-# ======================================================================== builds
 
 class TestNew(Base):
-    def test_builds_are_numbered_within_the_version(self):
-        self.start()
-        self.set(STATE, signed_off=list(model.PHASES), phase="4-review", status="signed-off")
-        text = self.ok("new", "second")
-        self.assertIn("feat/02-second", text)
-        self.assertTrue(os.path.exists("docs/development/feat/02-second/0-build.md"))
+    def test_allocates_numbers_in_order(self):
+        self.run_cmd("new", "first")
+        self.run_cmd("new", "second")
+        root = layout.repo_root()
+        self.assertEqual(layout.builds(root), [ID + ".first", ID2 + ".second"])
 
-    def test_needs_a_version(self):
-        code, text = self.run_cmd("new", "thing")
-        self.assertEqual(code, 1)
-        self.assertIn("pipeline version new", text)
+    def test_same_slug_gets_its_own_id(self):
+        self.run_cmd("new", "thing")
+        code, _ = self.run_cmd("new", "thing")
+        self.assertEqual(code, 0)
+        self.assertEqual(layout.builds(layout.repo_root()), [BUILD, ID2 + ".thing"])
 
-    def test_a_small_version_has_no_builds(self):
-        self.ok("version", "new", V, "--small")
-        code, text = self.run_cmd("new", "thing")
+    def test_refuses_bad_slug(self):
+        code, text = self.run_cmd("new", "Not A Slug")
         self.assertEqual(code, 1)
-        self.assertIn("small", text)
+        self.assertIn("lowercase", text)
+
+    def test_scaffolds_brief_and_index(self):
+        self.run_cmd("new", "thing")
+        self.assertTrue(os.path.exists("docs/project.md"))
+        self.assertTrue(os.path.exists("docs/development/README.md"))
+
+    def test_records_the_current_format(self):
+        from pipeline_lib import model
+        self.run_cmd("new", "thing")
+        fm, _ = state.read(STATE)
+        self.assertEqual(fm["format"], str(model.FORMAT))
 
     def test_is_idempotent(self):
-        self.start()
-        text = self.ok("new", "thing")
-        self.assertIn("already there", text)
-        self.assertFalse(os.path.exists("docs/development/feat/02-thing"))
-
-    def test_lists_the_build_in_the_version_document(self):
-        self.start()
-        self.assertIn("[Thing](01-thing/0-build.md)", self.read(VERSION))
+        self.run_cmd("new", "thing")
+        before = self.read(STATE)
+        self.run_cmd("new", "thing")
+        self.assertEqual(before, self.read(STATE))
 
 
 class TestPhase(Base):
     def test_refuses_unsigned_predecessor(self):
         self.start()
-        self.ok("phase", "1-requirements")
         code, text = self.run_cmd("phase", "2-design")
         self.assertEqual(code, 1)
-        self.assertIn("1-requirements not signed off", text)
+        self.assertIn("not signed off", text)
+
+    def test_refuses_to_skip_a_phase(self):
+        self.through_requirements()
+        code, text = self.run_cmd("phase", "3-development")
+        self.assertEqual(code, 1)
+        self.assertIn("2-design", text)
 
     def test_force_records_the_shortcut(self):
-        self.start()
-        self.ok("phase", "2-design", "--force")
-        self.assertEqual(state.read(STATE)[0]["forced"], ["2-design"])
+        self.through_requirements()
+        self.run_cmd("phase", "3-development", "--force")
+        fm, _ = state.read(STATE)
+        self.assertIn("3-development", fm["forced"])
 
     def test_refuses_while_blocked(self):
         self.start()
-        self.set(STATE, status="blocked", blocked_on=["O1"])
-        self.assertEqual(self.run_cmd("phase", "1-requirements")[0], 1)
+        fm, body = state.read(STATE)
+        fm["status"] = "blocked"
+        state.write(STATE, fm, body)
+        code, text = self.run_cmd("phase", "1-requirements")
+        self.assertEqual(code, 1)
+        self.assertIn("blocked", text)
 
-    def test_release_and_old_publish_names_are_refused(self):
+    def test_release_names_are_refused_as_out_of_scope(self):
         self.start()
-        self.assertIn("out of scope", self.run_cmd("phase", "4-release")[1])
-        self.assertIn("the version's", self.run_cmd("phase", "5-publish")[1])
+        for name in ("7-release", "release"):
+            code, text = self.run_cmd("phase", name)
+            self.assertEqual(code, 1, name)
+            self.assertIn("out of scope", text)
 
-    def test_reopen_unsigns_and_clears_accepted(self):
-        self.through_review()
-        self.assertIn("accepted", state.read(STATE)[0])
-        self.ok("phase", "3-development", "--reopen")
+    def test_beta_is_a_version_stage_not_a_state_key(self):
+        from pipeline_lib import model
+        self.assertNotIn("beta", model.OPTIONAL_KEYS)
+        self.assertIn("accepted", model.OPTIONAL_KEYS)
+
+    def test_going_back_needs_reopen(self):
+        self.through_development()
+        self.run_cmd("phase", "4-review")
+        code, text = self.run_cmd("phase", "3-development")
+        self.assertEqual(code, 1)
+        self.assertIn("--reopen", text)
+
+    def test_reopen_unsigns_that_phase_and_later_and_clears_accepted(self):
+        self.through_development()
+        self.run_cmd("phase", "4-review")
+        code, text = self.run_cmd("phase", "3-development", "--reopen")
+        self.assertEqual(code, 0, text)
         fm, _ = state.read(STATE)
-        self.assertNotIn("accepted", fm)
+        self.assertEqual(fm["phase"], "3-development")
         self.assertEqual(fm["signed_off"], ["1-requirements", "2-design"])
+        self.assertNotIn("accepted", fm)
+        self.assertIn("3-development", fm["reopened"])
 
-    def test_nav_links_the_version(self):
+    def test_reaccepting_after_reopen_records_the_new_commit(self):
+        self.through_development()
+        first = self.head()
+        self.run_cmd("phase", "4-review")
+        self.run_cmd("phase", "3-development", "--reopen")
+        self.write("fix.txt", "a fix")
+        self.commit()
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 0, text)
+        fm, _ = state.read(STATE)
+        self.assertNotEqual(fm["accepted"], first)
+        self.assertEqual(fm["accepted"], self.head())
+
+    def test_retired_phase_name_points_at_its_replacement(self):
+        self.through_design()
+        for old, new in (("3-implementation", "3-development"), ("4-testing", "3-development"),
+                         ("5-review", "4-review")):
+            code, text = self.run_cmd("phase", old)
+            self.assertEqual(code, 1, old)
+            self.assertIn(new, text)
+
+    def test_small_build_gets_no_phase_document(self):
+        self.run_cmd("new", "thing", "--small")
+        self.run_cmd("phase", "1-requirements")
+        self.assertFalse(os.path.exists(REQS))
+
+    def test_exactly_one_nav_region_after_repeated_index(self):
         self.through_requirements()
-        self.assertIn("[Version feat](../version.md)", self.read(REQS))
-        self.assertIn("[State](0-build.md)", self.read(REQS))
+        for _ in range(3):
+            self.run_cmd("index")
+        self.assertEqual(self.read(REQS).count("<!-- pipeline:nav -->"), 1)
 
-    def test_names_the_model_and_the_paths_it_wrote(self):
-        self.ok("version", "new", V)
-        text = self.ok("new", "thing")
-        self.assertIn("created %s" % STATE, text)
-        self.assertIn("created %s" % REQS, text, "a build starts with its requirements document")
-        self.through_requirements_signed()
-        text = self.ok("phase", "2-design")
-        self.assertIn("created %s" % DESIGN, text)
-        self.assertIn("updated %s" % STATE, text)
-        self.assertIn("model: opus", text)
+    def test_legacy_fences_are_renamed_not_duplicated(self):
+        self.through_requirements()
+        self.patch(REQS, "pipeline:nav", "gravity:nav")
+        self.patch("docs/development/README.md", "pipeline:index", "gravity:index")
+        self.run_cmd("index")
+        text = self.read(REQS)
+        self.assertEqual(text.count("<!-- pipeline:nav -->"), 1)
+        self.assertNotIn("gravity:", text)
+        index = self.read("docs/development/README.md")
+        self.assertEqual(index.count("<!-- pipeline:index -->"), 1)
+        self.assertNotIn("gravity:", index)
 
-    def through_requirements_signed(self):
-        self.good_requirements()
-        self.log(REQS)
-        self.ok("signoff")
-
-
-# ======================================================================== checks
 
 class TestCheck(Base):
-    def codes(self, target=BUILD):
-        return [c for c, _ in cmd_check.validate_any(layout.repo_root(), target)]
+    def test_passes_a_well_formed_build(self):
+        self.through_requirements()
+        code, text = self.run_cmd("check")
+        self.assertEqual(code, 0, text)
 
-    def test_a_well_formed_build_passes(self):
-        self.through_review()
-        self.ok("check")
+    def _codes(self):
+        return self.run_cmd("check")[1]
 
-    def test_requirements_need_a_must_and_a_wont(self):
+    def test_c1_missing_key(self):
         self.start()
-        self.ok("phase", "1-requirements")
-        codes = self.codes()
-        self.assertIn("C7", codes)
-        self.assertIn("C8", codes)
+        self.patch(STATE, "size: standard\n", "")
+        self.assertIn("C1", self._codes())
 
-    def test_a_proposed_row_is_not_agreed(self):
+    def test_c1_bad_vocabulary(self):
         self.start()
-        self.ok("phase", "1-requirements")
+        self.patch(STATE, "status: in-progress", "status: nearly-done")
+        self.assertIn("C1", self._codes())
+
+    def test_c2_build_folder_mismatch(self):
+        self.start()
+        self.patch(STATE, "build: " + BUILD, "build: 09-other")
+        self.assertIn("C2", self._codes())
+
+    def test_c3_future_date(self):
+        self.start()
+        self.patch(STATE, "updated: %s" % state.today(), "updated: 2099-01-01")
+        self.assertIn("C3", self._codes())
+
+    def test_c4_empty_next(self):
+        self.start()
+        fm, body = state.read(STATE)
+        fm["next"] = ""
+        state.write(STATE, fm, body)
+        self.assertIn("C4", self._codes())
+
+    def test_c5_signed_off_inconsistent(self):
+        self.through_requirements()
+        self.run_cmd("phase", "2-design")
+        fm, body = state.read(STATE)
+        fm["signed_off"] = []
+        state.write(STATE, fm, body)
+        self.assertIn("C5", self._codes())
+
+    def test_c6_missing_phase_document(self):
+        self.through_requirements()
+        os.remove(REQS)
+        self.assertIn("C6", self._codes())
+
+    def test_c7_requirement_without_text(self):
+        self.start()
+        self.run_cmd("phase", "1-requirements")
+        self.patch(REQS, "| # | Deferred | Where it goes |\n|---|---|---|",
+                   "| # | Deferred | Where it goes |\n|---|---|---|\n| W1 | x | Build 02 |")
+        self.assertIn("C7", self._codes())
+
+    def test_c7_wrong_section_for_id(self):
+        self.start()
+        self.run_cmd("phase", "1-requirements")
         self.good_requirements()
-        self.patch(REQS, "| 2026-10-08 |", "| proposed |")
-        self.assertIn("C22", self.codes())
+        self.patch(REQS, "| M1 | Do the thing |", "| S9 | Do the thing |")
+        text = self._codes()
+        self.assertIn("C7", text)
 
-    def test_design_needs_evidence_and_every_must(self):
+    def test_c7_duplicate_id(self):
+        self.start()
+        self.run_cmd("phase", "1-requirements")
+        self.good_requirements()
+        self.patch(REQS, "| M1 | Do the thing |", "| M1 | Do the thing |\n| M1 | Again |")
+        self.assertIn("is used twice", self._codes())
+
+    def _agreed_as(self, cells):
+        self.start()
+        self.run_cmd("phase", "1-requirements")
+        self.good_requirements()
+        self.patch(REQS, "| M1 | Do the thing | `make demo` | 2026-10-08 |", cells)
+        return self._codes()
+
+    def test_c22_a_proposed_requirement_is_not_agreed(self):
+        text = self._agreed_as("| M1 | Do the thing | `make demo` | proposed |")
+        self.assertIn("C22", text)
+        self.assertIn("not agreed", text)
+
+    def test_c22_a_blank_agreement_is_not_agreed(self):
+        self.assertIn("not agreed", self._agreed_as("| M1 | Do the thing | `make demo` |  |"))
+
+    def test_c22_needs_how_it_is_accepted(self):
+        self.assertIn("accepted", self._agreed_as("| M1 | Do the thing |  | 2026-10-08 |"))
+
+    def test_c22_a_fix_needs_no_agreement(self):
+        self.assertNotIn("C22", self._agreed_as("| M1 | Do the thing | `make demo` | fix |"))
+
+    def test_c22_needs_the_columns(self):
+        self.assertIn("no Accepted by", self._agreed_as("| M1 | Do the thing |"))
+
+    def test_c22_does_not_apply_to_a_format_1_build(self):
+        self.start()
+        self.run_cmd("phase", "1-requirements")
+        self.good_requirements()
+        self.patch(REQS, "| M1 | Do the thing | `make demo` | 2026-10-08 |", "| M1 | Do the thing |")
+        fm, body = state.read(STATE)
+        del fm["format"]
+        state.write(STATE, fm, body)
+        self.assertNotIn("C22", self._codes())
+
+    def test_c8_empty_wont_have_blocks(self):
+        self.start()
+        self.run_cmd("phase", "1-requirements")
+        self.patch(REQS, "| M1 |  |", "| M1 | Do the thing |")
+        text = self._codes()
+        self.assertIn("C8", text)
+        self.assertIn("scope creep", text)
+
+    def test_c8_commented_example_does_not_count(self):
+        self.start()
+        self.run_cmd("phase", "1-requirements")
+        self.patch(REQS, "| M1 |  |", "| M1 | Do the thing |")
+        self.patch(REQS, "| # | Deferred | Where it goes |\n|---|---|---|",
+                   "| # | Deferred | Where it goes |\n|---|---|---|\n<!-- | W1 | x | y | -->")
+        self.assertIn("C8", self._codes())
+
+    def test_c9_design_missing_a_must(self):
         self.through_requirements()
-        self.ok("phase", "2-design")
-        codes = self.codes()
-        self.assertIn("C9", codes)
-        self.assertIn("C10", codes)
+        self.run_cmd("phase", "2-design")
+        self.run_cmd("evidence", "echo proof")
+        self.assertIn("C9", self._codes())
 
-    def test_development_needs_a_uat_verdict_per_must(self):
-        self.through_design()
-        self.ok("phase", "3-development")
-        self.assertIn("C17", self.codes())
-        self.accept(verdict="pending")
-        self.assertIn("C17", self.codes())
-
-    def test_review_needs_final_acceptance_next_steps_and_requirements_met(self):
-        self.through_development()
-        self.ok("phase", "4-review")
-        codes = self.codes()
-        self.assertIn("C20", codes)
-        self.assertIn("C24", codes)
-
-    def test_links_in_code_are_ignored_and_broken_links_are_named(self):
+    def test_c10_design_without_evidence(self):
         self.through_requirements()
-        self.patch(REQS, "## Edit log\n", "## Edit log\n\n`[x](nowhere.md)`\n[y](gone.md)\n")
-        problems = cmd_check.validate(layout.repo_root(), BUILD)
-        self.assertEqual([m for c, m in problems if c == "C15"],
-                         ["1-requirements.md links to gone.md, which does not exist"])
-
-    def test_an_older_format_is_named(self):
-        self.start()
-        self.set(STATE, format="2")
-        self.assertIn("C1", self.codes())
-
-    def test_a_newer_format_is_left_alone(self):
-        self.start()
-        self.set(STATE, format="9", phase="9-unknown")
-        self.assertEqual(self.codes(), ["C33"])
-
-    def test_unfinished_documents_are_not_bookkeeping(self):
-        self.start()
-        self.ok("phase", "1-requirements")
-        problems = cmd_check.validate(layout.repo_root(), BUILD)
-        self.assertTrue(problems)
-        self.assertEqual(cmd_check.bookkeeping_only(problems), [])
-
-    def test_drift_is_bookkeeping(self):
-        self.start()
-        self.patch(STATE, "build: 01-thing", "build: 09-wrong")
-        self.assertIn("C2", [c for c, _ in cmd_check.bookkeeping_only(
-            cmd_check.validate(layout.repo_root(), BUILD))])
-
-    def test_a_clean_check_awaiting_signoff_shows_the_gate(self):
-        self.through_requirements()
-        self.ok("phase", "2-design")
+        self.run_cmd("phase", "2-design")
         self.patch(DESIGN, "| # | Satisfied by |\n|---|---|",
                    "| # | Satisfied by |\n|---|---|\n| M1 | The thing doer |")
-        self.ok("evidence", "echo proof")
-        self.log(DESIGN)
-        self.set(STATE, status="awaiting-signoff")
-        text = self.ok("check", BUILD)
-        self.assertIn("🚦  SIGN-OFF NEEDED: feat/01-thing · Design", text)
-        self.assertIn("You're approving: the design", text)
-        self.assertIn('say "signed off"', text)
+        text = self._codes()
+        self.assertIn("C10", text)
 
-    def test_no_banner_while_in_progress(self):
+    def test_c11_undeclared_open_question(self):
         self.through_requirements()
-        self.assertNotIn("SIGN-OFF NEEDED", self.run_cmd("check")[1])
+        self.write(REQS, self.read(REQS) + "\n\nSee O7 for the rest.\n")
+        self.assertIn("C11", self._codes())
+
+    def test_c11_blocked_on_unknown_question(self):
+        self.through_requirements()
+        fm, body = state.read(STATE)
+        fm["blocked_on"] = ["O9"]
+        state.write(STATE, fm, body)
+        self.assertIn("C11", self._codes())
+
+    def test_c12_todo_in_signed_off_phase(self):
+        self.through_requirements()
+        self.write(REQS, self.read(REQS) + "\n\nTODO finish this.\n")
+        self.assertIn("C12", self._codes())
+
+    def test_c14_missing_brief(self):
+        self.through_requirements()
+        os.remove("docs/project.md")
+        self.assertIn("C14", self._codes())
+
+    def test_c26_command_that_does_not_exist(self):
+        self.through_requirements()
+        self.patch("docs/project.md", "| test | python3 |", "| test | ./no-such-runner |")
+        self.assertIn("C26", self._codes())
+
+    def test_c14_demands_a_test_command_once_building(self):
+        self.through_design()
+        self.patch("docs/project.md", "| test | python3 |", "| test | — |")
+        self.run_cmd("phase", "3-development")
+        self.assertIn("no test command", self._codes())
+
+    def test_c15_broken_link(self):
+        self.through_requirements()
+        self.write(REQS, self.read(REQS) + "\n\n[gone](nowhere.md)\n")
+        self.assertIn("C15", self._codes())
+
+    def test_links_inside_code_spans_are_ignored(self):
+        self.through_requirements()
+        self.write(REQS, self.read(REQS) + "\n\nLink like `[2-design.md](2-design.md)` to a sibling.\n")
+        code, text = self.run_cmd("check")
+        self.assertEqual(code, 0, text)
+
+    def test_links_inside_fenced_blocks_are_ignored(self):
+        self.through_requirements()
+        self.write(REQS, self.read(REQS) + "\n\n```markdown\n[gone](nowhere.md)\n```\n")
+        code, text = self.run_cmd("check")
+        self.assertEqual(code, 0, text)
+
+    def test_links_inside_comments_are_ignored(self):
+        self.through_requirements()
+        self.write(REQS, self.read(REQS) + "\n\n<!-- [gone](nowhere.md) -->\n")
+        code, text = self.run_cmd("check")
+        self.assertEqual(code, 0, text)
 
 
-# ======================================================================== sign-off
+class TestEvidence(Base):
+    def test_records_a_failing_command(self):
+        self.through_requirements()
+        self.run_cmd("phase", "2-design")
+        code, text = self.run_cmd("evidence", "exit 3")
+        self.assertEqual(code, 0)
+        self.assertIn("exit 3", text)
+        self.assertIn("[exit 3]", self.read(DESIGN))
+
+    def test_runs_under_bash(self):
+        # A bash-only construct under /bin/sh fails mid-command and leaves side effects behind.
+        self.through_requirements()
+        self.run_cmd("phase", "2-design")
+        self.run_cmd("evidence", "[[ 1 == 1 ]] && echo bash-ok; echo ${PIPESTATUS[0]}")
+        body = self.read(DESIGN)
+        self.assertIn("bash-ok", body)
+        self.assertNotIn("[exit", body)
+
+    def test_quotes_output_verbatim(self):
+        self.through_requirements()
+        self.run_cmd("phase", "2-design")
+        self.run_cmd("evidence", "echo the-exact-string")
+        body = self.read(DESIGN)
+        self.assertIn("$ echo the-exact-string", body)
+        self.assertIn("the-exact-string", body)
+        self.assertIn("```console", body)
+
+
+class TestAccepted(Base):
+    def test_c18_accepted_that_is_not_a_commit(self):
+        self.through_development()
+        fm, body = state.read(STATE)
+        fm["accepted"] = "0" * 40
+        state.write(STATE, fm, body)
+        self.assertIn("C18", self.run_cmd("check")[1])
+
+    def test_c18_is_bookkeeping_not_completeness(self):
+        self.through_development()
+        fm, body = state.read(STATE)
+        fm["accepted"] = "0" * 40
+        state.write(STATE, fm, body)
+        from pipeline_lib import cmd_check, layout
+        problems = cmd_check.bookkeeping_only(cmd_check.validate(layout.repo_root(), BUILD))
+        self.assertIn("C18", [c for c, _ in problems])
+
 
 class TestSignoff(Base):
     def test_refuses_while_check_fails(self):
         self.start()
-        self.ok("phase", "1-requirements")
+        self.run_cmd("phase", "1-requirements")
         code, text = self.run_cmd("signoff")
         self.assertEqual(code, 1)
-        self.assertIn("C7", text)
-        self.assertEqual(state.read(STATE)[0].get("signed_off"), [])
+        self.assertIn("cannot sign off", text)
 
-    def test_records_the_phase_and_who(self):
+    def test_records_the_phase(self):
         self.through_requirements()
         fm, _ = state.read(STATE)
         self.assertEqual(fm["signed_off"], ["1-requirements"])
+        self.assertEqual(fm["status"], "signed-off")
+
+    def test_records_who_signed(self):
+        self.through_requirements()
+        fm, _ = state.read(STATE)
         self.assertEqual(fm["signed_off_by"], ["1-requirements=t"])
 
-    def test_the_passed_banner_names_the_next_slash_command(self):
-        text = self.through_requirements()
-        self.assertIn("✅  SIGNED OFF: feat/01-thing · Requirements", text)
-        self.assertIn("Next: /pipeline-design on Opus, in a fresh session (claude --model opus)",
-                      text)
-        self.assertIn("updated %s" % STATE, text)
+    def test_completion_says_how_to_push_the_tags(self):
+        self.through_review()
+        self.publish_phase()
+        self.plan_version("0.1.0-alpha", "alpha")
+        self.commit()
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 0, text)
+        self.assertIn("git push origin build/" + BUILD + " v0.1.0-alpha", text)
+        self.assertIn("not releases", text)
 
-    def test_development_is_accepted_by_uat_without_a_commit(self):
-        self.through_development()
-        fm, _ = state.read(STATE)
-        self.assertIn("3-development", fm["signed_off"])
-        self.assertNotIn("accepted", fm)
+    def test_is_idempotent(self):
+        self.through_requirements()
+        before = self.read(STATE)
+        self.run_cmd("signoff")
+        self.assertEqual(before, self.read(STATE))
 
-    def test_review_refuses_a_dirty_tree(self):
-        self.through_development()
-        self.review()
+    def test_development_signoff_refuses_a_dirty_tree_and_records_nothing(self):
+        self.through_design()
+        self.run_cmd("phase", "3-development")
+        self.accept()
+        self.log(DEV)
+        before = self.read(STATE)
         code, text = self.run_cmd("signoff")
         self.assertEqual(code, 1)
         self.assertIn("not clean", text)
-        self.assertIn("git add", text)  # the suggested commits come with the refusal
+        self.assertIn("git add --", text)  # the refusal carries `pipeline suggest`'s output
+        self.assertEqual(before, self.read(STATE), "a refused signoff must change nothing")
 
-    def test_review_pins_the_reviewed_commit(self):
-        self.through_development()
-        self.review()
+    def test_development_signoff_records_the_accepted_commit(self):
+        self.through_design()
+        self.run_cmd("phase", "3-development")
+        self.accept()
+        self.log(DEV)
         self.commit()
-        head = self.head()
-        text = self.ok("signoff")
-        self.assertEqual(state.read(STATE)[0]["accepted"], head)
-        self.assertIn("another build in feat", text)
-        self.assertIn("/pipeline-publish", text)
+        accepted = self.head()
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 0, text)
+        fm, _ = state.read(STATE)
+        self.assertEqual(fm["accepted"], accepted)
+        self.assertIn(accepted[:12], text)
 
-    def test_a_version_still_building_has_no_gate(self):
-        self.start()
-        code, text = self.run_cmd("signoff", V)
-        self.assertEqual(code, 1)
-        self.assertIn("still building", text)
-
-
-# ======================================================================== publish
-
-class TestPublish(Base):
-    def test_waits_for_every_build_to_be_reviewed(self):
-        self.through_requirements()
-        code, text = self.run_cmd("phase", "publish")
-        self.assertEqual(code, 1)
-        self.assertIn("feat/01-thing is in 1-requirements", text)
-
-    def test_open_scope_blocks_approval(self):
-        self.through_review(owed="live page")
-        self.prepare_publish()
-        self.patch(VERSION, "| V1 | The thing | done |",
-                   "| V1 | The thing | done |\n| V2 | Later thing | planned |")
-        self.commit()
-        code, text = self.run_cmd("signoff", V)
-        self.assertEqual(code, 1)
-        self.assertIn("scope item V2 is still open", text)
-
-    def test_every_owed_check_needs_a_live_row(self):
-        self.through_review(owed="live page")
-        self.prepare_publish(live_rows="")
-        self.commit()
-        code, text = self.run_cmd("signoff", V)
-        self.assertEqual(code, 1)
-        self.assertIn("C25", text)
-        self.assertIn("01/M1", text)
-
-    def test_approval_pins_the_commit_and_waits_for_go_live(self):
-        self.through_review(owed="live page")
-        self.prepare_publish()
-        self.commit()
-        head = self.head()
-        text = self.ok("signoff", V)
-        fm, _ = state.read(VERSION)
-        self.assertEqual(fm["approved"], head)
-        self.assertEqual(fm["signed_off"], ["publish"])
-        self.assertEqual(fm["step"], "live")
-        self.assertIn("✅  SIGNED OFF: feat · Publish", text)
-        self.assertIn("/pipeline-live on Haiku", text)
-
-    def test_approval_refuses_a_dirty_tree(self):
-        self.through_review(owed="live page")
-        self.prepare_publish()
-        code, text = self.run_cmd("signoff", V)
-        self.assertEqual(code, 1)
-        self.assertIn("not clean", text)
-
-    def test_the_gate_banner_at_publish(self):
-        self.through_review(owed="live page")
-        self.prepare_publish()
-        self.set(VERSION, status="awaiting-signoff")
-        self.commit()
-        text = self.ok("check", V)
-        self.assertIn("🚦  SIGN-OFF NEEDED: feat · Publish", text)
-
-    def test_show_prints_the_merge_command_once_the_approval_is_committed(self):
-        self.approve()
-        self.assertIn("commit the approval", self.ok("version", "show"))
-        self.commit("approval")
-        self.assertIn("git merge %s" % self.head()[:12], self.ok("version", "show"))
-
-    def test_an_unfinished_build_from_another_version_is_named(self):
-        self.through_review(owed="live page")
-        self.prepare_publish()
-        self.write("docs/development/stray/version.md",
-                   self.read(VERSION).replace("version: feat", "version: stray")
-                   .replace("branch: feat", "branch: elsewhere"))
-        self.write("docs/development/stray/01-half/0-build.md",
-                   self.read(STATE).replace("build: 01-thing", "build: 01-half")
-                   .replace("signed_off: 1-requirements, 2-design, 3-development, 4-review",
-                            "signed_off: 1-requirements"))
-        self.set("docs/development/stray/01-half/0-build.md", phase="2-design",
-                 status="in-progress", signed_off=["1-requirements"])
-        self.commit()
-        code, text = self.run_cmd("signoff", V)
-        self.assertEqual(code, 1)
-        self.assertIn("C29", text)
-        self.patch(VERSION, "| Build | Phase in the commit | Why it can go live | Agreed |\n"
-                            "|---|---|---|---|",
-                   "| Build | Phase in the commit | Why it can go live | Agreed |\n"
-                   "|---|---|---|---|\n| stray/01-half | 2-design | no code yet | 2026-10-26 |")
-        self.commit()
-        self.ok("signoff", V)
-
-    def test_an_earlier_version_waiting_to_go_live_comes_first(self):
-        self.approve()
-        self.commit("approval")
-        self.ok("version", "new", "feat-two")
-        self.ok("new", "next")
-        b2 = "docs/development/feat-two/01-next"
-        self.set(b2 + "/0-build.md", signed_off=list(model.PHASES), phase="4-review",
-                 status="signed-off")
-        v2 = "docs/development/feat-two/version.md"
-        self.set(v2, step="publish")
-        self.commit()
-        problems = cmd_check.publish_problems(layout.repo_root(), "feat-two",
-                                              state.read(v2)[0])
-        self.assertIn("C32", [c for c, _ in problems])
-
-
-# ======================================================================== live
-
-class TestLive(Base):
-    def test_refuses_until_merged(self):
-        self.approve()
-        self.commit("approval")
-        self.record_live()
-        code, text = self.run_cmd("signoff", V)
-        self.assertEqual(code, 1)
-        self.assertIn("is not in main yet", text)
-
-    def test_tags_the_commit_where_it_went_live_not_head(self):
-        self.approve()
-        target, merged = self.merge_approval()
-        self.write("later.txt", "next version's work\n")
-        self.commit("later")
-        self.record_live()
-        text = self.ok("signoff", V)
-        self.assertEqual(git("rev-list", "-n", "1", "vfeat"), merged)
-        self.assertNotEqual(git("rev-list", "-n", "1", "vfeat"), self.head())
-        self.assertIn("git push", text)
-        fm, _ = state.read(VERSION)
-        self.assertEqual((fm["live"], fm["signed_off"]), (merged, ["publish", "live"]))
-
-    def test_a_fast_forward_tags_the_approval_itself(self):
-        self.approve()
-        self.commit("approval")
-        target = self.head()
-        git("switch", "-q", "main")
-        git("merge", "-q", "--ff-only", target)
-        git("switch", "-q", "feat")
-        self.record_live()
-        self.ok("signoff", V)
-        self.assertEqual(git("rev-list", "-n", "1", "vfeat"), target)
-
-    def test_every_live_check_needs_a_result(self):
-        self.approve()
-        self.merge_approval()
-        self.patch(VERSION, "## What went live\n", "## What went live\n\nmain.\n")
-        code, text = self.run_cmd("signoff", V)
-        self.assertEqual(code, 1)
-        self.assertIn("01/M1's live check has no result yet", text)
-
-    def test_what_went_live_is_recorded(self):
-        self.approve()
-        self.merge_approval()
-        self.patch(VERSION, "| waits for go-live |", "| Pass |")
-        code, text = self.run_cmd("signoff", V)
-        self.assertEqual(code, 1)
-        self.assertIn("What went live is empty", text)
-
-    def test_two_developers_two_branches(self):
-        """One branch takes an approved version live while its next version is under way; a
-        teammate's unfinished build reached main first and must be acknowledged."""
-        self.approve()
-        target, _ = self.merge_approval()
-        # the next version starts on the same branch; its work never reaches main
-        self.ok("version", "new", "feat-two")
-        self.ok("new", "next")
-        self.commit("next version under way")
-        # a teammate's half-built version is merged into main by mistake
-        git("switch", "-q", "-c", "theirs", "main")
-        git("config", "user.name", "u")
-        self.ok("version", "new", "theirs")
-        self.ok("new", "half")
-        self.commit("their work")
-        git("switch", "-q", "main")
-        git("merge", "-q", "--no-ff", "-m", "merge theirs", "theirs")
-        git("switch", "-q", "feat")
-        git("config", "user.name", "t")
-        self.record_live()
-        code, text = self.run_cmd("signoff", V)
-        self.assertEqual(code, 1)
-        self.assertIn("theirs/01-half is unfinished", text)
-        self.assertNotIn("feat-two", text, "the branch's next version never reached main")
-        self.patch(VERSION, "| Build | Phase in the commit | Why it can go live | Agreed |\n"
-                            "|---|---|---|---|",
-                   "| Build | Phase in the commit | Why it can go live | Agreed |\n"
-                   "|---|---|---|---|\n| theirs/01-half | 1-requirements | documents only | "
-                   "2026-10-26 |")
-        self.ok("signoff", V)
-        tagged = git("rev-list", "-n", "1", "vfeat")
-        self.assertTrue(gitread.is_ancestor(".", target, tagged))
-        listed = git("ls-tree", "-r", "--name-only", tagged, "docs/development")
-        self.assertNotIn("feat-two", listed)
-        self.assertEqual(layout.open_versions(layout.repo_root(), "feat"), ["feat-two"])
-
-    def test_a_live_version_without_its_tag_is_drift(self):
-        self.ok("version", "new", V)
-        self.set(VERSION, signed_off=["publish", "live"], step="live", status="signed-off")
-        self.assertIn("C13", [c for c, _ in cmd_check.validate_version(layout.repo_root(), V)])
-
-
-# ======================================================================== small
-
-class TestSmall(Base):
-    def test_a_small_version_end_to_end(self):
-        self.ok("version", "new", V, "--small")
-        self.patch(VERSION, "| M1 |  |  | proposed |",
-                   "| M1 | Do the thing | `make demo` | 2026-10-08 |")
-        self.accept(path=VERSION)
-        self.patch(VERSION, "## Go-live checklist\n", "## Go-live checklist\n\n1. Merge.\n")
-        self.patch(VERSION, "## Release notes\n", "## Release notes\n\nThe thing.\n")
-        self.patch(VERSION, "## Rolling back\n", "## Rolling back\n\nRedeploy.\n")
-        self.patch(VERSION, "| # | Check | What to do and look for | Result |\n|---|---|---|---|",
-                   "| # | Check | What to do and look for | Result |\n|---|---|---|---|\n"
-                   "| L1 | It works live | open it | waits for go-live |")
-        self.log(VERSION)
-        self.ok("evidence", "echo proof")
-        self.commit()
-        text = self.ok("signoff")
-        self.assertIn("SIGNED OFF: feat · Small version", text)
-        self.merge_approval()
-        self.record_live()
-        self.ok("signoff")
-        self.assertTrue(git("tag", "--list", "vfeat"))
-
-    def test_the_single_signoff_needs_uat(self):
-        self.ok("version", "new", V, "--small")
-        self.patch(VERSION, "| M1 |  |  | proposed |",
-                   "| M1 | Do the thing | `make demo` | 2026-10-08 |")
+    def test_development_signoff_needs_every_must_accepted(self):
+        self.through_design()
+        self.run_cmd("phase", "3-development")
         self.commit()
         code, text = self.run_cmd("signoff")
         self.assertEqual(code, 1)
         self.assertIn("C17", text)
 
-
-# ======================================================================== status
-
-class TestStatus(Base):
-    def test_shows_branch_version_and_builds(self):
-        self.through_requirements()
-        text = self.ok("status")
-        self.assertIn("branch feat", text)
-        self.assertIn("version feat · standard · building", text)
-        self.assertIn("01-thing", text)
-        self.assertIn("file: %s" % VERSION, text)
-
-    def test_all_reads_every_branch(self):
-        self.through_requirements()
+    def test_a_pending_verdict_is_not_acceptance(self):
+        self.through_design()
+        self.run_cmd("phase", "3-development")
+        self.accept(verdict="Not yet run")
         self.commit()
-        git("switch", "-q", "main")
-        text = self.ok("status", "--all")
-        self.assertIn("feat (", text)
-        self.assertIn("version feat", text)
-        self.assertIn("01-thing", text)
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 1)
+        self.assertIn("C17", text)
 
-    def test_detail_names_the_documents(self):
-        self.through_requirements()
-        text = self.ok("status", BUILD)
-        self.assertIn("[x] %s (signed off)" % REQS, text)
-
-
-# ======================================================================== the hook
-
-class TestHook(Base):
-    def hook(self):
-        found = subprocess.run([sys.executable, GATE_SCRIPT], input=json.dumps({"cwd": self.tmp}),
-                               capture_output=True, text=True)
-        return found.returncode, found.stdout, found.stderr
-
-    def test_silent_outside_pipeline(self):
-        self.assertEqual(self.hook(), (0, "", ""))
-
-    def test_reminds_the_developer_of_a_waiting_gate(self):
-        self.through_requirements()
-        self.set(STATE, status="awaiting-signoff", phase="1-requirements")
-        code, out, _ = self.hook()
-        self.assertEqual(code, 0)
-        self.assertIn("🚦 feat/01-thing · Requirements is waiting for your sign-off",
-                      json.loads(out)["systemMessage"])
-
-    def test_blocks_on_drift(self):
-        self.start()
-        self.patch(STATE, "build: 01-thing", "build: 09-wrong")
-        code, _, err = self.hook()
-        self.assertEqual(code, 2)
-        self.assertIn("C2", err)
-
-    def test_newer_documents_fail_open(self):
-        self.start()
-        self.set(STATE, format="9", phase="9-unknown", status="weird")
-        self.assertEqual(self.hook()[0], 0)
-
-    def test_a_teammates_work_is_theirs(self):
-        self.start()
-        self.patch(STATE, "build: 01-thing", "build: 09-wrong")
-        self.set(STATE, owner="someone else")
-        self.set(VERSION, owner="someone else")
-        self.assertEqual(self.hook()[0], 0)
-
-
-# ======================================================================== upgrade
-
-class TestUpgrade(Base):
-    OLD = "docs/development/ST261021.feat.01.slt-oversight"
-
-    def old_build(self, phase="5-publish"):
-        self.write(self.OLD + "/0-build.md", (
-            "---\nbuild: ST261021.feat.01.slt-oversight\nphase: %s\nstatus: in-progress\n"
-            "size: standard\nowner: t\nformat: 2\nsigned_off: 1-requirements, 2-design, "
-            "3-development, 4-review\nsigned_off_by: 4-review=t, 5-publish=t\nversion: none\n"
-            "gate: g\nnext: n\nupdated: 2026-10-26\n---\n\n# Build ST261021 — SLT oversight\n\n"
-            "## Open questions\n\n| # | Question | Status |\n|---|---|---|\n" % phase))
-        self.write(self.OLD + "/4-review.md", "# Review\n\n## Requirements met\n\n"
-                   "| # | Requirement | At development | Now | Owed to publish |\n|---|---|---|---|---|\n"
-                   "| M1 | x | Pass | Pass | live |\n\n[brief](../../project.md)\n")
-        for phase in ("1-requirements", "2-design", "3-development"):
-            self.write("%s/%s.md" % (self.OLD, phase), "# %s\n" % phase)
-        self.write(self.OLD + "/5-publish.md", "# Publish\n\n[all](../README.md)\n")
-        self.write("docs/development/README.md", "# Development\n")
-
-    def test_lists_what_needs_moving(self):
-        self.old_build()
-        text = self.ok("format", "--upgrade")
-        self.assertIn("pipeline format --upgrade ST261021.feat.01.slt-oversight --version <name>",
-                      text)
-
-    def test_moves_a_build_into_a_version(self):
-        self.old_build()
-        text = self.ok("format", "--upgrade", "ST261021.feat.01.slt-oversight",
-                       "--version", "teacher-dashboard")
-        new = "docs/development/teacher-dashboard/01-slt-oversight"
-        self.assertFalse(os.path.exists(self.OLD))
-        fm, _ = state.read(new + "/0-build.md")
-        self.assertEqual(fm["build"], "01-slt-oversight")
-        self.assertEqual(fm["phase"], "4-review")
-        self.assertEqual(fm["status"], "signed-off")
-        self.assertEqual(fm["format"], "3")
-        for gone in ("size", "version"):
-            self.assertNotIn(gone, fm)
-        self.assertEqual(fm["signed_off_by"], ["4-review=t"])
-        self.assertIn("| Owed to go-live |", self.read(new + "/4-review.md"))
-        self.assertIn("](../../../project.md)", self.read(new + "/4-review.md"))
-        self.assertIn("](../../README.md)", self.read(new + "/5-publish.md"))
-        self.assertIn("fold %s/5-publish.md" % new, text)
-        vfm, _ = state.read("docs/development/teacher-dashboard/version.md")
-        self.assertEqual((vfm["branch"], vfm["owner"]), ("feat", "t"))
-        problems = cmd_check.validate(layout.repo_root(), "teacher-dashboard/01-slt-oversight")
-        self.assertEqual([c for c, _ in cmd_check.bookkeeping_only(problems)], [])
-        self.assertEqual(versions.owed("teacher-dashboard/01-slt-oversight",
-                                       self.read(new + "/4-review.md")), ["01/M1"])
-
-    def test_a_second_build_joins_the_same_version(self):
-        self.old_build()
-        self.ok("format", "--upgrade", "ST261021.feat.01.slt-oversight", "--version", "td")
-        other = "docs/development/ST261022.feat.01.next-thing"
-        self.write(other + "/0-build.md", self.read(
-            "docs/development/td/01-slt-oversight/0-build.md").replace(
-            "build: 01-slt-oversight", "build: ST261022.feat.01.next-thing"))
-        self.ok("format", "--upgrade", "ST261022.feat.01.next-thing", "--version", "td")
-        self.assertTrue(os.path.exists("docs/development/td/02-next-thing/0-build.md"))
-
-
-# ======================================================================== carried over
-
-class TestEvidence(Base):
-    def test_records_a_failing_command(self):
-        self.through_requirements()
-        self.ok("phase", "2-design")
-        text = self.ok("evidence", "false")
-        self.assertIn("[exit 1]", self.read(DESIGN))
-        self.assertIn("updated %s" % DESIGN, text)
-
-    def test_runs_under_bash(self):
-        self.through_requirements()
-        self.ok("phase", "2-design")
-        self.ok("evidence", "[[ 1 == 1 ]] && echo bash")
-        self.assertIn("\nbash\n", self.read(DESIGN))
-
-    def test_quotes_into_the_version_at_publish(self):
+    def test_final_signoff_refuses_a_dirty_tree_and_records_nothing(self):
         self.through_review()
-        self.ok("phase", "publish")
-        self.ok("evidence", "echo proof")
-        self.assertIn("$ echo proof", self.read(VERSION))
+        self.publish_phase()
+        before = self.read(STATE)
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 1)
+        self.assertIn("not clean", text)
+        self.assertEqual(before, self.read(STATE), "a refused signoff must change nothing")
 
-
-class TestNext(Base):
-    def test_sets_and_is_idempotent(self):
-        self.start()
-        self.ok("next", "The developer reviews the M4 split")
-        self.assertEqual(state.read(STATE)[0]["next"], "The developer reviews the M4 split")
-        self.assertIn("already reads", self.ok("next", "The developer reviews the M4 split"))
-
-    def test_falls_back_to_the_version(self):
+    def test_complete_build_is_tagged(self):
         self.through_review()
-        self.ok("next", "publish when ready")
-        self.assertEqual(state.read(VERSION)[0]["next"], "publish when ready")
+        self.publish_phase()
+        self.commit()
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 0, text)
+        tags = subprocess.run(["git", "tag", "--list"], capture_output=True, text=True).stdout
+        self.assertIn("build/" + BUILD, tags)
 
-    def test_refuses_empty(self):
+
+class TestEditLog(Base):
+    def test_c19_signoff_needs_an_edit_log_entry(self):
         self.start()
-        self.assertEqual(self.run_cmd("next", "   ")[0], 1)
+        self.run_cmd("phase", "1-requirements")
+        self.good_requirements()
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 1)
+        self.assertIn("C19", text)
+
+    def test_every_template_has_an_edit_log(self):
+        from pipeline_lib import docs, model
+        for phase in model.PHASES:
+            self.assertIn("## Edit log", docs.template("%s.md" % phase, {}), phase)
+
+
+class TestReview(Base):
+    def test_review_signoff_needs_a_final_acceptance_test(self):
+        self.through_development()
+        self.review(acceptance=False)
+        self.commit()
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 1)
+        self.assertIn("C20", text)
+
+    def test_a_pending_final_acceptance_is_not_acceptance(self):
+        self.through_development()
+        self.review(verdict="Not yet run")
+        self.commit()
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 1)
+        self.assertIn("C20", text)
+
+    def test_review_signoff_needs_next_steps(self):
+        self.through_development()
+        self.review(next_steps=False)
+        self.commit()
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 1)
+        self.assertIn("Next steps", text)
+
+    def test_review_signoff_refuses_a_dirty_tree(self):
+        self.through_development()
+        self.review()
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 1)
+        self.assertIn("not clean", text)
+
+    def test_review_does_not_complete_the_build(self):
+        self.through_review()
+        tags = subprocess.run(["git", "tag", "--list"], capture_output=True, text=True).stdout
+        self.assertNotIn("build/" + BUILD, tags)
+        fm, _ = state.read(STATE)
+        self.assertEqual(fm["next"], "advance to 5-publish")
+
+
+class TestRequirementsMet(Base):
+    def test_c24_every_requirement_needs_a_row(self):
+        self.through_development()
+        self.review(met=None)
+        text = self.run_cmd("check")[1]
+        self.assertIn("C24", text)
+        self.assertIn("M1 has no row", text)
+
+    def test_c24_needs_a_verdict_now(self):
+        self.through_development()
+        self.review(met="Not yet run")
+        self.assertIn("no verdict for the build as reviewed", self.run_cmd("check")[1])
+
+    def test_c24_a_met_build_passes(self):
+        self.through_development()
+        self.review()
+        self.assertNotIn("C24", self.run_cmd("check")[1])
+
+    def test_c25_what_review_owes_publish_must_be_install_tested(self):
+        self.through_development()
+        self.review(owed="Install from the notes alone")
+        self.commit()
+        self.run_cmd("signoff")
+        self.publish_phase()
+        self.assertIn("install test has no row", self.run_cmd("check")[1])
+        self.patch(PUBLISH, "| # | Check | Result |\n|---|---|---|",
+                   "| # | Check | Result |\n|---|---|---|\n| 1 | M1 from the notes | Pass |")
+        self.assertNotIn("C25", self.run_cmd("check")[1])
+
+    def test_c25_nothing_owed_needs_nothing(self):
+        self.through_review()
+        self.publish_phase()
+        self.assertNotIn("C25", self.run_cmd("check")[1])
+
+
+class TestPublish(Base):
+    def test_release_is_still_out_of_scope(self):
+        self.start()
+        code, text = self.run_cmd("phase", "release")
+        self.assertEqual(code, 1)
+        self.assertIn("out of scope", text)
+
+    def test_nothing_to_publish_completes_without_a_version(self):
+        self.through_review()
+        self.publish_phase()
+        self.commit()
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 0, text)
+        tags = subprocess.run(["git", "tag", "--list"], capture_output=True, text=True).stdout
+        self.assertIn("build/" + BUILD, tags)
+        self.assertNotIn("v", [t[0] for t in tags.split()])
+
+    def test_a_project_that_publishes_needs_a_version_and_stage(self):
+        self.through_review()
+        self.patch("docs/project.md", "| publish | — |", "| publish | python3 |")
+        self.publish_phase()
+        fm, body = state.read(STATE)
+        del fm["version"]
+        state.write(STATE, fm, body)
+        self.commit()
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 1)
+        self.assertIn("C21", text)
+
+    def test_publish_tags_the_version(self):
+        self.through_review()
+        self.patch("docs/project.md", "| publish | — |", "| publish | python3 |")
+        self.publish_phase()
+        fm, body = state.read(STATE)
+        fm["version"] = "0.1.0-alpha.1"
+        fm["stage"] = "alpha"
+        state.write(STATE, fm, body)
+        self.commit()
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 0, text)
+        tags = subprocess.run(["git", "tag", "--list"], capture_output=True, text=True).stdout
+        self.assertIn("build/" + BUILD, tags)
+        self.assertIn("v0.1.0-alpha.1", tags)
+
+    def test_c21_is_history_once_publish_is_signed_off(self):
+        self.through_review()
+        self.publish_phase()
+        self.commit()
+        self.run_cmd("signoff")
+        self.patch("docs/project.md", "| publish | — |", "| publish | python3 |")
+        code, text = self.run_cmd("check")
+        self.assertNotIn("C21", text)
+
+    def test_version_none_publishes_nothing_of_its_own(self):
+        self.through_review()
+        self.patch("docs/project.md", "| publish | — |", "| publish | python3 |")
+        self.publish_phase()
+        fm, body = state.read(STATE)
+        fm["version"] = "none"
+        state.write(STATE, fm, body)
+        self.commit()
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 0, text)
+        tags = subprocess.run(["git", "tag", "--list"], capture_output=True, text=True).stdout
+        self.assertNotIn("vnone", tags)
+
+    def test_c21_a_published_version_is_never_reused(self):
+        self.through_review()
+        self.publish_phase()
+        subprocess.run(["git", "tag", "v0.1.0"], check=True)
+        fm, body = state.read(STATE)
+        fm["version"] = "0.1.0"
+        fm["stage"] = "alpha"
+        state.write(STATE, fm, body)
+        self.assertIn("already tagged", self.run_cmd("check")[1])
+
+    def test_c21_stage_must_be_alpha_beta_or_full(self):
+        self.through_review()
+        self.publish_phase()
+        fm, body = state.read(STATE)
+        fm["version"] = "0.1.0"
+        fm["stage"] = "gamma"
+        state.write(STATE, fm, body)
+        self.assertIn("C21", self.run_cmd("check")[1])
+
+
+class TestVersions(Base):
+    def test_c23_design_plans_a_version(self):
+        self.through_requirements()
+        self.run_cmd("phase", "2-design")
+        self.assertIn("no version planned", self.run_cmd("check")[1])
+
+    def test_c23_a_version_needs_a_stage(self):
+        self.through_requirements()
+        self.run_cmd("phase", "2-design")
+        self.plan_version("0.2.0-alpha")
+        self.assertIn("has no stage", self.run_cmd("check")[1])
+
+    def test_c23_none_is_a_plan(self):
+        self.through_requirements()
+        self.run_cmd("phase", "2-design")
+        self.plan_version()
+        self.assertNotIn("C23", self.run_cmd("check")[1])
+
+    def test_no_versions_file_for_a_project_that_does_not_publish(self):
+        self.through_design()
+        self.run_cmd("index")
+        self.assertFalse(os.path.exists(VERSIONS))
+
+    def test_versions_file_groups_builds_and_keeps_the_scheme(self):
+        self.through_review()
+        self.patch("docs/project.md", "| publish | — |", "| publish | python3 |")
+        self.publish_phase()
+        self.plan_version("0.1.0-alpha", "alpha")
+        self.commit()
+        self.run_cmd("signoff")
+        self.run_cmd("new", "second")
+        self.run_cmd("index")
+        text = self.read(VERSIONS)
+        self.assertIn("| 0.1.0-alpha | alpha | [%s](%s/0-build.md) | v0.1.0-alpha | "
+                      "published |" % (ID, BUILD), text)
+        self.assertIn("| — | — | [%s](%s.second/0-build.md) | — | not in a version yet |"
+                      % (ID2, ID2), text)
+        self.assertIn("## Version numbering scheme", text)
+        self.patch(VERSIONS, "## Version numbering scheme", "## Our own scheme")
+        self.run_cmd("index")
+        self.assertIn("## Our own scheme", self.read(VERSIONS))
+
+    def test_a_planned_version_is_not_published(self):
+        self.through_requirements()
+        self.run_cmd("phase", "2-design")
+        self.plan_version("0.2.0-beta", "beta")
+        self.run_cmd("index")
+        self.assertIn("| 0.2.0-beta | beta | [%s](%s/0-build.md) | — | planned | — |" % (ID, BUILD),
+                      self.read(VERSIONS))
+
+
+class TestFormat(Base):
+    def old_build(self):
+        """A format 1 build, as an earlier version of the templates wrote it."""
+        self.through_design()
+        self.patch(DESIGN, "### Feature plan", "### Slice plan")
+        self.patch(DESIGN, "### Version\n", "### Retired heading\n")
+        fm, body = state.read(STATE)
+        del fm["format"]
+        state.write(STATE, fm, body)
+
+    def test_renames_and_adds_sections_without_touching_prose(self):
+        self.old_build()
+        self.patch(DESIGN, "### Data\n", "### Data\n\nWe keep it in one file.\n")
+        code, text = self.run_cmd("format")
+        self.assertEqual(code, 0, text)
+        design = self.read(DESIGN)
+        self.assertIn("renamed ### Slice plan -> Feature plan", text)
+        self.assertEqual(design.count("### Feature plan"), 1)
+        self.assertNotIn("Slice plan", design)
+        self.assertIn("### Version\n\n_Not recorded: added by pipeline format._", design)
+        self.assertIn("We keep it in one file.", design)
+        self.assertIn("### Retired heading", design, "an unknown section is kept")
+        self.assertLess(design.index("### What this build retires"), design.index("### Version"))
+
+    def test_optional_sections_are_not_added(self):
+        self.old_build()
+        self.patch(DESIGN, "### User interface / front end\n", "")
+        self.run_cmd("format")
+        self.assertNotIn("User interface", self.read(DESIGN))
+
+    def test_unknown_sections_stay_after_the_one_they_followed(self):
+        self.old_build()
+        self.patch(DESIGN, "## Edit log\n", "## Edit log\n\n- **2026-10-08** — x\n\n## Notes\n\nmine\n")
+        self.run_cmd("format")
+        design = self.read(DESIGN)
+        self.assertLess(design.index("## Edit log"), design.index("## Notes"))
+        self.assertLess(design.index("## Notes"), design.index("## Evidence"))
+
+    def test_sections_are_put_in_template_order(self):
+        self.through_design()
+        self.write(DESIGN, self.read(DESIGN).replace("## Edit log", "## Swap")
+                   .replace("## Evidence", "## Edit log").replace("## Swap", "## Evidence"))
+        code, text = self.run_cmd("format")
+        self.assertIn("template order", text)
+        design = self.read(DESIGN)
+        self.assertLess(design.index("## Edit log"), design.index("## Evidence"))
+
+    def test_running_twice_changes_nothing(self):
+        self.old_build()
+        self.run_cmd("format")
+        before = {p: self.read(p) for p in (STATE, REQS, DESIGN)}
+        code, text = self.run_cmd("format")
+        self.assertIn("already in the current layout", text)
+        self.assertEqual(before, {p: self.read(p) for p in before})
+
+    def test_dry_run_writes_nothing(self):
+        self.old_build()
+        before = self.read(DESIGN)
+        code, text = self.run_cmd("format", "--dry-run")
+        self.assertIn("renamed", text)
+        self.assertEqual(before, self.read(DESIGN))
+
+    def test_upgrade_moves_the_build_to_the_current_format(self):
+        from pipeline_lib import model
+        self.old_build()
+        self.run_cmd("format")
+        self.assertNotIn("format", state.read(STATE)[0])
+        self.assertIn("pipeline format " + BUILD + " --upgrade", self.run_cmd("status")[1])
+        self.run_cmd("format", "--upgrade")
+        self.assertEqual(state.read(STATE)[0]["format"], str(model.FORMAT))
+        self.assertNotIn("older format", self.run_cmd("status")[1])
+
+
+class TestModels(Base):
+    def test_signoff_says_to_start_the_next_phase_in_a_fresh_session(self):
+        self.through_requirements()
+        self.run_cmd("phase", "2-design")
+        self.plan_version()
+        self.patch(DESIGN, "| # | Satisfied by |\n|---|---|",
+                   "| # | Satisfied by |\n|---|---|\n| M1 | The thing doer |")
+        self.run_cmd("evidence", "echo proof")
+        self.log(DESIGN)
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 0, text)
+        self.assertIn("fresh session", text)
+        self.assertIn("claude --model sonnet", text)
+
+    def test_phase_names_its_recommended_model(self):
+        self.through_design()
+        code, text = self.run_cmd("phase", "3-development")
+        self.assertEqual(code, 0, text)
+        self.assertIn("model: sonnet", text)
 
 
 class TestStateRoundTrip(Base):
     def test_body_is_preserved_byte_for_byte(self):
         self.start()
-        for path in (STATE, VERSION):
-            fm, body = state.read(path)
-            state.write(path, fm, body)
-            self.assertEqual(state.read(path)[1], body)
+        fm, body = state.read(STATE)
+        state.write(STATE, fm, body)
+        fm2, body2 = state.read(STATE)
+        self.assertEqual(body, body2)
 
     def test_unclosed_front_matter_is_an_error(self):
+        self.write("x.md", "---\nbuild: a\n")
         with self.assertRaises(state.StateError):
-            state.parse("---\nbuild: a\n")
+            state.parse(self.read("x.md"))
 
 
 class TestProject(Base):
     def test_reads_a_fact(self):
-        self.assertIn("python3", self.ok("project", "test"))
+        self.start()
+        code, text = self.run_cmd("project", "test")
+        self.assertEqual(code, 0)
+        self.assertIn("python3", text)
 
     def test_blank_fact_is_a_failure(self):
-        self.assertEqual(self.run_cmd("project", "lint")[0], 1)
+        self.start()
+        code, text = self.run_cmd("project", "lint")
+        self.assertEqual(code, 1)
+        self.assertIn("none", text)
 
 
-class TestFormat(Base):
-    def test_renames_and_adds_sections_without_touching_prose(self):
-        self.through_design()
-        self.patch(DESIGN, "### Feature plan", "### Slice plan")
-        self.patch(DESIGN, "### Data\n", "### Data\n\nWe keep it in one file.\n")
-        text = self.ok("format")
-        design = self.read(DESIGN)
-        self.assertIn("renamed ### Slice plan -> Feature plan", text)
-        self.assertNotIn("Slice plan", design)
-        self.assertIn("We keep it in one file.", design)
+class TestCandidates(Base):
+    def test_nothing_finished_means_no_candidates(self):
+        self.through_requirements()
+        code, text = self.run_cmd("candidates")
+        self.assertEqual(code, 0)
+        self.assertIn("no finished build", text)
 
-    def test_running_twice_changes_nothing(self):
-        self.through_design()
-        self.ok("format")
-        before = {p: self.read(p) for p in (STATE, REQS, DESIGN, VERSION)}
-        self.assertIn("already in the current layout", self.ok("format"))
-        self.assertEqual(before, {p: self.read(p) for p in before})
+    def test_quotes_what_the_last_build_left_and_skips_what_is_settled(self):
+        self.through_review()
+        self.patch(REQS, "| W1 | Other thing | Build 02 |",
+                   "| W1 | Other thing | Build 02 |\n| W2 | Bulk delete | Dropped: unnecessary |")
+        self.publish_phase()
+        self.commit()
+        self.run_cmd("signoff")
+        code, text = self.run_cmd("candidates")
+        self.assertEqual(code, 0, text)
+        self.assertIn("01 W1  Other thing -> Build 02", text)
+        self.assertNotIn("Bulk delete", text)
+        self.assertIn("Build 02: the next thing.", text)
+
+
+class TestNext(Base):
+    def test_sets_and_is_idempotent(self):
+        self.start()
+        self.run_cmd("next", "The developer reviews the M4 split")
+        fm, _ = state.read(STATE)
+        self.assertEqual(fm["next"], "The developer reviews the M4 split")
+        code, text = self.run_cmd("next", "The developer reviews the M4 split")
+        self.assertEqual(code, 0)
+        self.assertIn("already reads", text)
+
+    def test_refuses_empty(self):
+        self.start()
+        code, _ = self.run_cmd("next", "   ")
+        self.assertEqual(code, 1)
+
+
+class TestGateSeverity(Base):
+    """The hook must not block a phase for being unfinished; only signoff demands completeness."""
+
+    def test_unfinished_phase_has_no_bookkeeping_problems(self):
+        self.start()
+        self.run_cmd("phase", "1-requirements")
+        from pipeline_lib import cmd_check, layout
+        problems = cmd_check.validate(layout.repo_root(), BUILD)
+        self.assertTrue(problems, "an unfilled requirements document should fail check")
+        self.assertEqual(cmd_check.bookkeeping_only(problems), [],
+                         "nothing about an unfilled document is bookkeeping drift")
+
+    def test_real_drift_is_always_blocking(self):
+        self.start()
+        self.patch(STATE, "build: " + BUILD, "build: 09-wrong")
+        from pipeline_lib import cmd_check, layout
+        problems = cmd_check.bookkeeping_only(cmd_check.validate(layout.repo_root(), BUILD))
+        self.assertIn("C2", [c for c, _ in problems])
+
+    def test_signoff_still_demands_completeness(self):
+        self.start()
+        self.run_cmd("phase", "1-requirements")
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 1)
+        self.assertIn("C8", text)
 
 
 class TestAbandon(Base):
+    """Abandoning keeps the build's documents and puts its code back as it was before it began."""
+
     def begin(self):
+        """A project with code, then a build that changes code and documents."""
+        os.makedirs("src", exist_ok=True)
         self.write("src/app.py", "old\n")
+        self.write("src/gone.py", "kept until the build\n")
         self.commit()
         self.through_requirements()
         self.commit()
+        self.base = subprocess.run(["git", "rev-parse", "HEAD~1"], capture_output=True,
+                                   text=True, check=True).stdout.strip()
         self.write("src/app.py", "new\n")
         self.write("src/added.py", "new file\n")
+        os.remove("src/gone.py")
+        self.write("docs/research.md", "findings\n")
+        self.write("README.md", "about the new thing\n")
         self.commit()
 
     def test_rolls_back_code_and_keeps_documents(self):
         self.begin()
-        self.ok("abandon")
+        code, text = self.run_cmd("abandon")
+        self.assertEqual(code, 0, text)
         self.assertEqual(self.read("src/app.py"), "old\n")
         self.assertFalse(os.path.exists("src/added.py"))
+        self.assertEqual(self.read("src/gone.py"), "kept until the build\n")
+        self.assertEqual(self.read("docs/research.md"), "findings\n")
+        self.assertEqual(self.read("README.md"), "about the new thing\n")
         self.assertTrue(os.path.exists(REQS))
-        self.assertEqual(state.read(STATE)[0]["status"], "abandoned")
 
-    def test_a_version_is_abandoned_after_its_builds(self):
+    def test_records_the_abandonment_and_what_was_rolled_back(self):
         self.begin()
-        code, text = self.run_cmd("abandon", V)
+        head = self.head()
+        self.run_cmd("abandon")
+        fm, _ = state.read(STATE)
+        self.assertEqual(fm["status"], "abandoned")
+        self.assertEqual(fm["rolled_back"], "%s..%s" % (self.base, head))
+
+    def test_leaves_the_rollback_staged_for_one_commit(self):
+        self.begin()
+        self.run_cmd("abandon")
+        staged = subprocess.run(["git", "diff", "--cached", "--name-only"], capture_output=True,
+                                text=True, check=True).stdout.split()
+        self.assertEqual(sorted(staged), ["src/added.py", "src/app.py", "src/gone.py"])
+
+    def test_dry_run_lists_and_changes_nothing(self):
+        self.begin()
+        code, text = self.run_cmd("abandon", "--dry-run")
+        self.assertEqual(code, 0, text)
+        self.assertIn("roll back M src/app.py", text)
+        self.assertIn("keep      A docs/research.md", text)
+        self.assertEqual(self.read("src/app.py"), "new\n")
+        self.assertEqual(state.read(STATE)[0]["status"], "signed-off")
+
+    def test_keep_spares_a_path(self):
+        self.begin()
+        self.run_cmd("abandon", "--keep", "src/added.py")
+        self.assertTrue(os.path.exists("src/added.py"))
+        self.assertEqual(self.read("src/app.py"), "old\n")
+
+    def test_refuses_a_dirty_tree(self):
+        self.begin()
+        self.write("src/app.py", "uncommitted\n")
+        code, text = self.run_cmd("abandon")
         self.assertEqual(code, 1)
-        self.assertIn("pipeline abandon feat/01-thing", text)
-        self.ok("abandon")
+        self.assertIn("not clean", text)
+        self.assertEqual(state.read(STATE)[0]["status"], "signed-off")
+
+    def test_refuses_a_complete_build(self):
+        self.through_review()
+        self.publish_phase()
         self.commit()
-        self.ok("abandon", V)
-        self.assertEqual(state.read(VERSION)[0]["status"], "abandoned")
-        self.ok("version", "new", "fresh")  # the branch is free again
+        self.run_cmd("signoff")
+        code, text = self.run_cmd("abandon", BUILD)
+        self.assertEqual(code, 1)
+        self.assertIn("complete", text)
+
+    def test_is_idempotent(self):
+        self.begin()
+        self.run_cmd("abandon")
+        self.commit()
+        code, text = self.run_cmd("abandon", BUILD)
+        self.assertEqual(code, 0)
+        self.assertIn("already abandoned", text)
+
+    def test_unagreed_requirements_no_longer_fail_check(self):
+        self.start()
+        self.run_cmd("phase", "1-requirements")
+        self.good_requirements()
+        self.patch(REQS, "| `make demo` | 2026-10-08 |", "| `make demo` | proposed |")
+        self.commit()
+        self.run_cmd("abandon")
+        code, text = self.run_cmd("check", BUILD)
+        self.assertEqual(code, 0, text)
+
+    def test_drift_in_an_abandoned_build_still_fails_check(self):
+        self.begin()
+        self.run_cmd("abandon")
+        self.patch(STATE, "build: " + BUILD, "build: 09-wrong")
+        code, text = self.run_cmd("check", BUILD)
+        self.assertIn("C2", text)
+
+    def test_cannot_advance_or_sign_off_an_abandoned_build(self):
+        self.begin()
+        self.run_cmd("abandon")
+        self.assertEqual(self.run_cmd("phase", "2-design", BUILD)[0], 1)
+        self.assertEqual(self.run_cmd("signoff", BUILD)[0], 1)
+
+    def test_an_abandoned_build_is_in_no_version(self):
+        self.begin()
+        self.run_cmd("abandon")
+        self.run_cmd("index")
+        if os.path.exists(VERSIONS):
+            self.assertNotIn("[%s]" % ID, self.read(VERSIONS))
+
+
+class TestBrownfield(Base):
+    def test_existing_development_readme_prose_survives(self):
+        os.makedirs("docs/development", exist_ok=True)
+        self.write("docs/development/README.md", "# Development\n\nTeam notes that must survive.\n")
+        self.run_cmd("new", "thing")
+        text = self.read("docs/development/README.md")
+        self.assertIn("Team notes that must survive.", text)
+        self.assertIn(BUILD, text)
+
+    def test_existing_brief_is_not_overwritten(self):
+        os.makedirs("docs", exist_ok=True)
+        self.write("docs/project.md", "# Mine\n\n| Fact | Value |\n|---|---|\n| test | make test |\n")
+        self.run_cmd("new", "thing")
+        self.assertIn("make test", self.read("docs/project.md"))
+        self.assertNotIn("Ground rules", self.read("docs/project.md"))
+
+
+class TestIdempotence(Base):
+    def test_second_run_of_everything_changes_nothing(self):
+        self.through_design()
+        self.run_cmd("index")
+        self.commit()
+        for argv in (["index"], ["check"], ["status"], ["project"], ["signoff"]):
+            self.run_cmd(*argv)
+        dirty = subprocess.run(["git", "status", "--porcelain"],
+                               capture_output=True, text=True).stdout.strip()
+        self.assertEqual(dirty, "", "second run was not idempotent:\n%s" % dirty)
+
+
+class TestBuildId(Base):
+    def test_parses_both_forms(self):
+        self.assertEqual(build_id.parse("ST261019.dev-lewis.01.tutor-121"),
+                         ("ST261019.dev-lewis.01", "tutor-121"))
+        self.assertEqual(build_id.parse("01-thing"), ("01", "thing"))
+        # the hyphen form used until 21 October 2026 is still read, never renamed
+        self.assertEqual(build_id.parse("ST261019.recognition.01-recognition"),
+                         ("ST261019.recognition.01", "recognition"))
+        self.assertIsNone(build_id.parse("thing"))
+
+    def test_branch_names_are_made_safe(self):
+        self.assertEqual(build_id.safe_branch("feature/X_y"), "feature-x-y")
+        self.assertEqual(build_id.safe_branch("Dev_Lewis--Tutor121"), "dev-lewis-tutor121")
+
+    def test_sorts_by_date_then_initials_with_legacy_first(self):
+        names = ["ZZ261020.main.01.b", "AA261021.main.01.c", "01-legacy",
+                 "ST261019.master.10.z", "ST261019.master.02-a"]
+        self.assertEqual(sorted(names, key=build_id.sort_key),
+                         ["01-legacy", "ST261019.master.02-a", "ST261019.master.10.z",
+                          "ZZ261020.main.01.b", "AA261021.main.01.c"])
+
+    def test_initials_come_from_the_name_unless_overridden(self):
+        subprocess.run(["git", "config", "user.name", "Scott Turner"], check=True)
+        self.assertEqual(build_id.initials(".")[0], "ST")
+        subprocess.run(["git", "config", "pipeline.initials", "stu"], check=True)
+        self.run_cmd("new", "thing")
+        self.assertEqual(layout.builds(layout.repo_root()), ["STU%s.main.01.thing" % TODAY])
+
+    def test_the_branch_is_part_of_the_id(self):
+        subprocess.run(["git", "checkout", "-q", "-b", "feature/Login_Page"], check=True)
+        self.run_cmd("new", "thing")
+        self.assertEqual(layout.builds(layout.repo_root()),
+                         ["T%s.feature-login-page.01.thing" % TODAY])
+
+    def test_detached_head_is_refused(self):
+        self.run_cmd("new", "thing")
+        self.commit()
+        subprocess.run(["git", "checkout", "-q", "--detach"], check=True)
+        code, text = self.run_cmd("new", "other")
+        self.assertEqual(code, 1)
+        self.assertIn("detached", text)
+
+    def test_id_previews_without_creating_anything(self):
+        code, text = self.run_cmd("id")
+        self.assertEqual(code, 0)
+        self.assertIn(ID, text)
+        self.assertEqual(layout.builds(layout.repo_root()), [])
+        self.run_cmd("new", "thing")
+        self.assertIn(ID2, self.run_cmd("id")[1])
+        self.assertIn("branch    main", self.run_cmd("id", "--parse", BUILD)[1])
+
+    def test_a_legacy_build_still_runs(self):
+        self.start()
+        os.rename(os.path.dirname(STATE), "docs/development/01-thing")
+        self.patch("docs/development/01-thing/0-build.md", "build: " + BUILD, "build: 01-thing")
+        self.assertIn("01-thing", self.run_cmd("status")[1])
+        self.assertEqual(self.run_cmd("phase", "1-requirements")[0], 0)
+        self.assertIn("# Build 01 ", self.read("docs/development/01-thing/1-requirements.md"))
+
+
+class TestOwner(Base):
+    def as_user(self, name):
+        subprocess.run(["git", "config", "user.name", name], check=True)
+
+    def test_new_records_the_owner(self):
+        self.start()
+        self.assertEqual(state.read(STATE)[0]["owner"], "t")
+
+    def test_current_build_prefers_my_own(self):
+        self.start()
+        self.as_user("Lewis Jones")
+        self.run_cmd("new", "theirs")
+        self.as_user("t")
+        self.assertEqual(layout.current_build(layout.repo_root()), BUILD)
+
+
+class TestDeploy(Base):
+    """A service someone puts live: no stage, often no version, and a go-live done by hand."""
+
+    def deploys(self):
+        self.patch("docs/project.md", "| delivery | — |", "| delivery | deploy |")
+        self.patch("docs/project.md", "| publish | — |",
+                   "| publish | manual: the developer publishes to the live server |")
+
+    def test_a_manual_step_is_not_looked_for_on_this_machine(self):
+        self.start()
+        self.deploys()
+        self.assertNotIn("C26", self.run_cmd("check")[1])
+
+    def test_delivery_is_a_known_word(self):
+        self.start()
+        self.patch("docs/project.md", "| delivery | — |", "| delivery | ship it |")
+        self.assertIn("C14", self.run_cmd("check")[1])
+
+    def test_a_deployed_build_completes_with_no_version_and_no_stage(self):
+        self.through_review()
+        self.deploys()
+        self.publish_phase()
+        self.commit()
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 0, text)
+        tags = subprocess.run(["git", "tag", "--list"], capture_output=True, text=True).stdout
+        self.assertIn("build/" + BUILD, tags)
+
+    def test_a_deployed_version_needs_no_stage(self):
+        self.through_requirements()
+        self.deploys()
+        self.run_cmd("phase", "2-design")
+        self.plan_version("2026.10.19")
+        self.assertNotIn("C23", self.run_cmd("check")[1])
+
+    def test_the_live_check_pays_what_review_owes(self):
+        self.through_development()
+        self.deploys()
+        self.review(owed="Reachable on the live site")
+        self.commit()
+        self.run_cmd("signoff")
+        self.publish_phase()
+        self.assertIn("live check has no row", self.run_cmd("check")[1])
+        self.patch(PUBLISH, "| # | Check | Result |\n|---|---|---|",
+                   "| # | Check | Result |\n|---|---|---|\n| 1 | M1 on the live site | Pass |")
+        self.assertNotIn("C25", self.run_cmd("check")[1])
+
+    def test_an_install_test_heading_still_counts(self):
+        self.through_development()
+        self.review(owed="Install from the notes alone")
+        self.commit()
+        self.run_cmd("signoff")
+        self.publish_phase()
+        self.patch(PUBLISH, "## Delivery test", "## Install test")
+        self.patch(PUBLISH, "| # | Check | Result |\n|---|---|---|",
+                   "| # | Check | Result |\n|---|---|---|\n| 1 | M1 from the notes | Pass |")
+        self.assertNotIn("C25", self.run_cmd("check")[1])
+
+    def test_format_renames_the_old_publish_headings(self):
+        self.through_review()
+        self.publish_phase()
+        self.patch(PUBLISH, "## Delivery test", "## Install test")
+        self.patch(PUBLISH, "## What was delivered", "## Distributable")
+        self.run_cmd("format")
+        text = self.read(PUBLISH)
+        self.assertIn("## Delivery test", text)
+        self.assertIn("## What was delivered", text)
+        self.assertNotIn("## Install test", text)
+
+
+class TestTeam(Base):
+    def as_user(self, name):
+        subprocess.run(["git", "config", "user.name", name], check=True)
+
+    def test_the_gate_leaves_a_teammates_build_to_them(self):
+        from pipeline_lib import cmd_check
+        self.start()
+        self.run_cmd("phase", "1-requirements")
+        self.as_user("Lewis Jones")
+        self.run_cmd("new", "theirs")
+        root = layout.repo_root()
+        theirs = [b for b in layout.builds(root) if b.endswith(".theirs")][0]
+        self.patch(layout.state_path(root, theirs), "build: " + theirs, "build: 09-wrong")
+        self.assertEqual(cmd_check.gate(root, "t"), [])
+        self.assertIn(theirs, [b for b, _, _ in cmd_check.gate(root, "Lewis Jones")])
+
+    def test_the_gate_ignores_a_tool_missing_from_this_machine(self):
+        from pipeline_lib import cmd_check
+        self.start()
+        self.run_cmd("phase", "1-requirements")
+        self.patch("docs/project.md", "| test | python3 |", "| test | ./no-such-runner |")
+        self.assertIn("C26", self.run_cmd("check")[1])
+        self.assertEqual(cmd_check.gate(layout.repo_root(), "t"), [])
+
+    def test_a_squash_merge_explains_a_missing_accepted_commit(self):
+        self.through_development()
+        fm, body = state.read(STATE)
+        fm["accepted"] = "0" * 40
+        state.write(STATE, fm, body)
+        self.assertIn("C18", self.run_cmd("check")[1])
+        self.patch("docs/project.md", "| merge | — |", "| merge | squash |")
+        self.assertNotIn("C18", self.run_cmd("check")[1])
+
+    def test_a_reopened_phase_keeps_one_signer(self):
+        self.through_development()
+        self.run_cmd("phase", "3-development", "--reopen")
+        self.commit()
+        self.run_cmd("signoff")
+        signers = [e for e in state.read(STATE)[0]["signed_off_by"]
+                   if e.startswith("3-development=")]
+        self.assertEqual(signers, ["3-development=t"])
+
+    def test_signoff_notes_a_signer_who_is_not_the_owner(self):
+        self.start()
+        self.run_cmd("phase", "1-requirements")
+        self.good_requirements()
+        self.log(REQS)
+        self.as_user("Lewis Jones")
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 0, text)
+        self.assertIn("owned by t", text)
+
+    def test_completing_off_main_says_so_and_names_the_remote(self):
+        self.through_review()
+        self.patch("docs/project.md", "| main | — |", "| main | master |")
+        self.publish_phase()
+        subprocess.run(["git", "remote", "add", "upstream", "https://example.invalid/x.git"],
+                       check=True)
+        self.commit()
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 0, text)
+        self.assertIn("main branch is master but this is main", text)
+        self.assertIn("git push upstream build/" + BUILD, text)
+
+    def test_abandon_keeps_a_file_a_teammate_also_changed(self):
+        TestAbandon.begin(self)
+        self.write("src/app.py", "a teammate's fix\n")
+        subprocess.run(["git", "add", "-A"], check=True)
+        subprocess.run(["git", "-c", "user.name=Lewis Jones", "commit", "-qm", "fix"], check=True)
+        code, text = self.run_cmd("abandon", "--dry-run")
+        self.assertIn("shared    M src/app.py", text)
+        self.assertIn("roll back A src/added.py", text)
+
+    def test_abandon_keeps_a_file_merged_in_from_another_branch(self):
+        TestAbandon.begin(self)
+        subprocess.run(["git", "checkout", "-q", "-b", "side"], check=True)
+        self.write("src/added.py", "changed on another branch\n")
+        self.commit()
+        subprocess.run(["git", "checkout", "-q", "main"], check=True)
+        subprocess.run(["git", "merge", "-q", "--no-ff", "-m", "merge side", "side"], check=True)
+        text = self.run_cmd("abandon", "--dry-run")[1]
+        self.assertIn("shared    A src/added.py", text)
+        self.assertIn("roll back M src/app.py", text)
 
 
 class TestSuggest(Base):
-    def test_version_documents_and_code_are_kept_apart(self):
-        self.start()
+    """`suggest` reads git and prints a commit for the developer to run; it never makes one."""
+
+    HISTORY = ["Jupiter - Metis - New message category", "Merge branch 'develop' into Dev-Lewis",
+               "Jupiter - StudentPortal - Update NEA Appeal form", "Add pipeline project doc",
+               "Jupiter - Student portal - update Appeals form", "Jupiter - Metis - BoT Patch"]
+
+    def history(self, subjects=None):
+        self.write("seed.txt", "seed\n")
+        for subject in (subjects or self.HISTORY)[::-1]:  # oldest first
+            subprocess.run(["git", "add", "-A"], check=True)
+            subprocess.run(["git", "commit", "-q", "--allow-empty", "-m", subject], check=True)
+
+    def write(self, path, text):
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        super().write(path, text)
+
+    def git_state(self):
+        log = subprocess.run(["git", "log", "--format=%H"], capture_output=True, text=True).stdout
+        status = subprocess.run(["git", "status", "--porcelain"], capture_output=True,
+                                text=True).stdout
+        staged = subprocess.run(["git", "diff", "--cached"], capture_output=True, text=True).stdout
+        return log, status, staged
+
+    def test_clean_tree_has_nothing_to_commit(self):
+        self.history()
+        code, text = self.run_cmd("suggest")
+        self.assertEqual(code, 0)
+        self.assertIn("nothing to commit", text)
+
+    def test_message_follows_the_history_and_names_the_app(self):
+        self.history()
+        self.write("Metis/Controllers/A.cs", "x\n")
+        self.write("StudentPortal/Views/B.cshtml", "y\n")
+        code, text = self.run_cmd("suggest")
+        self.assertEqual(code, 0)
+        self.assertIn("Jupiter - <App> - <what changed>", text)
+        self.assertIn("4 of the last 6 commits follow it", text)
+        self.assertIn("git commit -m 'Jupiter - Metis - <what changed>'", text)
+        # the history sometimes wrote "Student portal"; the commonest spelling wins
+        self.assertIn("git commit -m 'Jupiter - StudentPortal - <what changed>'", text)
+        self.assertIn("git add -- Metis/Controllers/A.cs", text)
+
+    def test_the_brief_wins_over_the_history(self):
+        self.history()
+        self.run_cmd("new", "thing")
+        self.patch("docs/project.md", "| commits | — |", "| commits | `[<Area>] <what changed>` |")
+        self.write("Metis/A.cs", "x\n")
+        text = self.run_cmd("suggest")[1]
+        self.assertIn("from the brief's `commits` fact", text)
+        self.assertIn("git commit -m '[Metis] <what changed>'", text)
+
+    def test_docs_code_and_other_builds_are_kept_apart(self):
+        self.history()
+        self.write("docs/development/%s/1-requirements.md" % BUILD, "mine\n")
+        self.write("docs/development/ZZ261020.main.01.theirs/0-build.md", "theirs\n")
+        self.write("docs/development/README.md", "index\n")
+        self.write("Ganymede/Lib.cs", "g\n")
         self.write("Metis/Code.cs", "m\n")
-        self.write("docs/development/other/version.md", "theirs\n")
-        text = self.ok("suggest")
-        self.assertIn("documents (version feat)", text)
-        self.assertIn("commit 1 of 2: Metis", text)
-        self.assertIn("another version's documents", text.split("check before committing")[1])
+        os.makedirs("docs/development/%s" % BUILD, exist_ok=True)
+        text = self.run_cmd("suggest", "--build", BUILD)[1]
+        self.assertIn("commit 1 of 3: Ganymede", text)
+        self.assertIn("commit 2 of 3: Metis", text)
+        self.assertIn("commit 3 of 3: build documents", text)
+        self.assertIn("'Jupiter - Docs - <what changed>'", text)
+        self.assertIn("docs/development/README.md", text.split("commit 3 of 3")[1])
+        unclear = text.split("check before committing")[1]
+        self.assertIn("another build's documents", unclear)
+        self.assertIn("ZZ261020.main.01.theirs/0-build.md", unclear)
+
+    def test_run_time_output_is_listed_not_suggested(self):
+        self.history()
+        self.write("Metis/bin/Debug/x.dll", "bin\n")
+        self.write("Metis/Code.cs", "m\n")
+        text = self.run_cmd("suggest")[1]
+        head, tail = text.split("check before committing")
+        self.assertNotIn("bin/Debug", head)
+        self.assertIn("Metis/bin/Debug/x.dll", tail)
+
+    def test_no_history_falls_back_to_a_plain_subject(self):
+        self.write("a.txt", "a\n")
+        text = self.run_cmd("suggest")[1]
+        self.assertIn("no convention found in 0 commits", text)
+        self.assertIn("git commit -m '<what changed>'", text)
+
+    def test_all_lists_everything_in_one_commit(self):
+        self.history()
+        self.write("Metis/A.cs", "x\n")
+        self.write("Ganymede/B.cs", "y\n")
+        text = self.run_cmd("suggest", "--all")[1]
+        self.assertIn("commit 1 of 1", text)
+        self.assertNotIn("commit 2", text)
+
+    def test_suggesting_changes_nothing(self):
+        self.history()
+        self.write("Metis/A.cs", "x\n")
+        self.write("seed.txt", "edited\n")
+        before = self.git_state()
+        self.run_cmd("suggest")
+        self.run_cmd("suggest", "--all")
+        self.assertEqual(self.git_state(), before)
 
     def test_git_is_only_read(self):
+        from pipeline_lib import gitread
         for verb in ("commit", "add", "push", "tag", "reset", "checkout", "stash", "merge"):
             with self.assertRaises(gitread.NotReadOnly):
                 gitread.read(".", verb)
         with open(os.path.join(os.path.dirname(gitread.__file__), "cmd_suggest.py"),
                   encoding="utf-8") as fh:
-            self.assertNotIn("subprocess", fh.read())
-
-
-class TestVersionRules(unittest.TestCase):
-    """The rules alone, without a repository."""
-
-    def test_scope_rows_left_planned_are_open(self):
-        doc = ("## Scope\n\n| # | Feature | Status |\n|---|---|---|\n| V1 | a | done |\n"
-               "| V2 | b | planned |\n| V3 | c | moved to next |\n")
-        self.assertEqual([m.split()[2] for _, m in versions.scope_open(doc)], ["V2"])
-
-    def test_owed_reads_the_last_column(self):
-        review = ("## Requirements met\n\n| # | R | Dev | Now | Owed to go-live |\n"
-                  "|---|---|---|---|---|\n| M1 | a | Pass | Pass | live page |\n"
-                  "| M2 | b | Pass | Pass | — |\n")
-        self.assertEqual(versions.owed("v/03-x", review), ["03/M1"])
-
-    def test_a_stray_needs_a_dated_agreement(self):
-        at = {"v/01-a": {"signed_off": list(model.PHASES)},
-              "w/01-b": {"phase": "2-design", "signed_off": ["1-requirements"]}}
-        doc = ("## Also in this commit\n\n| Build | Phase | Why | Agreed |\n|---|---|---|---|\n"
-               "| w/01-b | 2-design | no code | proposed |\n")
-        self.assertEqual([c for c, _ in versions.strays("v", at, doc, "abc")], ["C29"])
-        doc = doc.replace("proposed", "2026-10-26")
-        self.assertEqual(versions.strays("v", at, doc, "abc"), [])
+            source = fh.read()
+        self.assertNotIn("subprocess", source)  # every git call goes through the allow-list
 
 
 if __name__ == "__main__":

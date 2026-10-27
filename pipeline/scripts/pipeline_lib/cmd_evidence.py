@@ -1,10 +1,8 @@
-"""evidence <command...> -- run it and quote it, verbatim, into the current document.
+"""evidence <command...> -- run it and quote it, verbatim, into the current phase document.
 
 This mechanises "any claim about a system you do not control must quote the command and output
 that prove it". Without it the rule depends on an agent choosing to paste accurately from memory,
 which is the failure the rule exists to prevent.
-
-The current document is the build's phase document, or a small version's version.md.
 """
 
 import os
@@ -23,9 +21,13 @@ def run(args, out):
         return 2
 
     root = layout.repo_root()
-    target = _target(root)
+    build = layout.current_build(root)
+    path = layout.state_path(root, build)
+    fm, _ = state.read(path)
+
+    target = path if fm.get("size") == "small" else layout.phase_path(root, build, fm["phase"])
     if not os.path.exists(target):
-        out.fail("no document to quote into yet: %s" % layout.rel(root, target))
+        out.fail("no document for %s yet; run: pipeline phase %s" % (fm["phase"], fm["phase"]))
         return 1
 
     command = " ".join(args)
@@ -46,21 +48,11 @@ def run(args, out):
     block.append("```")
 
     _append(target, "\n".join(block))
-    out.say("updated %s: appended a %d-line evidence block (exit %d)"
-            % (layout.rel(root, target), len(lines), result.returncode))
+    out.say("appended %d-line evidence block to %s (exit %d)"
+            % (len(lines), os.path.relpath(target, root), result.returncode))
     if result.returncode != 0:
         out.say("the command failed; the failure is recorded rather than hidden")
     return 0
-
-
-def _target(root):
-    version = layout.current_version(root)
-    vfm, _ = state.read(layout.version_path(root, version))
-    if vfm.get("type") == "small" or not layout.in_progress(vfm) or vfm.get("step") == "publish":
-        return layout.version_path(root, version)
-    build = layout.current_build(root)
-    fm, _ = state.read(layout.state_path(root, build))
-    return layout.phase_path(root, build, fm["phase"])
 
 
 def _append(path, block):

@@ -1,31 +1,4 @@
-# Migrating
-
-## To versions (format 3)
-
-Builds written before versions live directly under `docs/development/<id>.<slug>/` and carry
-`size`, `version` and `stage` in their front matter. Each one moves into the version it goes live
-with, which the developer names:
-
-```
-pipeline format --upgrade                                  # lists what needs moving
-pipeline format --upgrade <old build> --version <name>     # moves one
-```
-
-It creates the version on the current branch if it does not exist, moves the folder to
-`docs/development/<name>/<NN>-<slug>/`, drops the retired keys, renames *Owed to publish* to
-*Owed to go-live*, and adds the extra `../` to links out of the folder where that makes them
-resolve. A build that had reached `5-publish` ends at `4-review`, reviewed: publish is now the
-version's. Its `5-publish.md` stays in the folder; fold its go-live checklist, release notes,
-delivery test rows (as *Live checks*, named `<NN>/<id>`) and rollback into `version.md`, then
-delete it. `docs/development/README.md` and `VERSIONS.md` are no longer generated; delete them
-once read. Then `pipeline check`, and the developer commits.
-
-A small build is moved by hand: start a small version and carry its record across.
-
-Rehearse on a throwaway clone first. Everyone who works in the project updates their skills on
-the same day: older skills read format 3 as wrong, and their hook would block.
-
-## From the five-phase model
+# Migrating a build from the five-phase model
 
 The first version of pipeline had five phases: `1-requirements`, `2-design`, `3-implementation`,
 `4-testing`, `5-review`. It now has four. Implementation and testing became one cycled

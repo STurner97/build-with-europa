@@ -1,132 +1,256 @@
 # The dispatcher
 
-`~/.claude/skills/pipeline/scripts/pipeline <command>` — bookkeeping only; it never writes
-content. Every command prints what it changed, one line each, and names every file it created or
-updated by its path from the repo root, so the agent can link it. Exit codes: 0 success, 1 a
-validation failure, 2 a usage error. Python 3 standard library only.
+`~/.claude/skills/pipeline/scripts/pipeline` — Python 3, standard library only, no project
+knowledge. It resolves its own directory, so it works wherever the skill is installed.
 
-The developer never needs to type one: they start each step with a slash command, and the agent
-runs these.
+## Contracts
 
-## Versions
+Every subcommand: prints what it changed, one line per change, so you learn the result without
+re-reading files; is idempotent, so running it twice is running it once; exits `0` success, `1`
+validation failure, `2` usage error; touches only front matter, never prose, except `evidence`
+which appends and `format`, which moves whole sections and adds marked empty ones; and **never
+invents content** — a script that writes requirements is a worse
+agent, not a better script.
 
-### `version new <name> [--small]`
+## Subcommands
 
-Starts a version on the current branch: `docs/development/<name>/version.md`, from the standard
-or small template, recording the branch and the owner (`git config user.name`). Refuses:
+### `new <slug> [--small] [--title "Human title"]`
 
-- a second version in progress on the branch (C27); an approved version waiting to go live may
-  sit beside one in progress;
-- a name already used by a folder here, by `v<name>` as a tag, or by a version on any branch this
-  clone knows (`git fetch` first on a team);
-- a name that is not lowercase words joined by hyphens.
+Allocates the build's id, creates the folder `<id>.<slug>` and its state file at
+`phase: 1-requirements` with `owner:` from `git config user.name`, scaffolds `docs/project.md`
+if the project has no brief, and regenerates the index.
 
-Scaffolds `docs/project.md` if there is none.
+**Ask the developer about size before running this.**
 
-### `version rename <new> [<version>]`
+### `id [--parse <build>]`
 
-Renames a version until it is live: the folder moves, the front matter and title follow. Links
-inside the version are relative, so nothing else changes.
+Read-only. Prints the id `new` would allocate and how each part was derived; `--parse` prints
+the parts of an existing build's name. A build id is `<INITIALS><YYMMDD>.<BRANCH>.<NN>`, for
+example `ST261019.master.01`, and the folder adds the slug: `ST261019.master.01.save-management`.
 
-### `version [show] [<version>]`
+- **Initials** — `git config pipeline.initials` if set, else the first letter of each word of
+  `user.name`. Set the override when two people share initials.
+- **Date** — the day `new` runs.
+- **Branch** — the branch checked out, lowercased, with anything outside `a-z 0-9 -` turned into
+  `-` (`feature/X_y` becomes `feature-x-y`). A detached HEAD is refused. The branch names where
+  the build began; it does not change when the build is merged.
+- **NN** — the next number for that initials, date and branch.
 
-The version's type, branch and state, each build's readiness, open scope rows, and — once the
-approval is committed — the command to merge it: `git merge <commit>`.
+A sequential number cannot be made safe under git — two branches pushed at the same time take the
+same one — but who, when and where can only collide with yourself, and `new` scans your own
+folders. Builds named `NN-slug` before this are still read and never renamed. **Never write an id
+by hand**; run `new`, or `id` to preview one.
 
-## Builds
+### `status [build]`
 
-### `new <build-name> [--title "…"]`
+Read-only. With no argument, a table across every build, oldest first (by the id's date, then
+initials; legacy numbered builds first). With a build named, its full front matter, which
+documents exist, which phases are signed off, and its open questions.
 
-Starts a build in the current version: `docs/development/<version>/<NN>-<build-name>/`, numbered
-in order within the version, with its state file and `1-requirements.md`. Refuses with no version
-in progress, and in a small version.
+Commands that take an optional build fall back to the one the working directory sits in, then
+the only unfinished build, then the only unfinished build **owned by the current git user** — so
+a teammate's build merged in from their branch does not make every command ask which you mean.
 
-### `phase <name> [build] [--force | --reopen]`
+### `phase <name> [build] [--force]`
 
-Advances a build to `1-requirements`, `2-design`, `3-development` or `4-review`, creating the
-document and printing the phase's model. Refuses an unsigned predecessor (`--force` skips it and
-records `forced:`), a blocked build, and going backwards without `--reopen`, which unsigns that
-phase and every later one and clears `accepted:`. Refuses `5-publish` and any name ending in
-`release`.
+Creates the phase document from its template with a navigation header, sets `phase` and `gate`,
+resets `status` to `in-progress`, regenerates the index.
 
-### `phase publish [version]`
+Refuses while `status: blocked`. Refuses to enter a phase whose predecessors are unsigned.
+Refuses to go back to an earlier phase unless `--reopen` is given; with it, that phase and every
+later one are unsigned, the accepted commit is cleared if development is reopened, and the phase
+is recorded in `reopened:`. This is how a defect found in review returns to development.
+Refuses a retired phase name (`3-implementation`, `4-testing`, `5-review`) and says where its work
+now lives, and refuses any name containing `release` as out of scope. Prints the phase's recommended model.
+`--force` overrides and records the fact in `forced:` — a shortcut that leaves a trace.
 
-Moves the version to its publish step. Refuses while any build in it is unreviewed, and for a
-small version.
+On a `small` build it updates front matter and writes no document.
 
-## Gates
+### `next "<text>" [build]`
 
-### `signoff [build | version]`
+Sets `next`, the one line that makes a build resumable. Use it rather than editing the state file,
+because `phase` writes a placeholder and patching that by hand means guessing its current value.
 
-Records the developer's sign-off at the current gate, refusing on any `check` failure, and prints
-the ✅ banner: who signed, at which commit, and the next slash command and model. With no target,
-it is the version when the version is at a gate, else the current build.
+### `signoff [build] [--phase <name>]`
 
-| Gate | Also |
-|---|---|
-| A build's phase | Review refuses a dirty tree and records `accepted:` (HEAD) |
-| A version's publish, or a small version | Refuses a dirty tree; runs the precheck on HEAD; records `approved:` (HEAD); the version's step becomes `live` |
-| A version's live | Requires the approval merged into the brief's `main`; tags `v<name>` on the commit where it arrived there (the merge, or the approval itself after a fast-forward), never HEAD; records `live:` |
+Runs `check` and refuses on any failure. Records the phase in `signed_off`, sets
+`status: signed-off`, sets `next` to the following phase, regenerates the index.
 
-### `check [build | version]`
+Records who signed in `signed_off_by`, from `git config user.name`; a phase reopened and signed
+again keeps only its latest signer. The build's owner signs every gate of it: a sign-off by
+someone else is recorded, with a note saying so.
 
-Validates everything below. A clean check of something at `status: awaiting-signoff` prints the
-🚦 banner, which the agent quotes verbatim.
+Signing off `3-development`, `4-review` or `5-publish` requires a clean working tree — each is
+signed off against a commit. `3-development` records `HEAD` as `accepted:`. `5-publish` completes
+the build and creates the tag `build/<id>.<slug>`, and `v<version>` when a version other than
+`none` is recorded — namespaced so build tags never collide with release versioning. When the
+brief records a `main` branch and this is not it, it says so: tags belong on the commit that went
+live. It then prints the `git push <remote> <tags>` command, naming the remote the branch tracks,
+since `git push` sends no tags, and notes that a tag is not a GitHub Release. It never pushes. On
+a dirty tree it records nothing and says so.
 
-## Others
+### `check [build]`
 
-| Command | Use |
-|---|---|
-| `status [version \| build] [--all]` | The tree for this branch: versions, then builds, with `next`. `--all` reads every local and remote branch's tip through git |
-| `next "<text>" [build \| version]` | Set the immediate next action |
-| `evidence <command…>` | Run under bash and append the command and its verbatim output, exit status included, to the current document: the build's phase document, or `version.md` at publish and in a small version |
-| `suggest [--build <build or version>] [--all]` | Read-only: one suggested commit per concern, in the repo's style. Never commits |
-| `abandon [build] [--dry-run] [--keep <path>] [--include-shared]` | Stop a build: keep its documents, stage the rollback of its code |
-| `abandon <version>` | Close a version once its unfinished builds are abandoned |
-| `format [build \| version] [--dry-run]` | Bring documents to the templates' layout without changing a sentence |
-| `format --upgrade [<old build> --version <name>]` | Move a build from before versions into a version (see [migration.md](migration.md)) |
-| `index` | Regenerate navigation headers and each version's *Builds* list |
-| `project [fact]` | Read a fact from `docs/project.md` |
-| `hook --install \| --uninstall \| --status` | The Stop hook, once per machine |
-
-## The go-live precheck
-
-Run by `check` at publish and by both version sign-offs. It reads git, not the working tree:
-
-| Code | Means |
-|---|---|
-| C28 | A build is not reviewed, or its review is not in the commit; at live, the approval is not committed, or not in `main` |
-| C29 | An unfinished build of another version is in the commit going live, without an *Also in this commit* row giving a reason and a dated agreement |
-| C30 | The version's scope has an open row, or its go-live checklist, release notes, rolling back or (at live) what went live is empty, or its edit log has no dated entry |
-| C32 | An earlier version on the branch is approved but not live yet |
-| C25 | A requirement a build owes to go-live has no row in *Live checks*, or, at live, no result |
-
-## Every check
+Validates everything below. Run it before asking for sign-off, so the developer is never asked
+to approve something that fails.
 
 | Code | Checks |
 |---|---|
-| C1 | Front matter present, keys and values valid, written to the current format |
-| C2 | `build:` or `version:` matches its folder |
-| C3 | `updated` is a date, not in the future |
-| C4 | `gate` and `next` are not empty |
-| C5 | Signed-off phases are consistent with the current one |
-| C6 | Each signed-off and current phase has its document |
-| C7, C8 | Requirements: ids in the right sections, a Must, a Won't-have |
-| C9, C10 | Design mentions every Must and holds an evidence block |
-| C11 | Every `O<n>` referenced is declared; `blocked_on` names declared questions |
-| C12 | No `TODO`/`TBD` in a signed-off document |
-| C13 | A version signed off as live has its tag |
-| C14, C16, C26 | The brief exists, its facts are valid, commands resolve on this machine (C26), a test command once development starts (C16) |
-| C15 | Links resolve |
-| C17 | Every Must has a real UAT verdict |
-| C18 | `accepted:` is a commit |
-| C19 | Each phase document has a dated edit-log entry |
-| C20 | Review has a final acceptance with verdicts, and next steps |
-| C22 | Every requirement says how it is accepted, and is agreed |
-| C24 | Review's *Requirements met* has a verdict for every requirement |
-| C27 | One version in progress per branch |
-| C33 | Written by newer skills than these: update your skills (never blocks the hook) |
+| C1 | Front matter present, required keys present, values within vocabulary |
+| C2 | `build` matches the folder name |
+| C3 | `updated` is a real date, not in the future |
+| C4 | `gate` and `next` are non-empty |
+| C5 | `signed_off` is consistent with `phase` |
+| C6 | Every signed-off phase and the current phase has its document |
+| C7 | Requirement ids are unique, sit in the section matching their letter, and have text; at least one Must |
+| C8 | **The Won't-have section exists and is non-empty** |
+| C9 | The design mentions every Must id |
+| C10 | **The design holds at least one evidence block** |
+| C11 | Every `O<n>` referenced anywhere is declared in the state file; every `blocked_on` id exists |
+| C12 | No `TODO` or `TBD` in a signed-off phase's document |
+| C13 | A complete build has its git tag |
+| C14 | The brief exists; `delivery` and `merge`, when recorded, are known words |
+| C15 | Every markdown link in the build resolves |
+| C16 | A test command is recorded once development starts |
+| C17 | In development, every Must has a row in the acceptance table with a real verdict — not blank, `pending` or `not yet run` |
+| C18 | A recorded `accepted` commit exists — unless the brief records `merge: squash` or `rebase`, which replace a branch's commits by design |
+| C19 | Every signed-off phase document, and the current one, has an **Edit log** with a dated entry |
+| C20 | In review, the **Final acceptance** table has real verdicts and **Next steps** is written |
+| C21 | Until publish is signed off: when the project delivers, a `version` (or `none`) is recorded, with a `stage` for a distributable, and the version is not already tagged; a stage is alpha, beta or full |
+| C22 | Format 2: every M, S and C row says how it is **accepted** and is **agreed** — a date or `fix`, not blank or `proposed` |
+| C23 | Format 2, from design: a `version` (or `none`) is planned, with a `stage` unless the project deploys |
+| C24 | Format 2, from review: **Requirements met** has a row for every M, S and C, with a real verdict now |
+| C25 | Format 2, in publish: every requirement review owes to publish has a **Delivery test** row (an install test, or a live check; `Install test` still counts) with a real result |
+| C26 | Every command the brief records — `test`, `build`, `lint`, `deploy`, `publish` — resolves on this machine. A step done by hand is written `manual: …` and never looked for |
 
-The Stop hook blocks only on bookkeeping while a step is in progress, ignores C26 and C33, and
-leaves other owners' work to them. When nothing blocks but this developer's work awaits sign-off,
-it shows a 🚦 system message.
+C8 and C10 are the two worth most: C8 is the only mechanical resistance to scope creep in the
+whole workflow, and C10 is the only thing making evidence-not-assertion more than a hope.
+
+HTML comments, fenced blocks and inline code spans are stripped before checking, so template
+prompts, commented examples and illustrative links never read as content.
+
+**C7–C10, C16, C17 and C19–C25 are completeness checks**: a phase in progress is supposed to
+fail them.
+`signoff` always enforces every code, but the `Stop` hook ignores these while a phase is
+`in-progress` or `blocked`, so an unfinished document never blocks a turn. They apply from the
+moment a phase claims to be done.
+
+**C26 is true of a machine, not of the work**: `check` and `signoff` report it, the hook never
+blocks on it, so a teammate without a tool is not trapped.
+
+### `evidence <command…>`
+
+Runs the command through **bash** from the repository root and appends it with its output,
+verbatim, under `## Evidence` in the current phase document. Records the exit status when
+non-zero — a command that failed is evidence too, and an agent quietly retrying until something
+passes is the behaviour this guards against.
+
+Output longer than 60 lines is truncated with a count.
+
+### `index`
+
+Regenerates `docs/development/README.md`, `docs/development/VERSIONS.md` and every navigation
+header, from the state files. Only fenced generated regions (`<!-- pipeline:nav -->`,
+`<!-- pipeline:index -->`, `<!-- pipeline:versions -->`) are rewritten; prose is never touched.
+`VERSIONS.md` is created once a build records a version or the brief records `publish`, with the
+default scheme from [versioning.md](versioning.md) below its fence for the project to own. Fences
+written as `gravity:` before the skill was renamed are renamed in place. `new`, `phase` and
+`signoff` run it for you.
+
+The generated regions are a pure function of the state files, so two branches that both changed
+builds conflict there on merge. Resolve such a conflict by taking either side, running `index`,
+and committing the result.
+
+### `abandon [build] [--dry-run] [--keep <path>]... [--include-shared]`
+
+Stops a build for good. Finds the commit before the build began (the parent of the commit that
+added its state file; git's empty tree if that was the repository's first) and lists every file
+changed since: documentation, meaning anything under `docs/` or ending `.md`, is kept, and so is
+any `--keep` path or folder; so is any **shared** file — one also changed since the build began
+by a commit merged in from another branch, or by someone other than the build's owner — since
+rolling it back would undo a teammate's work (`--include-shared` rolls those back too);
+everything else is rolled back. Added files are removed and changed
+or deleted ones restored from that commit, staged and **not committed**, so the agent's record
+of why goes into the same commit. Sets `status: abandoned` and `next`, and records
+`rolled_back: <before>..<last>`.
+
+`--dry-run` lists and changes nothing. Refuses a dirty tree and a complete build; abandoning an
+abandoned build says so and does nothing. Afterwards `phase` and `signoff` refuse the build,
+`check` holds it to bookkeeping only (C1–C6, C11–C15, C18), and it leaves `VERSIONS.md` and
+`candidates`.
+
+### `candidates [build] [--all]`
+
+Read-only. Quotes what the last finished build left for the next: Won't-have rows not yet settled
+(dropped, moved or outside the workflow are skipped), review issues sized outside the build, and
+review's next steps. `--all` covers every finished build. The start of the requirements
+conversation; it decides nothing.
+
+### `format [build] [--upgrade] [--dry-run]`
+
+Brings documents to the current templates' layout: known sections in template order, renamed
+headings (`Slice plan` to `Feature plan`; `Distributable`, `Install test` and `Withdrawing it`
+to `What was delivered`, `Delivery test` and `Rolling back`) renamed, missing required sections
+added with `_Not recorded: added by pipeline format._`. Unknown sections stay after the one
+they followed; optional ones are never added; text is never changed. `--upgrade` also sets
+`format:` to the current format. `--dry-run` prints and writes nothing. See
+[migration.md](migration.md).
+
+### `project [fact]`
+
+Prints a fact from `docs/project.md` — `stack`, `test`, `build`, `lint`, `delivery`, `deploy`,
+`publish`, `main`, `merge`, `commits`, `docs` — or all of them. This is the only way a skill
+learns a project command or a team convention. Any other two-column fact row is readable too.
+
+| Fact | Means | When it is a dash |
+|---|---|---|
+| `delivery` | `distribute` (a package people install), `deploy` (a service someone puts live) or `none` | `distribute` if `publish` is recorded, else `none` |
+| `deploy` | Puts a build on a test or staging environment for review | No test environment |
+| `publish` | Packages the distributable, or puts the build live | Nothing to publish yet |
+| `main` | The branch that goes live | No branch rules |
+| `merge` | `merge`, `squash` or `rebase`: how a branch reaches `main` | `merge` |
+| `commits` | The team's commit message convention | Caveman (terse, no filler) |
+
+A command a person performs by hand is recorded as `manual: <who does what>` — for example
+`manual: the developer publishes to the live server`. No machine can run it, so C26 does not look
+for it, and the skills treat it as the developer's step: the agent prepares it and verifies it.
+
+### `suggest [--build <name>] [--all]`
+
+Prints the commits the developer should make, and makes none. It reads git only, through
+`gitread.py`, which refuses every subcommand but `status`, `log`, `diff` and `rev-parse`; a test
+tries `commit`, `add`, `push`, `tag`, `reset` and others against it.
+
+Output: the number of pending files; the **message style** and where it came from; up to three
+recent subjects as examples; then one suggested commit per concern, each with its files, a
+`git add -- <files>` line and a `git commit -m '<message>'` line. The words for what changed are
+left as `<what changed>` for the agent to write.
+
+- **Message style.** The brief's `commits` fact wins (the first backticked pattern in it, with
+  `<App>` or `<Area>` filled from the group). Otherwise it is learned from the last 30 non-merge
+  subjects: the commonest leading part, as `<prefix> - <App> - <what changed>`, used only when at
+  least half of them follow it, and printed with how many do. With no convention it falls back to
+  a plain `<what changed>` subject.
+- **Groups.** Files under `docs/development/` that belong to this build (or sit at its top
+  level, like the index) are one group labelled `Docs`; every other file groups by its top-level
+  folder, so a change to one application is never suggested together with another's. Which build
+  is "this build" is `--build`, else the current one.
+- **Listed, never suggested.** Run-time output (`bin`, `obj`, `node_modules`, `__pycache__`,
+  `*.log`, `*.db` and the like) and other builds' documents appear under "check before
+  committing".
+- `--all` prints one commit for everything pending. A clean tree prints "nothing to commit" and
+  exits 0.
+
+`signoff` runs the same output beneath its "working tree is not clean" refusal.
+
+### `hook --install | --uninstall | --status`
+
+Registers the sign-off gate as a `Stop` hook in `~/.claude/settings.json`. Once per machine.
+
+The gate exits silently in any repository with no builds, enforces only the builds the current
+git user owns (and legacy builds with no owner), ignores completeness checks while a phase is
+still in progress, never blocks on C26, and is released by `PIPELINE_GATE=off`. Any internal
+error exits 0 — it must never trap a session.
+
+Also preserved here: [origins-spec.md](origins-spec.md), the October 2026 draft recording why the
+state file and dispatcher are shaped as they are.

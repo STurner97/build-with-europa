@@ -1,12 +1,12 @@
 ---
 name: pipeline-init
-description: The first run — set a project up from nothing so pipeline can run in it, then start its first version. Use when a developer brings an idea with no project behind it yet, when a repository is empty or has no docs/, when asked to "start a new project", "set this up", "begin from scratch", or when pipeline status reports no versions in a repo that has never used it. Establishes the repository, writes the project brief, offers the sign-off gate, and chooses the smallest first build. Use before pipeline-version on a project's first version.
+description: The initial build — set a project up from nothing so pipeline can run in it, then scope the first build. Use when a developer brings an idea with no project behind it yet, when a repository is empty or has no docs/, when asked to "start a new project", "set this up", "begin from scratch", or when pipeline status reports no builds in a repo that has never used it. Establishes the repository, writes the project brief, offers the sign-off gate, and chooses the smallest first build. Use before pipeline-requirements on a project's first build.
 ---
 
-# The first run
+# The initial build
 
 Everything pipeline needs in order to run, and the one decision a new project is most likely to get
-wrong: how big the first piece of work should be.
+wrong: how big the first build should be.
 
 **Load the `pipeline` skill first if you have not.** Then:
 
@@ -14,12 +14,12 @@ wrong: how big the first piece of work should be.
 ~/.claude/skills/pipeline/scripts/pipeline status
 ```
 
-If that reports versions, this is not a first run — go to `pipeline` and resume. If it reports
+If that reports builds, this is not an initial build — go to `pipeline` and resume. If it reports
 none, work through the five steps below **in order**, and stop at each question.
 
 ## 1. Establish the ground
 
-Pipeline is repo-scoped, because a version is tagged when it goes live and `check` reads git.
+Pipeline is repo-scoped, because sign-off tags builds and `check` is meant to run in CI.
 
 - **Not a git repository?** Say so and ask before running `git init`. Creating a repository in a
   directory the developer did not mean is annoying to undo.
@@ -55,9 +55,9 @@ when it is not.
 `check` verifies that every recorded command resolves, so an aspirational entry becomes a failing
 build. Record what is true today.
 
-**On a team, the brief reaches the main branch before anyone starts a version.** `pipeline
-version new` scaffolds a brief where there is none, so two developers starting on separate
-branches each write one, and the merge conflicts. The developer commits the brief, and has it merged, first.
+**On a team, the brief reaches the main branch before anyone starts a build.** `pipeline new`
+scaffolds a brief where there is none, so two developers starting builds on separate branches
+each write one, and the merge conflicts. The developer commits the brief, and has it merged, first.
 
 ## 3. Offer the gate
 
@@ -69,9 +69,8 @@ Once per machine, not once per project — and on a team, once on each developer
 
 If it is not installed, **offer it and explain what it does** before running
 `pipeline hook --install`. It is a `Stop` hook that refuses to let a turn end with a phase gate
-crossed or the bookkeeping adrift, and reminds the developer of any gate waiting for them. It
-exits silently in any repository with no versions, blocks only on bookkeeping and gates, and
-`PIPELINE_GATE=off` releases it.
+crossed or the bookkeeping adrift. It exits silently in any repository with no builds, blocks only
+on bookkeeping and gates, and `PIPELINE_GATE=off` releases it.
 
 It affects every session on the machine, so it is the developer's call, not yours.
 
@@ -97,12 +96,19 @@ trouble.
 Ask them directly: *if only one of these worked by the end of the week, which one?* The answer is
 usually the first build.
 
-## 5. Start the first version
+## 5. Open the first build
 
-The first version is usually the idea itself, built in several builds; its first build is the
-thinnest feature above. Hand over to **`pipeline-version`**: the developer names the version and
-chooses its type. Then **`pipeline-requirements`** scopes the first build, and the rest of the
-split goes into the version's *Scope* as `planned` rows, or the Won't-have list.
+Ask about size first — `small` for something genuinely minor, `standard` for anything with a
+design worth writing down. A project's first build is almost always `standard`.
+
+```
+~/.claude/skills/pipeline/scripts/pipeline new <slug> --title "…"
+```
+
+It allocates the build's id from the developer's initials, today's date and the branch, and
+records them as its owner.
+
+Then hand over to **`pipeline-requirements`**, which takes the scope conversation from here.
 
 ## What not to do yet
 

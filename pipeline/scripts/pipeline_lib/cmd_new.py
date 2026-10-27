@@ -1,78 +1,99 @@
-"""new <build-name> [--title ...] -- start a build in the current version.
-
-A build is one scoped cycle -- requirements, design, development, review -- inside the version
-on this branch. Its folder is numbered in order within the version, so the name the developer
-chose only has to be unique there.
-"""
+"""new <slug> [--small] [--title ...] -- scaffold a build, before anything else happens."""
 
 import os
+import re
 
-from . import cmd_index, docs, layout, model, state
+from . import build_id, cmd_index, docs, layout, model, state
+
+SLUG_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 
 
 def run(args, out):
     if not args or args[0].startswith("-"):
-        out.usage("new <build-name> [--title \"Human title\"]")
+        out.usage("new <slug> [--small] [--title \"Human title\"]")
         return 2
 
-    name = args[0]
-    title = _flag(args[1:], "--title") or name.replace("-", " ").capitalize()
-    if not layout.NAME_RE.match(name):
-        out.fail("a build name is lowercase words joined by hyphens: %r" % name)
+    slug = args[0]
+    rest = args[1:]
+    small = "--small" in rest
+    title = _flag(rest, "--title") or slug.replace("-", " ").capitalize()
+
+    if not SLUG_RE.match(slug):
+        out.fail("slug must be lowercase words joined by hyphens: %r" % slug)
         return 1
 
     root = layout.repo_root()
-    version = layout.current_version(root)
-    vfm, _ = state.read(layout.version_path(root, version))
-    if vfm.get("type") == "small":
-        out.fail("version %s is small: it has no builds; its work stays in its version.md"
-                 % version)
+    # The id alone is unique, so two developers may both pick a slug like login-page.
+    try:
+        ident = build_id.next_id(root, layout.builds(root))
+    except build_id.IdError as exc:
+        out.fail(str(exc))
         return 1
-    if not layout.in_progress(vfm):
-        out.fail("version %s is %s, so it takes no new builds; start the next version: "
-                 "pipeline version new <name>" % (version, "approved" if vfm.get("status")
-                                                    != "abandoned" else "abandoned"))
-        return 1
-    for existing in layout.builds_in(root, version):
-        if layout.split(existing)[1].split("-", 1)[1] == name:
-            out.say("already there: %s" % layout.rel(root, layout.state_path(root, existing)))
-            return 0
+    build = "%s.%s" % (ident, slug)
+    folder = layout.build_dir(root, build)
+    os.makedirs(folder, exist_ok=True)
 
-    build = layout.next_build(root, version, name)
     path = layout.state_path(root, build)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    if os.path.exists(path):
+        out.say("already there: %s" % _rel(root, path))
+        return 0
+
     text = docs.template("0-build.md", {
-        "BUILD": layout.split(build)[1],
-        "ID": build,
+        "BUILD": build,
+        "ID": ident,
         "TITLE": title,
-        "VERSION": version,
+        "SIZE": "small" if small else "standard",
         "FORMAT": str(model.FORMAT),
         "GATE": model.GATES["1-requirements"],
-        "NEXT": "scope the build with the developer, from the version's scope",
+        "NEXT": "scope the build with the developer",
         "DATE": state.today(),
     })
-    fm, body = state.parse(text)
     owner = layout.current_user(root)
     if owner:
-        # the developer who drives the build and signs its gates; the hook leaves teammates'
-        # builds to their owners
+        # the developer who drives the build and signs its gates; the hook and current_build use
+        # it to leave teammates' builds to their owners
+        fm, body = state.parse(text)
         fm["owner"] = owner
-    state.write(path, fm, body)
-    out.say("created %s (build %s in version %s)" % (layout.rel(root, path), build, version))
-
-    # A build starts in requirements, so its document exists from the start: a state file
-    # naming a phase with no document is drift the hook would block on.
-    doc = layout.phase_path(root, build, "1-requirements")
-    text = docs.template("1-requirements.md", {"ID": build})
-    text, _ = docs.replace_region(text, docs.NAV_OPEN, docs.NAV_CLOSE,
-                                  docs.nav(root, build, "1-requirements", fm, body))
-    with open(doc, "w", encoding="utf-8") as fh:
+        text = state.render(fm, body)
+    with open(path, "w", encoding="utf-8") as fh:
         fh.write(text)
-    out.say("created %s" % layout.rel(root, doc))
-    for changed in cmd_index.refresh(root, version):
-        out.say("updated %s" % changed)
-    out.say("model: %s for requirements" % model.PHASE_MODELS["1-requirements"])
+
+    out.say("created %s (size: %s)" % (_rel(root, path), "small" if small else "standard"))
+    if _scaffold_brief(root):
+        out.say("created %s -- the project's facts go here, and pipeline reads them from here"
+                % _rel(root, layout.brief_path(root)))
+    cmd_index.run([], _quiet(out))
+    if not small:
+        out.say("next: pipeline phase 1-requirements")
+    out.say("gate: %s" % model.GATES["1-requirements"])
     return 0
+
+
+def _scaffold_brief(root):
+    """A project with no brief gets an empty one now, so the conversation has somewhere to land."""
+    path = layout.brief_path(root)
+    if os.path.exists(path):
+        return False
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(docs.template("project.md", {"TITLE": os.path.basename(root)}))
+    return True
+
+
+class _quiet:
+    """Index regeneration is housekeeping; only its failures are worth a line."""
+
+    def __init__(self, out):
+        self._out = out
+
+    def say(self, message):
+        pass
+
+    def fail(self, message):
+        self._out.fail(message)
+
+    def usage(self, line):
+        self._out.usage(line)
 
 
 def _flag(args, name):
@@ -81,3 +102,7 @@ def _flag(args, name):
         if i + 1 < len(args):
             return args[i + 1]
     return None
+
+
+def _rel(root, path):
+    return os.path.relpath(path, root)

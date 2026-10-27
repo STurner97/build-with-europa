@@ -7,18 +7,28 @@ word anyone wrote.
 import os
 import re
 
-from . import layout, model, state, versions
+from . import layout, model, state
 
 NAV_OPEN = "<!-- pipeline:nav -->"
 NAV_CLOSE = "<!-- /pipeline:nav -->"
-BUILDS_OPEN = "<!-- pipeline:builds -->"
-BUILDS_CLOSE = "<!-- /pipeline:builds -->"
+INDEX_OPEN = "<!-- pipeline:index -->"
+INDEX_CLOSE = "<!-- /pipeline:index -->"
+VERSIONS_OPEN = "<!-- pipeline:versions -->"
+VERSIONS_CLOSE = "<!-- /pipeline:versions -->"
 
 # Fences written before the skill was renamed from gravity. Renamed in place on the next index,
 # so an old document gains no second nav block.
 LEGACY_PREFIX = "gravity:"
 
 TEMPLATES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "..", "templates")
+REFERENCE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "..", "reference")
+
+
+def reference(name):
+    """A reference document's text, as a starting point a project copies and then owns."""
+    with open(os.path.normpath(os.path.join(REFERENCE, name)), encoding="utf-8") as fh:
+        return fh.read()
+
 
 STATUS_WORDS = {
     "in-progress": "in progress",
@@ -65,24 +75,9 @@ def nav(root, build, phase, fm, body):
     if index < len(model.PHASES) - 1:
         nxt = model.PHASES[index + 1]
         parts.append(_link("%s →" % model.PHASE_TITLES[nxt], root, build, nxt))
-    parts.append("[Version %s](../version.md)" % layout.split(build)[0])
+    parts.append("[All builds](../README.md)")
 
     return "%s\n%s\n%s\n%s" % (NAV_OPEN, line1, "> " + " · ".join(parts), NAV_CLOSE)
-
-
-def builds_region(root, version):
-    """The version's builds, generated: each linked, with where it stands."""
-    lines = []
-    for build in layout.builds_in(root, version):
-        try:
-            fm, body = state.read(layout.state_path(root, build))
-        except (OSError, state.StateError):
-            continue
-        folder = layout.split(build)[1]
-        # the state file's title is "Build <name> — <title>"; the list needs only the title
-        title = (state.title_of(body) or folder).split(" — ")[-1]
-        lines.append("- [%s](%s/0-build.md) — %s" % (title, folder, versions.readiness(fm)))
-    return "%s\n%s\n%s" % (BUILDS_OPEN, "\n".join(lines) or "_No builds yet._", BUILDS_CLOSE)
 
 
 def _link(label, root, build, phase):

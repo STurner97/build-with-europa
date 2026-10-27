@@ -1,6 +1,6 @@
 ---
 name: pipeline-docs
-description: Maintain a project's documentation for the pipeline workflow — the project brief that pipeline reads its facts from, a build's or version's state file, binding decisions, and the generated navigation. Use when starting work in a repository pipeline has not seen, when asked to write up or update project docs, when a test/build/deploy command changes, when a decision needs recording so future work honours it, or when a state file has drifted from reality. Takes a target: project, build, decision, or index.
+description: Maintain a project's documentation for the pipeline workflow — the project brief that pipeline reads its facts from, a build's state file, binding decisions, and the generated development index. Use when starting work in a repository pipeline has not seen, when asked to write up or update project docs, when a test/build/deploy command changes, when a decision needs recording so future work honours it, or when a state file has drifted from reality. Takes a target: project, build, decision, or index.
 ---
 
 # pipeline-docs `<target>`
@@ -13,9 +13,9 @@ housekeeping — it is what makes the next build cheaper than this one.
 | Target | Use it when |
 |---|---|
 | `project` | Starting in a new repository, or a command, how a change reaches users, or a team convention changed |
-| `build` | A state file (`0-build.md` or `version.md`) has drifted from what is actually true |
+| `build` | A state file has drifted from what is actually true |
 | `decision` | Something was decided that must bind future work |
-| `index` | Navigation or a version's builds list looks stale |
+| `index` | The development index or navigation looks stale |
 
 ## `pipeline-docs project`
 
@@ -71,9 +71,9 @@ deploys by hand:
 |---|---|
 | `delivery` | How a change reaches users: `distribute` (a package people install), `deploy` (a service someone puts live), or `none` yet |
 | `deploy` | How a build reaches a test or staging environment, for review |
-| `publish` | How a version is put live (or packaged), and who does it |
-| `main` | The branch versions merge into to go live; the live tag is read from it |
-| `merge` | `merge`, `squash` or `rebase` — how an approved version reaches `main` |
+| `publish` | How the build is packaged, or put live |
+| `main` | The branch that goes live, so the agent never commits to it directly |
+| `merge` | `merge`, `squash` or `rebase` — how a build's branch reaches `main` |
 | `commits` | The team's commit convention, replacing caveman |
 
 A dash means the project genuinely has none. A step only a person can do is written
@@ -117,10 +117,9 @@ it quietly.
 ~/.claude/skills/pipeline/scripts/pipeline index
 ```
 
-Regenerates every navigation header and each version's *Builds* list from the state files. Only
-fenced generated regions are rewritten; prose is never touched. There is no project-wide index
-file: one regenerated on every branch conflicts on every merge, and `pipeline status` (with
-`--all` for every branch) answers the same question live.
+Regenerates `docs/development/README.md` and every navigation header from the state files. Only
+fenced generated regions are rewritten; prose is never touched. `new`, `phase` and `signoff`
+already run it, so reach for this when something looks stale or after editing a state file by hand.
 
 ## Writing style, everywhere
 

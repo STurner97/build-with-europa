@@ -1,5 +1,5 @@
-"""abandon [build] [--dry-run] [--keep <path>]... [--include-shared] | abandon <version> -- stop a
-build, or a version, for good, keeping its record.
+"""abandon [build] [--dry-run] [--keep <path>]... [--include-shared] -- stop a build for good,
+keeping its record.
 
 The documents stay: they are the record of what was tried and why it stopped. The code goes back
 to how it was before the build began, as a new change on top of history rather than a rewrite of
@@ -7,16 +7,11 @@ it, so nothing pushed is disturbed and every line removed can still be recovered
 
 On a team, a file a teammate also changed since the build began is shared: rolling it back would
 undo their work too. Shared files are kept unless --include-shared says otherwise.
-
-A version is abandoned once each of its unfinished builds has been: the builds roll back their
-own code, and the version is then closed so its branch can start another.
 """
 
 import subprocess
 
-import os
-
-from . import cmd_index, layout, model, state, versions
+from . import cmd_index, cmd_new, layout, model, state
 
 
 def run(args, out):
@@ -26,8 +21,6 @@ def run(args, out):
     keep = _flags(args, "--keep")
     wanted = _positional(args)
 
-    if wanted and "/" not in wanted[0]:
-        return _version(root, wanted[0], dry_run, out)
     build = wanted[0] if wanted else layout.current_build(root)
     path = layout.state_path(root, build)
     fm, body = state.read(path)
@@ -36,7 +29,7 @@ def run(args, out):
         out.say("%s is already abandoned" % build)
         return 0
     if all(p in fm.get("signed_off", []) for p in model.PHASES):
-        out.fail("%s is reviewed and complete; undo a finished build with a new build, "
+        out.fail("%s is complete and tagged; undo a finished build with a new build, "
                  "not by abandoning it" % build)
         return 1
     # The rollback is staged on top of the tree; uncommitted work would be mixed into it or lost.
@@ -88,47 +81,13 @@ def run(args, out):
     fm["rolled_back"] = "%s..%s" % (base, head)
     state.touch(fm)
     state.write(path, fm, body)
-    out.say("updated %s" % layout.rel(root, path))
-    for changed in cmd_index.refresh(root, layout.split(build)[0]):
-        out.say("updated %s" % changed)
+    cmd_index.run([], cmd_new._quiet(out))
 
     out.say("abandoned %s; rolled back %d file%s, kept %d"
             % (build, len(rolled), "" if len(rolled) == 1 else "s", len(kept)))
     out.say("recorded rolled_back: %s..%s (recover a file with: git checkout %s -- <path>)"
             % (base[:12], head[:12], head[:12]))
     out.say("next: write why under What changed during the build, then check and commit")
-    return 0
-
-
-def _version(root, version, dry_run, out):
-    path = layout.version_path(root, version)
-    if not os.path.exists(path):
-        out.fail("no version %s" % version)
-        return 1
-    fm, body = state.read(path)
-    if fm.get("status") == "abandoned":
-        out.say("version %s is already abandoned" % version)
-        return 0
-    if "publish" in fm.get("signed_off", []):
-        out.fail("version %s is approved for go-live; take it back with a new version, not by "
-                 "abandoning it" % version)
-        return 1
-    builds = layout.states(root)
-    unfinished = [b for b in versions.members(builds, version)
-                  if versions.is_unfinished(builds[b])]
-    if unfinished:
-        out.fail("abandon each unfinished build first, so its code is rolled back: %s"
-                 % ", ".join("pipeline abandon %s" % b for b in unfinished))
-        return 1
-    if dry_run:
-        out.say("dry run: version %s would be marked abandoned" % version)
-        return 0
-    fm["status"] = "abandoned"
-    fm["next"] = "none: abandoned; say why in the edit log"
-    state.touch(fm)
-    state.write(path, fm, body)
-    out.say("updated %s" % layout.rel(root, path))
-    out.say("abandoned version %s; branch %s can start another" % (version, fm.get("branch")))
     return 0
 
 

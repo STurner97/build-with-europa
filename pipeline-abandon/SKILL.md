@@ -1,6 +1,6 @@
 ---
 name: pipeline-abandon
-description: Abandon a pipeline build, or a whole version, for good — mark it abandoned, keep every document as the record of what was tried and why it stopped, and roll back the code it changed with git. Use when the developer says to scrap, abandon, cancel, drop or kill a build, or to start over with a different build, at any phase before the build is complete. Not for a reviewed build or an approved version (new work undoes that), nor for going back a phase (pipeline phase --reopen).
+description: Abandon a pipeline build for good — mark it abandoned, keep every document as the record of what was tried and why it stopped, and roll back the code it changed with git. Use when the developer says to scrap, abandon, cancel, drop or kill a build, or to start over with a different build, at any phase before the build is complete. Not for a finished, tagged build (a new build undoes that), nor for going back a phase (pipeline phase --reopen).
 ---
 
 # Abandon — stop a build, keep its record
@@ -22,7 +22,7 @@ What abandoning does:
   nothing already pushed is disturbed and every removed line can be recovered.
 - **Closes the build.** `status: abandoned`. `phase` and `signoff` refuse it from then on;
   `check` and the gate hold it to bookkeeping only, since it will never be complete; it leaves
-  its version, which can be approved without it.
+  the index's versions and the next build's `candidates`.
 
 ## The sequence
 
@@ -88,24 +88,18 @@ tried and need no correcting.
 Then the developer commits the rollback, the state file and the record together, so the
 abandonment is one commit anyone can read or revert. Run `pipeline suggest --all` for the file list
 and give the developer the one commit, using the repo's message style with this as the subject's
-words: `build <version>/<NN-name> abandoned, code back to <short before>`. Do not run it.
+words: `build <id> abandoned, code back to <short before>`. Do not run it.
 
 **7. Tell the developer** what was rolled back, what was kept, the `rolled_back` range and how
-to recover a file from it, and that the next build is started with `pipeline new` (which takes
-the next number; an abandoned build keeps its own). If they want to restart the same idea
+to recover a file from it, and that the next build is started with `pipeline new` (which allocates
+a new id; an abandoned build keeps its own). If they want to restart the same idea
 differently, that is a new build, which can link to this one's documents.
 
 ## What abandoning is not
 
 - **Not going back a phase.** A defect found in review that needs development again is
   `pipeline phase 3-development --reopen`. The build carries on.
-- **Not undoing a finished build.** A reviewed build may already be on its way live; `abandon`
+- **Not undoing a finished build.** A complete build is tagged, and may be published; `abandon`
   refuses it. Undoing it is new work — a build of its own, with its own requirements.
 - **Not deleting.** If the developer wants the build gone without a trace, that is a different
   request: say that abandoning keeps the record and ask which they mean.
-
-## Abandoning a version
-
-When the developer stops a whole version, abandon each unfinished build in it first (each rolls
-back its own code), then `pipeline abandon <version>`. It closes the version so its branch can
-start another. An approved version is not abandoned: taking it back is new work.
