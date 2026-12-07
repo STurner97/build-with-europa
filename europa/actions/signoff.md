@@ -39,6 +39,17 @@ reviews the M4 split and the M8 tie-breaker", not "await review".
 In an old flat build the phases are `1-requirements` (the MoSCoW list, Won't-have included) to
 `5-publish`, all at the build's level.
 
+In a **lite build** every phase is at the build's level, and three gates differ:
+
+- **`1-scope`** — the developer agrees the requirements **as a whole**: put every row to them,
+  then the Won't-have list. There is no row-by-row agreement to record.
+- **`2-design`** — the developer approves the design **and the rating of every check**: which
+  rows they will run, which you will.
+- **`3-code`, `4-review`, `5-publish`** — besides the gate above, name every row recorded as
+  `Not checked: risk accepted (score n)` in the phase's table. **Signing off accepts those
+  risks**, so the developer must see them before they say yes; `signoff` lists them again once
+  recorded. Review's final acceptance covers only what review changed.
+
 Summarise what changed, name the decisions they might disagree with, list anything recorded as not
 exercised or not proven, and state open questions as questions. **Ask rather than report.** A
 sign-off given without understanding is worth nothing to either of you.
@@ -61,11 +72,12 @@ instead. Entering the next phase is a separate, deliberate step.
 
 What follows each sign-off:
 
-- **`1-scope`** — the build starts iterating: `europa iteration new <slug>`.
+- **`1-scope`** — the build starts iterating: `europa iteration new <slug>`. A lite build goes
+  to `europa phase 2-design`.
 - **`2-design`, `3-code`** — the next phase of the same iteration: `europa phase 3-code`,
   `europa phase 4-review`.
 - **`4-review`** — the iteration is done and the build is free: the next iteration, or
-  `europa phase 5-publish` once every requirement is met.
+  `europa phase 5-publish` once every requirement is met. A lite build goes to publish.
 - **`5-publish`** — the build is complete.
 
 **Then end the session.** Each phase runs in its own session on its own model. Run
@@ -99,8 +111,9 @@ afterwards; `accepted:` still names the accepted code.
 
 Fold their changes in and ask again. If a change moves scope, it is a requirement change: amend
 the row in `1-scope.md` (`1-requirements.md` in an old build) with the date and the reason, set
-it back to `proposed`, and have the developer re-agree it. A scope change that enters through
-feedback is still a scope change.
+it back to `proposed`, and have the developer re-agree it. In a lite build, rewrite the row and
+add a dated edit-log line naming the change and the developer's yes. A scope change that enters
+through feedback is still a scope change.
 
 If they are blocked on a question, record it as `O<n>` in the state file's open questions, put its
 id in `blocked_on`, set `status: blocked`, and make `next` name the question. `europa phase`

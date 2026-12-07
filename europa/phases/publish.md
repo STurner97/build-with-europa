@@ -9,6 +9,14 @@ build with an install test or a live check. Completes the build and tags it. Mod
 In an **old flat build** publish delivers that build alone, from its own `5-publish.md`, after its
 own review — unless it was adopted, in which case it goes live with the build that adopted it.
 
+In a **lite build** publish follows its own review, and the review's *Requirements met* is the
+whole account of coverage: there is no C27 and no *What goes out*. The go-live checklist, the
+release notes and the way back are drawn from the build's own design and review. Every **Delivery
+test** row is rated like any check ([../reference/lite.md](../reference/lite.md#rated-checks)):
+a live check you can reach and prove with quoted evidence may be an agent row, and what needs the
+developer's eyes on the live service, or touches live data, is theirs. Each requirement review
+owes to publish has a row keyed by its id (C25). Aim for under 150 lines, evidence not counted.
+
 ## Coverage first
 
 Publish starts only when every iteration has passed review (or was abandoned) **and every M, S

@@ -60,7 +60,7 @@ at all: see *Scale the ceremony* below.
 | **Build** | The body of work that goes live together. It owns the **scope** — the problems it solves, the outcomes it must reach, and the MoSCoW requirements — and has **one publish** |
 | **Iteration** | One pass of design, code and review over part of the scope: the requirements in its `takes:`. A build has as many as it needs |
 | **Phase** | A step with its own document and gate. Five, numbered in the order the work runs |
-| **Lite build** | A smaller process for a build that needs only one iteration. Not built yet: every new build has iterations |
+| **Lite build** | One piece of work: the same five phases and gates in one folder, with no iterations, and checks rated by risk so the developer runs only those that need them. See *Lite builds* below |
 
 | Level | Phase | Document | Gate — the developer passes it, not you | Model |
 |---|---|---|---|---|
@@ -87,6 +87,21 @@ docs/development/<YYYY-MM-DD>.<branch>.<slug>/
 - Old flat builds that passed review can be **adopted** into a new build as iterations
   (`europa iteration adopt`), and go live with it. See [phases/publish.md](phases/publish.md).
 - `--reopen` goes back a phase inside the iteration, or reopens the scope to change its framing.
+
+### Lite builds
+
+A lite build (`format: 4`, made with `europa new <slug> --lite`) is one piece of work: all five
+documents in the build's own folder, every phase at the build's level, each gate signed off as
+above. Its requirements are agreed as a whole at the scope's sign-off, and every check is rated
+for likelihood and impact: the rating decides whether you or the developer checks it. Its final
+acceptance covers only what review changed, and each phase document aims for under 150 lines.
+**Read [reference/lite.md](reference/lite.md) before any work in a lite build**; each phase
+file says what differs.
+
+**Recommend lite when the work is one feature path in one area**, and a build made of
+iterations when it has parts the developer would want to run and judge separately. The
+developer chooses at `new`. `europa promote` turns a lite build into one made of iterations,
+during scope or design only; nothing turns one back.
 
 Code has three steps — write (tests, then code), verify (run the tests, fix), accept (the
 developer checks the working output) — and moves between them at will, with no sign-off between
@@ -158,12 +173,12 @@ before the first conversation. **A recorded decision is binding until the develo
 Never dismiss existing documentation as legacy.
 
 **Scale the ceremony to the work.** Some work is too small for a build at all; say so and just do
-it. A build with only one iteration's worth of work will become a *lite* build; until lite builds
-exist, it is a build with one iteration.
+it. Work that is one feature path in one area is a *lite* build; recommend it, and let the
+developer choose.
 
 **Resist scope creep.** The Won't-have list is the only mechanism here that does this. A new idea
-mid-build goes into the Won't-have list with a destination — a later iteration of this build,
-someone else's system, or Dropped. It does not get quietly built.
+mid-build goes into the Won't-have list with a destination — a later iteration of this build
+(none in a lite build), someone else's system, or Dropped. It does not get quietly built.
 
 **Each build stands alone.** No build decides the scope of another. A Won't-have never goes to "a
 later build", and review's next steps never write the next build's requirements. What a build
@@ -238,11 +253,13 @@ It will: acceptance testing is where the developer discovers what they actually 
 goes one of two ways, and never into the code silently:
 
 - **Deferred** — into the scope's Won't-have list with a destination: a later iteration of this
-  build, someone else's system, or Dropped.
+  build (not in a lite build, which has none), someone else's system, or Dropped.
 - **Requirement changed** — the row in `1-scope.md` is amended in place, its Agreed cell goes back
   to `proposed`, and the edit log says what changed and why. The developer re-agrees it, and the
   cell takes the new date. A signed-off scope is not reopened for this; the amendment and the
-  re-agreement are the record. (In an old build the row is in `1-requirements.md`.)
+  re-agreement are the record. (In an old build the row is in `1-requirements.md`.) In a lite
+  build there is no Agreed cell: the row is rewritten, and the edit log's dated line names the
+  change and the developer's yes.
 
 An iteration never grows the scope by itself: what it takes must already be in the scope (C29).
 
@@ -297,7 +314,7 @@ Full reference: [reference/dispatcher.md](reference/dispatcher.md).
 | Command | Use |
 |---|---|
 | `status [build]` | Where everything stands. Run first, always |
-| `new <slug> [--title "…"]` | Start a build: its folder, state file and owner |
+| `new <slug> [--lite] [--title "…"]` | Start a build: its folder, state file and owner. `--lite` makes a lite build; the developer chooses |
 | `iteration new <slug> [build] [--title "…"]` | Start the next iteration, once the scope is signed off and no other is in progress |
 | `iteration adopt <old build>... [build]` | Take old flat builds that passed review in as iterations |
 | `phase <name> [build] [--reopen] [--iteration <name>]` | Advance, and print the phase's model. Refuses unsigned predecessors; `--reopen` goes back |

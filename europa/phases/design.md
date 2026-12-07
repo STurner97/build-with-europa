@@ -13,6 +13,22 @@ this one builds on them, and `docs/project.md`.
 In an **old flat build** the design covers every Must in `1-requirements.md`, in the build's own
 `2-design.md`; there is no `takes:`.
 
+In a **lite build** (`europa phase 2-design` makes the build's own `2-design.md`) the design
+covers every requirement in `1-scope.md`; there is no `takes:` and no feature plan. Research,
+evidence, push-back, the stack, the constraints and the seam rule below all hold. What differs:
+
+- **The design is one section**, *The design*, with sub-headings only where they help: what it
+  does, the back end and stack, the front end if any, the data, and anything it removes.
+- **Checks** replaces the feature plan and the manual checks: every check the build will need,
+  one row each, **rated for likelihood and impact** with the *Who* the rating gives
+  ([../reference/lite.md](../reference/lite.md#rated-checks)). Every Must has at least one row,
+  keyed by its id (C31); a seam's manual checklist is rows here too. These rows are what code
+  accepts against, so plan them as the developer would judge the work.
+- **The last chance to promote.** If research shows the work has parts the developer would want
+  to run and judge separately, recommend `europa promote` now: once code starts, the build stays
+  lite.
+- Aim for under 150 lines, evidence not counted.
+
 ## Choose what the iteration takes
 
 Start from the scope's iteration plan. Agree with the developer which requirements this iteration
@@ -124,6 +140,11 @@ filled in). Then set `status: awaiting-signoff` in the iteration's state file an
 developer through the design — what it takes, any push-back, any stack choice, and the feature
 plan. Ask them the open questions rather than answering them yourself. Then follow
 [../actions/signoff.md](../actions/signoff.md).
+
+In a lite build the gate is the design **and the rating of every check**: put the Checks table to
+the developer row by row, say which rows they will run and which you will, and ask whether any
+rating is wrong. A rating they raise moves the row to them. The design's state file is the
+build's `0-build.md`.
 
 **Do not write implementation code until they approve it.** Code runs in a fresh session on
 sonnet: `europa phase 3-code`.

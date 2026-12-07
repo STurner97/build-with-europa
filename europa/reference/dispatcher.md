@@ -90,6 +90,9 @@ Records who signed in `signed_off_by`, from `git config user.name`; a phase reop
 again keeps only its latest signer. The build's owner signs every gate of it: a sign-off by
 someone else is recorded, with a note saying so.
 
+In a lite build, it then names each row of the phase's document recorded as
+`Not checked: risk accepted (score n)`: a risk the developer accepted by signing off.
+
 Signing off `3-code`, `4-review` or `5-publish` requires a clean working tree — each is
 signed off against a commit. `3-code` records `HEAD` as `accepted:`. `5-publish` completes
 the build and creates the tag `build/<name>` — namespaced so build tags never collide with any
@@ -129,18 +132,30 @@ to approve something that fails.
 | C21 | Retired with versions (7 December 2026) |
 | C22 | Format 2: every M, S and C row says how it is **accepted** and is **agreed** — a date or `fix`, not blank or `proposed` |
 | C23 | Retired with versions (7 December 2026) |
-| C24 | Format 2, from review: **Requirements met** has a row for every M, S and C, with a real verdict now |
-| C25 | Format 2, in publish: every requirement review owes to publish has a **Delivery test** row (an install test, or a live check; `Install test` still counts) with a real result |
+| C24 | Format 2 and later, from review: **Requirements met** has a row for every M, S and C, with a real verdict now |
+| C25 | Format 2 and later, in publish: every requirement review owes to publish has a **Delivery test** row (an install test, or a live check; `Install test` still counts) with a real result |
 | C26 | Every command the brief records — `test`, `build`, `lint`, `deploy`, `publish` — resolves on this machine. A step done by hand is written `manual: …` and never looked for |
 | C27 | Builds made of iterations, in publish: every M, S and C in `1-scope.md` is in the `takes` of an iteration whose review is signed off, with a real verdict now that is not a fail. `phase 5-publish` refuses until it holds |
 | C28 | Builds made of iterations: at most one iteration is in progress, and the build's `iteration:` names it |
 | C29 | Builds made of iterations: every id in an iteration's `takes` is an M, S or C in `1-scope.md` |
 | C30 | Adoption (D13): every `adopted:` build is an old flat build in this repository, not abandoned, with its review signed off, adopted by one build only; an old build's `published_by:` names the build that adopted it |
+| C31 | Lite builds: every rated-check table — design's *Checks*, code's *Acceptance*, review's *Final acceptance* rows, publish's *Delivery test* — rates each row's likelihood and impact 1 to 3, and its *Who* is the one the rating gives (Developer when impact is 3 or the score is 4 or more). The design plans a row for every Must. From code on, every row has a result: a Developer row a real one; an Agent row one citing the document's quoted evidence, or `Not checked: risk accepted (score n)` with its own score |
 
 In a build made of iterations the checks split by level: the scope's checks (C7, C8, C22) run on
 `1-scope.md`, and each iteration is held to its own sign-offs, design (C9, C10, over its
 `takes`), acceptance (C17), review (C20, C24) and edit logs, with its name before each problem.
 C8 there also refuses a Won't-have that goes to another build (D15).
+
+In a lite build every check runs on the build's own documents, for each phase it has reached:
+C7 and C8 on `1-scope.md` (C8 also refuses a Won't-have waiting for a later iteration, since a
+lite build has none; there is no C22), C9, C10 and C31 on the design, C17 and C31 on code, C20,
+C24 and C31 on review, and C25 and C31 on publish. Review's C20 takes `None: review changed
+nothing.` in place of final acceptance rows, unless an issue's outcome reads *Fixed*.
+
+**A result is stricter outside old flat builds.** In a lite build and a build made of
+iterations, a verdict or result that is still awaited — "Awaiting…", "not run", "waits…" — is
+refused as well as blank, `pending` and `not yet run` (C17, C20, C24, C25, C27, C31). Old flat
+builds keep the older test (D12). In *Owed to publish*, any text but a dash is owed.
 
 C8 and C10 are the two worth most: C8 is the only mechanical resistance to scope creep in the
 whole workflow, and C10 is the only thing making evidence-not-assertion more than a hope.
@@ -148,7 +163,7 @@ whole workflow, and C10 is the only thing making evidence-not-assertion more tha
 HTML comments, fenced blocks and inline code spans are stripped before checking, so template
 prompts, commented examples and illustrative links never read as content.
 
-**C7–C10, C16, C17 and C19–C25 are completeness checks**: a phase in progress is supposed to
+**C7–C10, C16, C17, C19–C25, C27 and C31 are completeness checks**: a phase in progress is supposed to
 fail them.
 `signoff` always enforces every code, but the `Stop` hook ignores these while a phase is
 `in-progress` or `blocked`, so an unfinished document never blocks a turn. They apply from the

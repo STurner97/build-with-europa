@@ -86,7 +86,8 @@ A build with `format: 4` is a lite build: one piece of work, with all five phase
 `1-scope`, `2-design`, `3-code`, `4-review`, `5-publish` — and their documents in its own folder,
 and no iterations. Its `0-build.md` takes the keys above, except `size`; `phase` is one of those
 five, and `signed_off` lists them in order. A lite build has no `iteration`, `takes` or
-`adopted`, and is never adopted.
+`adopted`, and is never adopted. `step` and `accepted` are kept here, as code is the build's own
+phase. How a lite build differs in its documents: [lite.md](lite.md).
 
 ## Builds made of iterations
 

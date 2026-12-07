@@ -8,10 +8,13 @@ build delivers is decided here, and the developer signs it off. Model: **opus**.
 ~/.claude/skills/europa/scripts/europa status
 ```
 
-If no build exists for this idea, start one, then enter the phase:
+If no build exists for this idea, start one, then enter the phase. First recommend which kind,
+with the reason, and let the developer choose: **lite** (`--lite`) when the work is one feature
+path in one area, a build made of iterations when it has parts they would want to run and judge
+separately ([../reference/lite.md](../reference/lite.md#choosing-it)).
 
 ```
-~/.claude/skills/europa/scripts/europa new <slug> --title "…"
+~/.claude/skills/europa/scripts/europa new <slug> [--lite] --title "…"
 ~/.claude/skills/europa/scripts/europa phase 1-scope
 ```
 
@@ -20,6 +23,20 @@ candidates below point at. Nothing else from earlier builds unless a candidate n
 
 In an **old flat build** this phase is `1-requirements` and its document `1-requirements.md`: the
 same conversation, without the outcomes table or the iteration plan.
+
+In a **lite build** the conversation is the same; the document is shorter, and agreement differs:
+
+- **No Outcomes and no Iteration plan.** For one piece of work the problem and the requirements
+  say it. The Problem section carries why now.
+- **Requirement rows have three cells** — id, requirement, accepted by — and no *Agreed*. The
+  developer agrees the requirements **as a whole** when they sign the scope off; `check` does not
+  ask row by row (no C22). Put every row to them all the same, and read the Won't-have list aloud.
+- **A changed requirement** after sign-off: rewrite the row, and add a dated edit-log line naming
+  the change and the developer's yes. No row goes back to `proposed`.
+- **Won't-have goes to someone else's system, or Dropped.** A lite build has no later iteration;
+  `check` refuses one (C8). If the work needs one, recommend promoting the build to one made of
+  iterations (`europa promote`), now or in design: once code starts, it stays lite.
+- Aim for under 150 lines ([../reference/lite.md](../reference/lite.md#length)).
 
 ## Start from the candidates
 
@@ -114,8 +131,8 @@ riskiest unknown in the first. The plan is **not part of the sign-off** and chan
 the work goes on; each iteration's own `takes:` is the record. Every M, S and C must end up met
 by some iteration before publish.
 
-If the whole scope fits one iteration, say so: that build will be a *lite* build once they
-exist. Until then it is a build with one iteration.
+If the whole scope fits one iteration, say so. A build is never demoted, so it carries on with
+one iteration; recommend lite for work like it next time.
 
 **6. Decisions taken in this phase.** Questions the developer answered, so design does not
 reopen them.
@@ -156,4 +173,5 @@ Won't-have list, read aloud, because that is the part people skip** — with the
 iteration plan, and ask them to agree it. Then follow [../actions/signoff.md](../actions/signoff.md).
 
 **Do not begin design until they have.** After the sign-off, the first iteration starts with
-`europa iteration new <slug>`, in a fresh session on opus.
+`europa iteration new <slug>`, in a fresh session on opus. In a lite build, design starts with
+`europa phase 2-design`, on opus.

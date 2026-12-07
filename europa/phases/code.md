@@ -10,6 +10,11 @@ The iteration's design must be signed off. In an **old flat build** the phase co
 build, every Must in `1-requirements.md`, and builds from before the rename call it
 `3-development` with a `3-development.md`: they keep the name; never rename their documents.
 
+In a **lite build** the phase covers the whole build, its state is in `0-build.md`, and its plan
+is the design's **Checks** table instead of a feature plan. Write, verify and accept work as
+below, with one difference in accept: who checks each row is decided by its rating (see *Accept
+in a lite build*). Aim for `3-code.md` under 150 lines, evidence not counted.
+
 | Step | What happens | Who |
 |---|---|---|
 | **write** | Write the tests the code must pass, then the code to the design | The agent |
@@ -119,6 +124,27 @@ whether it is acceptable.
 Ask, with a recommendation; the developer chooses. If the answer is not available yet, record an
 `O<n>` and carry on with everything that does not depend on it.
 
+In a lite build, deferring has two destinations, someone else's system or Dropped, and a changed
+requirement is rewritten in `1-scope.md` with a dated edit-log line naming the change and the
+developer's yes: there is no *Agreed* cell to set back.
+
+## Accept in a lite build
+
+The **Acceptance** table starts as the design's Checks, copied with their ratings, and gains a
+*Result* for each row ([../reference/lite.md](../reference/lite.md#results)):
+
+- **Agent rows are yours.** Run the test or command that proves the row with `europa evidence`,
+  so its output is quoted in `3-code.md`, and write a result that cites it. Do not ask the
+  developer to look at these.
+- **Developer rows are theirs.** Drive everything you can, tell them exactly what to do and what
+  to look for, and record what they saw.
+- **An agent row you cannot prove** is recorded as `Not checked: risk accepted (score n)`. Say so
+  at the gate: the developer accepts that risk by signing off.
+
+A check that code shows is needed and the design did not plan gets a new row, rated the same way.
+If coding shows a rating was wrong — the logic turned out harder, or the change reaches data —
+re-rate the row and say so in the edit log; a raised rating can move it to the developer.
+
 ## Commits
 
 The agent does not commit. When the tests pass, run `europa suggest` and give the developer its
@@ -148,7 +174,8 @@ A watcher that polls every second logs failures, not polls.
 ## The gate: an accepted commit
 
 Every Must in `takes:` has a real verdict in the acceptance table (C17), the tests pass, the
-manual checks are recorded, and the developer has committed the work.
+manual checks are recorded, and the developer has committed the work. In a lite build every Must
+has a row, and every row a result its rating allows (C17, C31).
 
 **Look at `git status` before asking.** Anything the work generates at run time — data stores,
 caches, test output, bytecode — must be ignored, not committed. If the pending file count is far
@@ -162,6 +189,8 @@ The developer makes the commits; by the gate there should be nothing left to com
 
 Set `status: awaiting-signoff` in the iteration's state file, show the developer the test run and
 the acceptance table, name the decisions they might disagree with and anything recorded as not
-exercised, and stop. Then follow [../actions/signoff.md](../actions/signoff.md): the sign-off
-records the commit as the iteration's `accepted:`, and refuses on a dirty tree, because code
+exercised, and stop. In a lite build, name every row recorded as a risk accepted, with its
+score: signing off is how the developer accepts it, and `signoff` lists them again. Then follow
+[../actions/signoff.md](../actions/signoff.md): the sign-off records the commit as the
+iteration's `accepted:` (the build's, in a lite build), and refuses on a dirty tree, because code
 nobody can check out again was not really accepted. Review runs in a fresh session on opus.

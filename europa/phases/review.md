@@ -8,6 +8,23 @@ The iteration's code must be signed off: its commit accepted. In an **old flat b
 covers the whole build: every M, S and C in `1-requirements.md`, and its sign-off moves the build
 to its own publish.
 
+In a **lite build** review covers the whole build too — every M, S and C in `1-scope.md` — from
+the build's own `4-review.md`, and its sign-off leads to publish. Everything below holds, with
+these differences:
+
+- **Deployment** to a test environment is a section only when the project has a deploy step; add
+  it then. Documents checked against reality and the project's documentation brought up to date
+  are **one table**, *Documents brought up to date*, and what the build retired is a row in it.
+- **Final acceptance covers only what review changed.** The developer accepted the working
+  build at the code gate, so it is not accepted again: each fix made here gets a row, rated like
+  any check, with a result its rating allows (C31). A review that changed nothing writes
+  `None: review changed nothing.` instead; `check` refuses that line while an issue reads
+  *Fixed* (C20).
+- **Next steps** say what is left of this build, or that it is ready for publish. There is no
+  later iteration: a defect in the build's own scope is fixed here or back in code, and anything
+  else is recorded under *Issues found in review*.
+- Aim for under 150 lines, evidence not counted.
+
 This is the phase that makes the next piece of work cheaper. Everything here is written for
 whoever picks this project up in six months, including you with no memory of today.
 

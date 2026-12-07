@@ -1,7 +1,7 @@
 # Plan — lite builds (stage 9 of builds-and-iterations)
 
-Status: **every decision agreed 2026-12-07; awaiting the developer's sign-off of the plan.**
-Nothing is built until it is signed off.
+Status: **signed off 2026-12-07.** Stages 1–4 done; promotion (5) and the trial and release
+(6) to come.
 
 ## Why
 
@@ -158,3 +158,12 @@ Each stage ends with the full test suite passing, old builds unchanged on the th
   (C17, C20, C24, C25, C27), at the developer's request; none exists in a real repo yet. Old flat
   builds keep their own test (D12), and "Owed to publish" stays any text but a dash. Old builds
   unchanged on the three copies. 274 tests.
+- **2026-12-07** — Stage 4 done (L4, L5, L6, L7, L9). New `europa/reference/lite.md` holds what
+  a lite build is and when to recommend it, how it differs, the rating grid and the result
+  rules, and the 150-line aim with what to cut first; everything else links to it rather than
+  repeating it. The router describes lite builds and recommends lite for one feature path in
+  one area (the "not built yet" lines are gone); `new --lite` is in its command table. Each
+  phase file has a short "In a lite build" paragraph, code gains *Accept in a lite build*, and
+  signoff names the three gates that differ, including the risks accepted. The dispatcher
+  reference documents C31, the lite checks and the stricter result test. The lite templates
+  were written in stage 2. The status line above was stale since the plan's sign-off; fixed.
