@@ -160,7 +160,8 @@ def _adopt(args, out):
     out.say("each counts as an iteration whose review is signed off; its folder stays where it is")
     out.say("cite what each met in 1-scope.md as <id>/<requirement>, e.g. %s/M1, so coverage "
             "(C27) counts it" % cmd_check._short(olds[0] if olds else adopted[0]))
-    out.say("next: europa iteration new <slug>, or europa phase 5-publish")
+    arg = layout.build_arg(root, build)
+    out.say("next: europa iteration new <slug>%s, or europa phase 5-publish%s" % (arg, arg))
     return 0
 
 

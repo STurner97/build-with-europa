@@ -62,7 +62,7 @@ def run(args, out):
         out.say("created %s -- the project's facts go here, and europa reads them from here"
                 % _rel(root, layout.brief_path(root)))
     cmd_index.run([], _quiet(out))
-    out.say("next: europa phase 1-scope")
+    out.say("next: europa phase 1-scope%s" % layout.build_arg(root, build))
     out.say("gate: %s" % gate)
     return 0
 
@@ -116,7 +116,7 @@ def create_flat(args, out):
                 % _rel(root, layout.brief_path(root)))
     cmd_index.run([], _quiet(out))
     if not small:
-        out.say("next: europa phase 1-requirements")
+        out.say("next: europa phase 1-requirements%s" % layout.build_arg(root, build))
     out.say("gate: %s" % model.GATES["1-requirements"])
     return 0
 

@@ -162,6 +162,16 @@ def has_builds(root):
     return bool(builds(root))
 
 
+def build_arg(root, build):
+    """" <build>" when a command run with no build named, from the repo root, would not find this
+    one -- several builds in progress -- else "". Every next command a command prints carries it,
+    so the hint works as printed."""
+    try:
+        return "" if current_build(root, start=root) == build else " " + build
+    except LayoutError:
+        return " " + build
+
+
 def current_build(root, start=None):
     """The build being worked on: the one the cwd sits in (an iteration's folder counts as its
     build's), else the only unfinished one -- or, with teammates' builds merged in, the only
@@ -202,5 +212,6 @@ def current_build(root, start=None):
         raise LayoutError("no builds yet; start one with: europa new <slug>")
     raise LayoutError("several builds in progress: %s. Name the one you mean as the command's "
                       "build argument (europa status <build>, europa check <build>, europa suggest "
-                      "--build <build>), or run the command from inside the build's folder"
+                      "--build <build>, europa evidence --build <build> <command>), or run the "
+                      "command from inside the build's folder"
                       % ", ".join(live))

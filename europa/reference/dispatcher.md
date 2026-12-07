@@ -172,10 +172,11 @@ moment a phase claims to be done.
 **C26 is true of a machine, not of the work**: `check` and `signoff` report it, the hook never
 blocks on it, so a teammate without a tool is not trapped.
 
-### `evidence <command…>`
+### `evidence [--build <build>] <command…>`
 
 Runs the command through **bash** from the repository root and appends it with its output,
-verbatim, under `## Evidence` in the current phase document. Records the exit status when
+verbatim, under `## Evidence` in the current phase document. With several builds in progress,
+name the build with `--build`, which must come first: everything after it is the command. Records the exit status when
 non-zero — a command that failed is evidence too, and an agent quietly retrying until something
 passes is the behaviour this guards against.
 

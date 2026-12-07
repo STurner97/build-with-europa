@@ -189,3 +189,8 @@ Each stage ends with the full test suite passing, old builds unchanged on the th
   older than lite and in every kind of build: with several builds in progress, the bare
   `next: europa phase …` that `new` and `signoff` print fails until the build is named; and
   `evidence` takes no build argument, though the "several builds" error says to name one.
+- **2026-12-07** — Both trial frictions fixed, at the developer's request: the next command
+  `new`, `signoff` and `iteration adopt` print names the build whenever a bare one would not find
+  it (`layout.build_arg`), and `evidence --build <build> <command>` names the build, as the
+  "several builds" error now says. Old builds' `next:` line gains the build name in repos with
+  several in progress; wording only. 281 tests.

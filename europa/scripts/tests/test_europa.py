@@ -3182,5 +3182,44 @@ class TestPromote(Base):
         self.assertIn("is not a lite build", text)
 
 
+class TestSeveralBuilds(Base):
+    """Stage 6 trial findings: with several builds in progress, a printed next command names the
+    build, and evidence can be told which build it quotes into."""
+
+    def two(self):
+        self.run_cmd("new", "first", "--lite")
+        code, text = self.run_cmd("new", "second", "--lite")
+        self.assertEqual(code, 0, text)
+        named = lambda slug: [b for b in os.listdir("docs/development") if b.endswith(slug)][0]
+        return named(".first"), named(".second"), text
+
+    def test_next_names_the_build_only_when_it_has_to(self):
+        code, text = self.run_cmd("new", "only", "--lite")
+        self.assertIn("next: europa phase 1-scope\n", text, "one build: the bare command works")
+        first, second, text = self.two()
+        self.assertIn("next: europa phase 1-scope %s" % second, text)
+        code, text = self.run_cmd("phase", "1-scope", second)
+        self.assertEqual(code, 0, text)
+        self.write("docs/development/%s/1-scope.md" % second,
+                   "# Scope\n\n" + LITE_SCOPE + "\n## Edit log\n\n- **2026-12-07** — written\n")
+        code, text = self.run_cmd("signoff", second)
+        self.assertEqual(code, 0, text)
+        self.assertIn("next: europa phase 2-design %s" % second, text)
+
+    def test_evidence_takes_the_build(self):
+        first, second, _ = self.two()
+        self.run_cmd("phase", "1-scope", second)
+        code, text = self.run_cmd("evidence", "echo", "proof")
+        self.assertEqual(code, 1)
+        self.assertIn("europa evidence --build <build> <command>", text)
+        code, text = self.run_cmd("evidence", "--build", second, "echo", "proof")
+        self.assertEqual(code, 0, text)
+        self.assertIn("$ echo proof", self.read("docs/development/%s/1-scope.md" % second))
+        code, text = self.run_cmd("evidence", "--build", "nope", "echo", "proof")
+        self.assertEqual(code, 1)
+        self.assertIn("no build named nope", text)
+        self.assertEqual(self.run_cmd("evidence", "--build")[0], 2)
+
+
 if __name__ == "__main__":
     unittest.main()

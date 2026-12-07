@@ -107,7 +107,7 @@ def run(args, out):
     else:
         remaining = [p for p in order if p not in fm["signed_off"]]
         fm["next"] = "advance to %s" % remaining[0]
-        out.say("next: europa phase %s" % remaining[0])
+        out.say("next: europa phase %s%s" % (remaining[0], layout.build_arg(root, build)))
         # A phase boundary is a session boundary: the state file carries everything across, and a
         # fresh session is the only durable way onto the next phase's model.
         out.say("end this session; start %s in a fresh session: claude --model %s"
@@ -191,7 +191,7 @@ def _run_nested(root, build, named_phase, out):
         following = _following(phase)
         if following:
             sfm["next"] = "advance to %s" % following
-            out.say("next: europa phase %s" % following)
+            out.say("next: europa phase %s%s" % (following, layout.build_arg(root, build)))
             _session(out, following)
         else:
             # review signed off: the iteration is done, and the build is free for the next one
@@ -201,7 +201,9 @@ def _run_nested(root, build, named_phase, out):
             fm["next"] = "start the next iteration (europa iteration new <slug>), or move to " \
                          "publish (europa phase 5-publish) once every requirement is met"
             out.say("iteration %s complete" % name)
-            out.say("next: europa iteration new <slug>, or europa phase 5-publish")
+            arg = layout.build_arg(root, build)
+            out.say("next: europa iteration new <slug>%s, or europa phase 5-publish%s"
+                    % (arg, arg))
         state.touch(sfm)
         state.write(spath, sfm, sbody)
         state.touch(fm)
@@ -209,7 +211,7 @@ def _run_nested(root, build, named_phase, out):
     else:
         if phase == "1-scope":
             sfm["next"] = "start the first iteration: europa iteration new <slug>"
-            out.say("next: europa iteration new <slug>")
+            out.say("next: europa iteration new <slug>%s" % layout.build_arg(root, build))
             _session(out, "2-design")
         else:
             _branch_note(root, out)

@@ -110,7 +110,8 @@ them. Sign-off is **not a phase**: it is the gate on every phase.
 **Choosing the build.** Every command takes the build from the folder you are in, else the only
 build in progress, else the only one in progress owned by the current git user. When several are
 in progress the command says so: name the build as its argument (`europa status <build>`,
-`europa check <build>`) or run it from inside the build's folder.
+`europa check <build>`, `europa evidence --build <build> <command>`) or run it from inside the
+build's folder. The next command `new` and `signoff` print names the build when it must.
 
 ## Old flat builds
 
@@ -322,7 +323,7 @@ Full reference: [reference/dispatcher.md](reference/dispatcher.md).
 | `next "<text>"` | Set the immediate next action |
 | `signoff [build]` | Record the developer's sign-off of the phase in progress, at whichever level it is |
 | `check [build]` | Validate. Run before asking for sign-off |
-| `evidence <command…>` | Run a command under bash and quote it verbatim into the phase document |
+| `evidence [--build <build>] <command…>` | Run a command under bash and quote it verbatim into the phase document |
 | `index` | Regenerate the development index and navigation |
 | `abandon [build] [--iteration <name>] [--dry-run] [--keep <path>]` | Stop a build or an iteration for good: keep its documents, roll back its code |
 | `candidates [--all]` | Quote what the last finished build left: open Won't-haves, issues, next steps |

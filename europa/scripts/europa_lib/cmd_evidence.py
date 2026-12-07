@@ -1,4 +1,5 @@
-"""evidence <command...> -- run it and quote it, verbatim, into the current phase document.
+"""evidence [--build <build>] <command...> -- run it and quote it, verbatim, into the current
+phase document. The command runs at the repository's root, whichever folder it is called from.
 
 This mechanises "any claim about a system you do not control must quote the command and output
 that prove it". Without it the rule depends on an agent choosing to paste accurately from memory,
@@ -16,12 +17,19 @@ MAX_LINES = 60
 
 
 def run(args, out):
-    if not args:
-        out.usage("evidence <command...>")
+    # --build names the build only when it comes first: everything after it is the command
+    named = None
+    if args[:1] == ["--build"]:
+        named, args = (args[1] if len(args) > 1 else ""), args[2:]
+    if not args or named == "":
+        out.usage("evidence [--build <build>] <command...>")
         return 2
 
     root = layout.repo_root()
-    build = layout.current_build(root)
+    build = named or layout.current_build(root)
+    if build not in layout.builds(root):
+        out.fail("no build named %s" % build)
+        return 1
     path = layout.state_path(root, build)
     fm, _ = state.read(path)
 
