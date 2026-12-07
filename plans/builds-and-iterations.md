@@ -247,8 +247,8 @@ the same way.
 2026-12-01 and signed off their own publish; so did No More Marking. Only `ST261124` (review
 signed off) and `ST261201` (a ninth build, in publish) are still open. A build that signed off its
 own publish is now refused by `iteration adopt` and C30: it is live already, and adopting it would
-ask its live checks again. Whether to adopt the two open builds or finish each on its own is
-Scott's decision.
+ask its live checks again. Scott's decision (2026-12-07): the two open builds finish on their
+own, as old flat builds. Nothing in Jupiter is adopted; adoption stays for builds that need it.
 
 No More Marking (`ST261103`) is also parked at publish but is not teacher-dashboard work. It
 finishes on its own, as an old flat build.
