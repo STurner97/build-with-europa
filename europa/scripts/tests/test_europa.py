@@ -2123,6 +2123,46 @@ class TestNestedChecks(NestedFixtures):
         code, text = self.run_cmd("signoff")
         self.assertEqual(code, 0, text)
 
+    def test_awaiting_is_not_a_result_in_a_build_of_iterations(self):
+        """A build made of iterations holds results to the strict test, as a lite build does:
+        "Awaiting…" is a placeholder (C17, C20, C24, C27)."""
+        self.scoped()
+        self.run_cmd("iteration", "new", "first")
+        self.design_iteration()
+        self.commit()
+        self.run_cmd("signoff")
+        self.run_cmd("phase", "3-code")
+        header = "| # | Requirement | Demonstrated by | Verdict |\n|---|---|---|---|"
+        self.patch(ITER1 + "/3-code.md", header,
+                   header + "\n| M1 | Do it | `make demo` | Awaiting the developer's report |")
+        self.log(ITER1 + "/3-code.md")
+        self.assertIn("01-first: M1 has no acceptance verdict yet", self.codes())
+        self.patch(ITER1 + "/3-code.md", "Awaiting the developer's report", "Pass")
+        self.commit()
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 0, text)
+        self.run_cmd("phase", "4-review")
+        self.review_iteration(now="Awaiting the live check")
+        self.patch(ITER1 + "/4-review.md", "| `make demo` | Pass |", "| `make demo` | Not run yet |")
+        text = self.codes()
+        self.assertIn("01-first: M1 has no verdict for the iteration as reviewed", text)
+        self.assertIn("01-first: final acceptance row has no verdict yet", text)
+        # an iteration signed off before this rule, with an awaited verdict, meets nothing
+        fm, body = state.read(ITER1 + "/0-iteration.md")
+        fm["signed_off"] = ["2-design", "3-code", "4-review"]
+        fm["status"] = "signed-off"
+        state.write(ITER1 + "/0-iteration.md", fm, body)
+        from europa_lib import cmd_check
+        self.assertIn("M1 is in the scope but nothing that passed review meets it",
+                      str(cmd_check.coverage(layout.repo_root(), NESTED)))
+
+    def test_an_old_flat_build_keeps_its_own_test_of_a_result(self):
+        """D12: old flat builds' check output does not change, so "Awaiting…" still passes there."""
+        self.through_design()
+        self.run_cmd("phase", "3-code")
+        self.accept(verdict="Awaiting the developer's report")
+        self.assertNotIn("C17", self.run_cmd("check")[1])
+
     def test_a_build_through_two_iterations_checks_clean(self):
         self.two_musts()
         self.through_iteration("first", ITER1, takes=("M1",))
@@ -3032,6 +3072,14 @@ class TestLiteChecks(Base):
         self.assertIn("C24  M1 has no verdict for the build as reviewed", self.check())
         self.patch(path, "| M1 | Do the thing | Met | Awaiting | — |\n", "")
         self.assertIn("C24  M1 has no row in Requirements met", self.check())
+
+    def test_anything_written_as_owed_is_owed(self):
+        """Owed to publish is any text but a dash: "Waits for live data" is owed, not pending."""
+        self.through("4-review")
+        self.patch(self.doc("4-review"), "| Met | Met | — |", "| Met | Met | Waits for live data |")
+        self.sign()
+        self.enter("5-publish")
+        self.assertIn("C25  review owes M1 to publish", self.check())
 
     def test_what_review_owes_publish_has_a_rated_delivery_row(self):
         self.through("4-review")

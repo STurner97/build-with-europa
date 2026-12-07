@@ -219,8 +219,9 @@ def _validate_lite(root, build, fm, body):
 
 # --- Lite builds: what the documents say (plans/lite-builds.md, L3, L5, L6, L9) ---------------
 
-# A rated check's result that is not one yet. Stricter than NOT_A_VERDICT, which old builds keep
-# as it was (D12): "Awaiting the developer's report" is a placeholder, not a result.
+# A result or verdict that is not one yet, in a lite build or a build made of iterations.
+# Stricter than NOT_A_VERDICT, which old flat builds keep as it was (D12): "Awaiting the
+# developer's report" is a placeholder, not a result.
 PENDING = re.compile(r"^(|-|—|\?|pending|todo|tbd|awaiting\b.*|not (yet )?run\b.*|waits\b.*)$", re.I)
 # An agent check the agent could not produce evidence for: a risk the developer accepts at the
 # gate it is signed off at (L9).
@@ -423,7 +424,7 @@ def _lite_owed(root, review, publish):
     for row in _rows(_section(review, REQUIREMENTS_MET_HEADING) or []):
         cells = _cells(row)
         match = ROW_ID.match(row)
-        if match and len(cells) > 4 and not PENDING.match(cells[4]) \
+        if match and len(cells) > 4 and _real(cells[4]) \
                 and not NOTHING_OWED.match(cells[4].strip()):
             owed.append(match.group(1))
     if not owed:
@@ -529,10 +530,10 @@ def _validate_iteration(root, build, name, ifm, ibody, scope_text, build_declare
                                "not control must quote the command and output that prove it -- "
                                "use: europa evidence <command>"))
     if phase in ("3-code", "4-review") and os.path.exists(doc("3-code")):
-        own += _acceptance_problems(_read(doc("3-code")), musts)  # C17
+        own += _acceptance_problems(_read(doc("3-code")), musts, _done)  # C17
     own += _accepted(root, ifm)  # C18
     if phase == "4-review" and os.path.exists(doc("4-review")):
-        own += _review_problems(_read(doc("4-review")))  # C20
+        own += _review_problems(_read(doc("4-review")), real=_done)  # C20
         met = _met_rows_at(doc("4-review"))  # C24, for what this iteration takes
         if met is None:
             own.append(("C24", "4-review.md has no Requirements met table"))
@@ -541,7 +542,7 @@ def _validate_iteration(root, build, name, ifm, ibody, scope_text, build_declare
                 cells = met.get(rid)
                 if cells is None:
                     own.append(("C24", "%s has no row in Requirements met" % rid))
-                elif len(cells) < 4 or not _real(cells[3]):
+                elif len(cells) < 4 or not _done(cells[3]):
                     own.append(("C24", "%s has no verdict for the iteration as reviewed" % rid))
 
     declared = build_declared | state.open_questions(ibody)
@@ -609,7 +610,7 @@ def coverage(root, build):
         for rid in found[0].get("takes", []):
             cells = (rows or {}).get(rid)
             verdict = re.sub(r"[*_`]", "", cells[3]).strip() if cells and len(cells) > 3 else ""
-            if _real(verdict) and not NOT_MET.match(verdict):
+            if _done(verdict) and not NOT_MET.match(verdict):
                 met.setdefault(rid, name)
     # an adopted build (D13) meets the scope rows that cite one of its requirements, <id>/<M3>,
     # with the verdict its own review gave
@@ -620,7 +621,7 @@ def coverage(root, build):
             for cited in _cites(old).findall(" | ".join(cells)):
                 found = verdicts.get(cited)
                 verdict = re.sub(r"[*_`]", "", found[3]).strip() if found and len(found) > 3 else ""
-                if _real(verdict) and not NOT_MET.match(verdict):
+                if _done(verdict) and not NOT_MET.match(verdict):
                     met.setdefault(rid, old)
                 else:
                     why.setdefault(rid, []).append(
@@ -768,7 +769,7 @@ def _owed_to_live(root, build, fm, iterations, publish):
         if not proving:
             problems.append(("C25", "the review of %s owes %s to publish, but the %s has no row "
                                     "for it" % (name, rid, test)))
-        elif not any(_real(_cells(r)[-1]) for r in proving):
+        elif not any(_done(_cells(r)[-1]) for r in proving):
             problems.append(("C25", "%s's %s row has no result yet" % (rid, test)))
     return problems
 
@@ -981,8 +982,16 @@ def _requirement_rows(text):
 
 
 def _real(cell):
-    """A cell that records something done, not a placeholder."""
+    """A cell that records something done, not a placeholder. Old flat builds' test (D12); a
+    lite build or a build made of iterations uses _done. Also the test of whether a build owes
+    something to publish: any text in that cell is owed."""
     return not NOT_A_VERDICT.match(re.sub(r"[*_`]", "", cell).strip())
+
+
+def _done(cell):
+    """A result or verdict that records something done: _real, and not one that is still
+    awaited ("Awaiting…", "not run", "waits…"). Lite builds and builds made of iterations."""
+    return not PENDING.match(re.sub(r"[*_`]", "", cell).strip())
 
 
 def _agreed(root, build, fm):
@@ -1055,7 +1064,7 @@ def _acceptance(root, build, fm):
     return _acceptance_problems(_read(dev), musts)
 
 
-def _acceptance_problems(text, musts):
+def _acceptance_problems(text, musts, real=_real):
     """C17: each of these Musts has a real verdict in the code document's acceptance table."""
     verdicts = {}
     inside = False
@@ -1075,7 +1084,7 @@ def _acceptance_problems(text, musts):
         verdict = verdicts.get(rid)
         if verdict is None:
             problems.append(("C17", "%s has no row in the acceptance table" % rid))
-        elif not _real(verdict):
+        elif not real(verdict):
             problems.append(("C17", "%s has no acceptance verdict yet (%r)" % (rid, verdict)))
     return problems
 
@@ -1134,7 +1143,7 @@ def _review(root, build, fm):
     return _review_problems(_read(path))
 
 
-def _review_problems(text, label="4-review.md"):
+def _review_problems(text, label="4-review.md", real=_real):
     """C20 for one review document."""
     problems = []
     lines = _section(text, FINAL_ACCEPTANCE_HEADING)
@@ -1142,7 +1151,7 @@ def _review_problems(text, label="4-review.md"):
     if not rows:
         problems.append(("C20", "%s has no final acceptance test recorded" % label))
     for row in rows:
-        if not _real(_cells(row)[-1]):
+        if not real(_cells(row)[-1]):
             problems.append(("C20", "final acceptance row has no verdict yet: %s" % row.strip()[:60]))
     steps = _section(text, NEXT_STEPS_HEADING)
     if not steps or not "".join(steps).strip():

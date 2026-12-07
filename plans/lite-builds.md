@@ -154,5 +154,7 @@ Each stage ends with the full test suite passing, old builds unchanged on the th
   `Not checked: risk accepted (score n)` with n its score. Review: C20 (rated rows when review
   fixed anything, else "None: review changed nothing.", and Next steps), C24 over every M, S and
   C. Publish: C25 (each owed row has a rated delivery row). `signoff` names the risks accepted in
-  the phase it signs off. The stricter "pending" test is lite only; old builds keep theirs. Old
-  builds unchanged on the three copies. 271 tests.
+  the phase it signs off. The stricter "pending" test applies to builds made of iterations too
+  (C17, C20, C24, C25, C27), at the developer's request; none exists in a real repo yet. Old flat
+  builds keep their own test (D12), and "Owed to publish" stays any text but a dash. Old builds
+  unchanged on the three copies. 274 tests.
