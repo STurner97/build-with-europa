@@ -40,7 +40,7 @@ def run(args, out):
             status, blocked, nxt = ifm.get("status", "?"), blocked + ifm.get("blocked_on", []), \
                 ifm.get("next", "")
         if build in adopters:
-            # waiting to go live with the build that adopted it (D13)
+            # waiting to go live with the build that adopted it
             status, nxt = "adopted", "goes live with %s" % adopters[build]
         rows.append((build, where, status, ", ".join(blocked) or "-", nxt))
 

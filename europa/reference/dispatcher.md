@@ -22,7 +22,7 @@ and regenerates the index. Refuses a name that already exists.
 
 Without `--lite` the build is made of iterations (`format: 3`). With `--lite` it is a **lite
 build** (`format: 4`): one piece of work, every phase in one folder, no iterations
-(plans/lite-builds.md). **The developer chooses; ask before running this.** `--small` is
+**The developer chooses; ask before running this.** `--small` is
 retired and says to use `--lite`. Old flat builds are no longer created.
 
 ### `id [--parse <build>]`
@@ -138,13 +138,13 @@ to approve something that fails.
 | C27 | Builds made of iterations, in publish: every M, S and C in `1-scope.md` is in the `takes` of an iteration whose review is signed off, with a real verdict now that is not a fail. `phase 5-publish` refuses until it holds |
 | C28 | Builds made of iterations: at most one iteration is in progress, and the build's `iteration:` names it |
 | C29 | Builds made of iterations: every id in an iteration's `takes` is an M, S or C in `1-scope.md` |
-| C30 | Adoption (D13): every `adopted:` build is an old flat build in this repository, not abandoned, with its review signed off, adopted by one build only; an old build's `published_by:` names the build that adopted it |
+| C30 | Adoption: every `adopted:` build is an old flat build in this repository, not abandoned, with its review signed off, adopted by one build only; an old build's `published_by:` names the build that adopted it |
 | C31 | Lite builds: every rated-check table — design's *Checks*, code's *Acceptance*, review's *Final acceptance* rows, publish's *Delivery test* — rates each row's likelihood and impact 1 to 3, and its *Who* is the one the rating gives (Developer when impact is 3 or the score is 4 or more). The design plans a row for every Must. From code on, every row has a result: a Developer row a real one; an Agent row one citing the document's quoted evidence, or `Not checked: risk accepted (score n)` with its own score |
 
 In a build made of iterations the checks split by level: the scope's checks (C7, C8, C22) run on
 `1-scope.md`, and each iteration is held to its own sign-offs, design (C9, C10, over its
 `takes`), acceptance (C17), review (C20, C24) and edit logs, with its name before each problem.
-C8 there also refuses a Won't-have that goes to another build (D15).
+C8 there also refuses a Won't-have that goes to another build.
 
 In a lite build every check runs on the build's own documents, for each phase it has reached:
 C7 and C8 on `1-scope.md` (C8 also refuses a Won't-have waiting for a later iteration, since a
@@ -155,7 +155,7 @@ nothing.` in place of final acceptance rows, unless an issue's outcome reads *Fi
 **A result is stricter outside old flat builds.** In a lite build and a build made of
 iterations, a verdict or result that is still awaited — "Awaiting…", "not run", "waits…" — is
 refused as well as blank, `pending` and `not yet run` (C17, C20, C24, C25, C27, C31). Old flat
-builds keep the older test (D12). In *Owed to publish*, any text but a dash is owed.
+builds keep the older test. In *Owed to publish*, any text but a dash is owed.
 
 C8 and C10 are the two worth most: C8 is the only mechanical resistance to scope creep in the
 whole workflow, and C10 is the only thing making evidence-not-assertion more than a hope.
@@ -228,7 +228,7 @@ publish, and while another iteration is in progress.
 
 ### `iteration adopt <old build>... [build]`
 
-Takes old flat builds whose review is signed off into a build made of iterations (D13), recorded
+Takes old flat builds whose review is signed off into a build made of iterations, recorded
 in its `adopted:`. Name each by its folder or its id. Each counts as an iteration that passed
 review; its folder stays where it is. The scope cites what each met as `<id>/<requirement>`
 (`ST261021.teacher-dashboard.01/M3`) for coverage (C27), and the delivery test cites what each

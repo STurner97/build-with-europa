@@ -96,7 +96,7 @@ retired with it. The details are in [state-file.md](state-file.md) and the europ
 No migration here either. A build's `format:` decides which kind it is: 1 or 2 is an old flat
 build and is read, checked and indexed exactly as before; `europa new` makes only builds of
 iterations (`format: 3`). An unfinished old build carries on as it is, or a new build takes it as
-a finished iteration with `europa iteration adopt` once its review is signed off (D13).
+a finished iteration with `europa iteration adopt` once its review is signed off.
 
 The eleven skills became one. `europa-requirements`, `europa-design`, `europa-code`,
 `europa-review`, `europa-publish`, `europa-signoff`, `europa-abandon`, `europa-docs`,

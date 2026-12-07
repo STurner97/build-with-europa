@@ -3,8 +3,7 @@
 A lite build is one piece of work taken through the same five phases and gates as any build —
 scope, design, code, review, publish, each signed off by the developer — in one folder, with no
 iterations. It drops the layer a single piece of work does not need, and the checks that cost
-the developer most for least. Its state file reads `format: 4`. The plan that made it:
-`~/.claude/skills/plans/lite-builds.md`.
+the developer most for least. Its state file reads `format: 4`.
 
 ```
 docs/development/<YYYY-MM-DD>.<branch>.<slug>/

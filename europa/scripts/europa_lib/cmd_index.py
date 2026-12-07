@@ -81,7 +81,7 @@ def _write_index(root, builds, states):
 
 def _by_build(root, builds, states):
     """One row per build; a build made of iterations is followed by a row for each iteration, and
-    an old build adopted by one (D13) says so until it goes live with it."""
+    an old build adopted by one says so until it goes live with it."""
     rows = ["| Build | Phase | Status | Blocked | Next |", "|---|---|---|---|---|"]
     adopters = nested.adopters(root)
 

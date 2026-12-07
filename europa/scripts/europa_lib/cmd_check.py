@@ -126,8 +126,7 @@ def validate(root, build):
 
 
 def _validate_nested(root, build, fm):
-    """A build made of iterations: the build's own state, scope and publish, then each iteration.
-    Which checks apply where is set out in plans/builds-and-iterations.md (Checks)."""
+    """A build made of iterations: the build's own state, scope and publish, then each iteration."""
     _, body = state.read(layout.state_path(root, build))
     problems = _state_keys(fm, model.BUILD_REQUIRED_KEYS, model.BUILD_PHASES, "build", build,
                            "0-build.md")
@@ -157,7 +156,7 @@ def _validate_nested(root, build, fm):
     scope_text = _read(scope) if os.path.exists(scope) else None
     if scope_text is not None:
         problems += _moscow_problems(scope_text)  # C7, C8
-        problems += _wont_destinations(scope_text)  # C8, D15
+        problems += _wont_destinations(scope_text)  # C8
         problems += _agreed_problems(scope_text)  # C22
     declared = state.open_questions(body)
     problems += _questions_in(root, [p for p in (scope, publish, layout.state_path(root, build))
@@ -193,7 +192,7 @@ def _validate_nested(root, build, fm):
 
 
 def _validate_lite(root, build, fm, body):
-    """A lite build (plans/lite-builds.md): every phase in one folder, signed off in order, at
+    """A lite build: every phase in one folder, signed off in order, at
     the build's own level, and the content of each phase document it has reached."""
     problems = _state_keys(fm, model.BUILD_REQUIRED_KEYS, model.LITE_PHASES, "build", build,
                            "0-build.md")
@@ -217,25 +216,25 @@ def _validate_lite(root, build, fm, body):
     return problems
 
 
-# --- Lite builds: what the documents say (plans/lite-builds.md, L3, L5, L6, L9) ---------------
+# --- Lite builds: what the documents say ---------------
 
 # A result or verdict that is not one yet, in a lite build or a build made of iterations.
-# Stricter than NOT_A_VERDICT, which old flat builds keep as it was (D12): "Awaiting the
+# Stricter than NOT_A_VERDICT, which old flat builds keep as it was: "Awaiting the
 # developer's report" is a placeholder, not a result.
 PENDING = re.compile(r"^(|-|—|\?|pending|todo|tbd|awaiting\b.*|not (yet )?run\b.*|waits\b.*)$", re.I)
 # An agent check the agent could not produce evidence for: a risk the developer accepts at the
-# gate it is signed off at (L9).
+# gate it is signed off at.
 RISK_ACCEPTED = re.compile(r"^not checked:\s*risk accepted\s*\(score\s*(\d)\)", re.I)
 CITES_EVIDENCE = re.compile(r"\bevidence\b", re.I)
 CHECKS_HEADING = re.compile(r"^#{2,4}\s+Checks\b", re.I)
 NO_REVIEW_CHANGE = re.compile(r"\bnone\b.*review changed nothing", re.I)
 FIXED_IN_REVIEW = re.compile(r"\bfixed\b", re.I)
-# A Won't-have that waits for a later iteration: a lite build has none (L4).
+# A Won't-have that waits for a later iteration: a lite build has none.
 NAMES_AN_ITERATION = re.compile(r"\biterations?\b", re.I)
 
 
 def who_checks(likelihood, impact):
-    """L9: High impact always goes to the developer; otherwise a score of 4 or more does."""
+    """High impact always goes to the developer; otherwise a score of 4 or more does."""
     return "Developer" if impact == 3 or likelihood * impact >= 4 else "Agent"
 
 
@@ -262,9 +261,9 @@ def _lite_content(root, build, fm):
     musts = [rid for rid in rows if rid.startswith("M")]
     if scope is not None:
         problems += _moscow_problems(scope)  # C7, C8
-        problems += _wont_destinations(scope)  # C8, D15
-        problems += _lite_wont_iterations(scope)  # C8, L4
-        # no C22: a lite scope is agreed as a whole when it is signed off (L3)
+        problems += _wont_destinations(scope)  # C8
+        problems += _lite_wont_iterations(scope)  # C8
+        # no C22: a lite scope is agreed as a whole when it is signed off
 
     design = doc("2-design") if _reached(fm, "2-design") else None
     if design is not None:
@@ -300,7 +299,7 @@ def _lite_content(root, build, fm):
 
 
 def _lite_wont_iterations(text):
-    """C8 for a lite build: it has no later iteration for a Won't-have to wait for (L4)."""
+    """C8 for a lite build: it has no later iteration for a Won't-have to wait for."""
     problems, current = [], None
     for line in text.split("\n"):
         heading = [letter for pattern, letter in MOSCOW_HEADINGS if pattern.match(line)]
@@ -319,7 +318,7 @@ def _lite_wont_iterations(text):
 
 
 def _rated(text, heading, label, results):
-    """C31 for one table of rated checks (L6, L9): each row's likelihood and impact are 1 to 3,
+    """C31 for one table of rated checks: each row's likelihood and impact are 1 to 3,
     its Who is the one the rating gives, and -- where the table has results -- a Developer row has
     a real result, and an Agent row cites its evidence or records a risk the developer accepts.
     Returns (the ids with a row, problems)."""
@@ -377,7 +376,7 @@ def _rated(text, heading, label, results):
 
 
 def _lite_review(text, rows):
-    """C20 and C24 for a lite build's review (L5): final acceptance covers only what review
+    """C20 and C24 for a lite build's review: final acceptance covers only what review
     changed, and every requirement has a verdict for the build as reviewed."""
     problems = []
     lines = _section(text, FINAL_ACCEPTANCE_HEADING)
@@ -437,7 +436,7 @@ def _lite_owed(root, review, publish):
 
 
 def risk_accepted(text):
-    """The rated rows of a document recorded as a risk the developer accepts (L9), as
+    """The rated rows of a document recorded as a risk the developer accepts, as
     "<id> (score n)", for signoff to put before the developer."""
     found = []
     for line in text.split("\n"):
@@ -612,7 +611,7 @@ def coverage(root, build):
             verdict = re.sub(r"[*_`]", "", cells[3]).strip() if cells and len(cells) > 3 else ""
             if _done(verdict) and not NOT_MET.match(verdict):
                 met.setdefault(rid, name)
-    # an adopted build (D13) meets the scope rows that cite one of its requirements, <id>/<M3>,
+    # an adopted build meets the scope rows that cite one of its requirements, <id>/<M3>,
     # with the verdict its own review gave
     fm = state.read(layout.state_path(root, build))[0]
     for old in adoptable(root, fm):
@@ -797,7 +796,7 @@ def _state_keys(fm, required, phases, identity, name, where):
                              % (where, key, "exit condition" if key == "gate" else "next action")))
     for key in model.RETIRED_KEYS:
         if key in fm:
-            problems.append(("C1", "%s has %s:, but versions are gone (D7): a build goes out as "
+            problems.append(("C1", "%s has %s:, but versions are gone: a build goes out as "
                                    "itself and is tagged build/<name>. Remove the line"
                              % (where, key)))
     return problems
@@ -937,12 +936,12 @@ def _moscow_problems(text):
     return problems
 
 
-# A Won't-have destination that hands the work to another build (D15): the word, or a build's name.
+# A Won't-have destination that hands the work to another build: the word, or a build's name.
 NAMES_A_BUILD = re.compile(r"\bbuilds?\b|\b[A-Z]{2}\d{6}\.|\b\d{4}-\d{2}-\d{2}\.", re.I)
 
 
 def _wont_destinations(text):
-    """C8 for a build made of iterations (D15): a Won't-have row goes to a later iteration of this
+    """C8 for a build made of iterations: a Won't-have row goes to a later iteration of this
     build, to someone else's system, or is Dropped -- never to another build. Each build stands
     alone, and no build decides the scope of another."""
     problems, current = [], None
@@ -982,7 +981,7 @@ def _requirement_rows(text):
 
 
 def _real(cell):
-    """A cell that records something done, not a placeholder. Old flat builds' test (D12); a
+    """A cell that records something done, not a placeholder. Old flat builds' test; a
     lite build or a build made of iterations uses _done. Also the test of whether a build owes
     something to publish: any text in that cell is owed."""
     return not NOT_A_VERDICT.match(re.sub(r"[*_`]", "", cell).strip())

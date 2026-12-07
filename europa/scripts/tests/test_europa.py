@@ -762,7 +762,7 @@ class TestPublish(Base):
         self.assertNotIn("v", [t[0] for t in tags.split()])
 
     def test_an_old_builds_version_is_read_and_ignored(self):
-        """Versions are gone (D7): an old build that recorded one publishes without a v tag, and
+        """Versions are gone: an old build that recorded one publishes without a v tag, and
         no check asks for a version or a stage."""
         self.through_review()
         self.patch("docs/project.md", "| publish | — |", "| publish | python3 |")
@@ -791,7 +791,7 @@ class TestPublish(Base):
         self.assertNotIn("vnone", tags)
 
 class TestVersions(Base):
-    """Versions are gone (D7). Old builds' version: lines are read and ignored."""
+    """Versions are gone. Old builds' version: lines are read and ignored."""
 
     def test_design_plans_no_version(self):
         self.through_requirements()
@@ -2157,7 +2157,7 @@ class TestNestedChecks(NestedFixtures):
                       str(cmd_check.coverage(layout.repo_root(), NESTED)))
 
     def test_an_old_flat_build_keeps_its_own_test_of_a_result(self):
-        """D12: old flat builds' check output does not change, so "Awaiting…" still passes there."""
+        """Old flat builds' check output does not change, so "Awaiting…" still passes there."""
         self.through_design()
         self.run_cmd("phase", "3-code")
         self.accept(verdict="Awaiting the developer's report")
@@ -2341,7 +2341,7 @@ class TestNestedChecks(NestedFixtures):
 
 
 class TestAdopt(NestedFixtures):
-    """Plan stage 5, D13: old flat builds adopted as iterations, going live with the build."""
+    """Old flat builds adopted as iterations, going live with the build."""
 
     def old_reviewed(self, owed="—"):
         """An old flat build, its review signed off, waiting at publish's door."""
@@ -2666,7 +2666,7 @@ class TestNestedNavigation(NestedFixtures):
         self.assertEqual(self.nav(ITER1 + "/3-code.md"), nav)
 
 
-# A lite build (plans/lite-builds.md), as new --lite makes it on branch main
+# A lite build, as new --lite makes it on branch main
 LITE = NESTED
 LITE_DIR = NESTED_DIR
 LITE_STATE = NESTED_STATE
@@ -2677,7 +2677,7 @@ LITE_SCOPE = ("## Requirements\n\n### Must have\n\n| # | Requirement | Accepted 
 
 
 class TestLiteLayout(Base):
-    """Lite builds, stage 1: layout and state (L2, L8). One folder, five phases, format 4."""
+    """Lite builds, stage 1: layout and state. One folder, five phases, format 4."""
 
     def lite(self):
         code, text = self.run_cmd("new", "thing", "--lite", "--title", "Thing")
@@ -2776,7 +2776,7 @@ class TestLiteLayout(Base):
 
     def test_the_flat_rules_do_not_reach_a_lite_build(self):
         """Format 4 is past format 2, but a lite build is not an old flat build: no 1-requirements,
-        no Agreed column (L3), no size."""
+        no Agreed column, no size."""
         self.lite()
         self.doc("1-scope", "## Requirements\n\n### Must have\n\n| # | Requirement | Accepted by |\n"
                             "|---|---|---|\n| M1 | Do it | demo |\n")
@@ -2820,7 +2820,7 @@ class TestLiteLayout(Base):
 
 
 class TestLitePhases(Base):
-    """Lite builds, stage 2: every phase and gate (L1), signed off at the build's own level."""
+    """Lite builds, stage 2: every phase and gate, signed off at the build's own level."""
 
     def lite(self):
         code, text = self.run_cmd("new", "thing", "--lite", "--title", "Thing")
@@ -2916,7 +2916,7 @@ class TestLitePhases(Base):
         self.through("5-publish")
         scope = self.read(self.doc("1-scope"))
         self.assertIn("# Build %s — Phase 1: Scope" % LITE, scope)
-        self.assertIn("| # | Requirement | Accepted by |\n", scope, "no Agreed column (L3)")
+        self.assertIn("| # | Requirement | Accepted by |\n", scope, "no Agreed column")
         self.assertNotIn("Iteration plan", scope)
         self.assertNotIn("## Outcomes", scope)
         self.assertIn("| # | Check | Likelihood | Impact | Who |", self.read(self.doc("2-design")))
@@ -2974,7 +2974,7 @@ class TestLitePhases(Base):
         self.assertIn("$ echo proof", self.read(self.doc("2-design")))
 
 class TestLiteChecks(Base):
-    """Lite builds, stage 3: what the documents say (L3, L5, L6, L9)."""
+    """Lite builds, stage 3: what the documents say."""
 
     lite, doc, enter, sign, through, fill = (
         TestLitePhases.lite, TestLitePhases.doc, TestLitePhases.enter, TestLitePhases.sign,
@@ -3008,7 +3008,7 @@ class TestLiteChecks(Base):
         text = self.check()
         self.assertIn("W1 waits for a later iteration, but a lite build has none", text)
         self.assertIn("europa promote", text)
-        self.assertNotIn("C22", text, "a lite scope is agreed as a whole (L3)")
+        self.assertNotIn("C22", text, "a lite scope is agreed as a whole")
 
     def test_design_plans_a_rated_check_for_every_must(self):
         self.through("2-design")
@@ -3094,7 +3094,7 @@ class TestLiteChecks(Base):
 
 
 class TestPromote(Base):
-    """Lite builds, stage 5: promotion to a build made of iterations (L4), during scope or design
+    """Lite builds, stage 5: promotion to a build made of iterations, during scope or design
     only, never back."""
 
     lite, doc, enter, sign, through, fill = (

@@ -226,7 +226,7 @@ def _run_nested(root, build, named_phase, out):
 
 
 def _risks_accepted(root, build, phase, out):
-    """L9: an agent check left unchecked is a risk the developer accepts at the gate of the phase
+    """An agent check left unchecked is a risk the developer accepts at the gate of the phase
     that records it. Name each one, so the sign-off is the acceptance and not a surprise later."""
     path = layout.phase_path(root, build, phase)
     try:
@@ -273,7 +273,7 @@ def _push_hint(root, tags, out):
 
 
 def _close_adopted(root, build, fm, signer, out):
-    """Each adopted build went live just now, with this one (D13): sign off its publish, point it
+    """Each adopted build went live just now, with this one: sign off its publish, point it
     here, and tag it. The one change ever made to an old build's files -- new progress, not a
     rewrite. Returns the tags made."""
     tags = []

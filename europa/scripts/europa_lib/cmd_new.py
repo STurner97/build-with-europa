@@ -1,7 +1,7 @@
 """new <slug> [--lite] [--title ...] -- scaffold a build, before anything else happens.
 
 A new build is made of iterations (see layout), or with --lite a lite build: one piece of work,
-every phase in one folder (plans/lite-builds.md). The developer chooses (L4). Old flat builds are
+every phase in one folder. The developer chooses. Old flat builds are
 no longer created from the command line; create_flat still makes one, for the tests that keep old
 flat builds working.
 """
@@ -68,7 +68,7 @@ def run(args, out):
 
 
 def create_flat(args, out):
-    """new, as it was for an old flat build. Not reachable from the command line (D11)."""
+    """new, as it was for an old flat build. Not reachable from the command line."""
     if not args or args[0].startswith("-"):
         out.usage("new <slug> [--small] [--title \"Human title\"]")
         return 2

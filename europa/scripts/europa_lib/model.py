@@ -31,14 +31,14 @@ ITERATION_GATES = {
 #   2  an old flat build with agreed requirements, planned versions and the later checks; FORMAT,
 #      the newest flat format, which `europa format --upgrade` moves a flat build to
 #   3  a build made of iterations (7 December 2026)
-#   4  a lite build: one piece of work, every phase in one folder, no iterations (plan L2, L8)
+#   4  a lite build: one piece of work, every phase in one folder, no iterations
 # Each later change to how a build is laid out or checked takes the next number, so every build
 # keeps being read by the rules it was made under.
 FORMAT_ITERATIONS = 3
 FORMAT_LITE = 4
 
-# A lite build (plans/lite-builds.md): every phase and gate of a build made of iterations (L1),
-# in one folder, with no iteration layer (L2). Its phases run in the order a build made of
+# A lite build: every phase and gate of a build made of iterations,
+# in one folder, with no iteration layer. Its phases run in the order a build made of
 # iterations runs them, so its documents have the same names.
 LITE_PHASES = ["1-scope", "2-design", "3-code", "4-review", "5-publish"]
 LITE_GATES = {
@@ -113,7 +113,7 @@ ITERATION_REQUIRED_KEYS = ["iteration", "phase", "status", "gate", "next", "upda
 OPTIONAL_KEYS = ["owner", "format", "signed_off", "signed_off_by", "blocked_on", "forced", "accepted",
                  "reopened", "version", "stage", "rolled_back", "step", "takes", "adopted",
                  "published_by"]
-# Versions are gone (D7). An old flat build's version: and stage: lines are read and ignored; a
+# Versions are gone. An old flat build's version: and stage: lines are read and ignored; a
 # build made of iterations has none.
 RETIRED_KEYS = ["version", "stage"]
 LIST_KEYS = ["signed_off", "signed_off_by", "blocked_on", "forced", "reopened", "takes",
@@ -135,7 +135,7 @@ GATES = {
                  "or that there is nothing to publish",
 }
 
-# The five phases of a build made of iterations, in the order the whole process runs (D10).
+# The five phases of a build made of iterations, in the order the whole process runs.
 NESTED_ORDER = ["1-scope", "2-design", "3-code", "4-review", "5-publish"]
 
 PHASE_TITLES = {

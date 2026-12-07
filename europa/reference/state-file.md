@@ -46,7 +46,7 @@ updated: 2026-10-07
 | `next` | yes | free text | One sentence, the immediate next action. The most valuable line in the file |
 | `blocked_on` | no | comma-separated `O<n>` | Each must exist in the body's open questions |
 | `forced` | no | comma-separated phases | Written only when `--force` skipped a gate. An audit trail of a shortcut |
-| `published_by` | no | a build's folder name | Old flat builds only: written when the build that adopted it (D13) signs off publish. That build's publish is this one's, so this build's own `5-publish.md` is not required |
+| `published_by` | no | a build's folder name | Old flat builds only: written when the build that adopted it signs off publish. That build's publish is this one's, so this build's own `5-publish.md` is not required |
 | `version`, `stage` | no | — | **Retired** with versions on 7 December 2026. Read and ignored in an old flat build; a build made of iterations must not have them (C1) |
 | `reopened` | no | comma-separated phases | Written when `phase --reopen` went back to a phase. An audit trail of rework |
 | `rolled_back` | no | `<commit>..<commit>` | Written by `abandon`: the commit the code went back to and the build's last commit, from which anything rolled back can be recovered |
@@ -101,7 +101,7 @@ In `0-build.md`:
 |---|---|---|---|
 | `phase` | yes | `1-scope`, `iterating`, `5-publish` | The build's level. `iterating` runs from the scope's sign-off until `phase 5-publish` |
 | `iteration` | no | an iteration's folder name | The iteration in progress, or blank between iterations. Written by `iteration new`; C28 holds it to the one iteration in progress |
-| `adopted` | no | comma-separated build folder names | Old flat builds this build takes as finished iterations (D13), written by `iteration adopt`. C30 checks each one |
+| `adopted` | no | comma-separated build folder names | Old flat builds this build takes as finished iterations, written by `iteration adopt`. C30 checks each one |
 | `size`, `step`, `accepted` | — | — | Not used at this level |
 
 In `0-iteration.md`:

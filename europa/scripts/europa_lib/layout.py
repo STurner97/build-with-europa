@@ -77,7 +77,7 @@ def is_nested(root, build):
 
 
 def is_lite(root, build):
-    """A lite build: one piece of work, every phase in one folder (plans/lite-builds.md)."""
+    """A lite build: one piece of work, every phase in one folder."""
     from . import model, state
     try:
         fm, _ = state.read(state_path(root, build))

@@ -1,5 +1,5 @@
 """iteration new <slug> [build] [--title ...] -- start the next iteration of a build.
-iteration adopt <old build>... [build] -- take old flat builds in as iterations (D13).
+iteration adopt <old build>... [build] -- take old flat builds in as iterations.
 
 An iteration takes part of the build's signed-off scope through design, code and review. Only one
 is in progress at a time in a build, so the next starts once the last one's review is signed off.

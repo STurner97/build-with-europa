@@ -1,8 +1,8 @@
 """promote [build] [--slug <slug>] -- turn a lite build into a build made of iterations.
 
-A lite build is one piece of work (plans/lite-builds.md). When scope or design shows the work
+A lite build is one piece of work. When scope or design shows the work
 has parts the developer would want to run and judge separately, promotion makes it a build made
-of iterations (L4): `1-scope.md` stays where it is and gains what that kind of build keeps in
+of iterations: `1-scope.md` stays where it is and gains what that kind of build keeps in
 it, and a design already begun moves into the first iteration's folder. Only during scope and
 design: once code starts, the build stays lite. Nothing turns a build back into a lite one.
 
@@ -19,7 +19,7 @@ SLUG_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 LITE_HEADER = re.compile(r"^\|\s*#\s*\|\s*Requirement\s*\|\s*Accepted by\s*\|\s*$")
 ROW = re.compile(r"^\|\s*[MSC]\d+\s*\|")
 # The value a requirement row's new Agreed cell takes when the lite scope was signed off: the
-# developer agreed every row, as a whole, at that sign-off (L3). No date was recorded per row.
+# developer agreed every row, as a whole, at that sign-off. No date was recorded per row.
 AGREED_AS_A_WHOLE = "with the scope"
 USAGE = "promote [build] [--slug <slug>]"
 DATED_ENTRY = re.compile(r"^\s*[-*]\s+[*_]*\d{4}-\d{2}-\d{2}")

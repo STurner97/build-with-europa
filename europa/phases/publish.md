@@ -120,7 +120,7 @@ or redeploy the previous commit and undo every data step, in reverse order.
 
 ## Adopted builds
 
-Old flat builds that passed review can go live with a new build instead of on their own (D13):
+Old flat builds that passed review can go live with a new build instead of on their own:
 
 ```
 ~/.claude/skills/europa/scripts/europa iteration adopt <old build>... [build]
