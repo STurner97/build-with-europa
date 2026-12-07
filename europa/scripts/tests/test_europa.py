@@ -2630,6 +2630,10 @@ class TestNestedNavigation(NestedFixtures):
 LITE = NESTED
 LITE_DIR = NESTED_DIR
 LITE_STATE = NESTED_STATE
+# A lite scope that passes C7 and C8: one Must, one Won't-have with a destination.
+LITE_SCOPE = ("## Requirements\n\n### Must have\n\n| # | Requirement | Accepted by |\n"
+              "|---|---|---|\n| M1 | Do it | demo |\n\n### Won't have\n\n"
+              "| # | Deferred | Where it goes |\n|---|---|---|\n| W1 | Export | Dropped |\n")
 
 
 class TestLiteLayout(Base):
@@ -2719,7 +2723,11 @@ class TestLiteLayout(Base):
         self.assertIn("C5  in 2-design but 1-scope never signed off", text)
         self.set_state(signed_off=["1-scope"])
         self.assertIn("C6  1-scope.md does not exist", self.run_cmd("check", LITE)[1])
-        self.doc("1-scope")
+        self.doc("1-scope", LITE_SCOPE)
+        self.doc("2-design", "M1 is met by it.\n\n### Checks\n\n"
+                             "| # | Check | Likelihood | Impact | Who |\n|---|---|---|---|---|\n"
+                             "| M1 | it works | 1 | 1 | Agent |\n\n## Evidence\n\n```console\n"
+                             "$ true\n```\n")
         self.assertEqual(self.run_cmd("check", LITE)[0], 0, self.run_cmd("check", LITE)[1])
         self.set_state(phase="iterating")
         self.assertIn("phase 'iterating' is not one of 1-scope, 2-design", self.run_cmd("check", LITE)[1])
@@ -2786,7 +2794,35 @@ class TestLitePhases(Base):
         code, text = self.run_cmd("phase", phase)
         self.assertEqual(code, 0, text)
         self.log(self.doc(phase))
+        self.fill(phase)
         return text
+
+    def fill(self, phase):
+        """What the phase writes, enough for its gate: one Must, checked by the agent with
+        evidence, nothing changed in review, nothing owed to publish."""
+        path = self.doc(phase)
+        rated = "| # | Check | Likelihood | Impact | Who | Result |\n|---|---|---|---|---|---|"
+        if phase == "1-scope":
+            self.patch(path, "| M1 |  |  |", "| M1 | Do the thing | demo |")
+            self.patch(path, "| # | Deferred | Where it goes |\n|---|---|---|",
+                       "| # | Deferred | Where it goes |\n|---|---|---|\n| W1 | Export | Dropped |")
+        elif phase == "2-design":
+            self.patch(path, "| # | Satisfied by |\n|---|---|",
+                       "| # | Satisfied by |\n|---|---|\n| M1 | The thing doer |")
+            self.patch(path, "| # | Check | Likelihood | Impact | Who |\n|---|---|---|---|---|",
+                       "| # | Check | Likelihood | Impact | Who |\n|---|---|---|---|---|\n"
+                       "| M1 | the thing is done | 1 | 2 | Agent |")
+            self.run_cmd("evidence", "echo proof")
+        elif phase == "3-code":
+            self.patch(path, rated, rated + "\n| M1 | the thing is done | 1 | 2 | Agent | "
+                                            "Pass: see the evidence |")
+            self.run_cmd("evidence", "echo proof")
+        elif phase == "4-review":
+            self.patch(path, "|---|---|---|---|---|\n\n## Final acceptance",
+                       "|---|---|---|---|---|\n| M1 | Do the thing | Met | Met | — |\n\n"
+                       "## Final acceptance")
+            self.patch(path, "## Next steps\n", "## Next steps\n\nNothing left.\n")
+            self.patch(path, rated, rated + "\n\nNone: review changed nothing.")
 
     def sign(self):
         self.commit()
@@ -2896,6 +2932,118 @@ class TestLitePhases(Base):
         self.through("2-design")
         self.run_cmd("evidence", "echo proof")
         self.assertIn("$ echo proof", self.read(self.doc("2-design")))
+
+class TestLiteChecks(Base):
+    """Lite builds, stage 3: what the documents say (L3, L5, L6, L9)."""
+
+    lite, doc, enter, sign, through, fill = (
+        TestLitePhases.lite, TestLitePhases.doc, TestLitePhases.enter, TestLitePhases.sign,
+        TestLitePhases.through, TestLitePhases.fill)
+    RATED = "| # | Check | Likelihood | Impact | Who | Result |\n|---|---|---|---|---|---|"
+
+    def check(self):
+        return self.run_cmd("check", LITE)[1]
+
+    def acceptance(self, row):
+        """Replace 3-code.md's acceptance rows with one."""
+        path = self.doc("3-code")
+        text = self.read(path)
+        start = text.index(self.RATED) + len(self.RATED)
+        end = text.index("\n\n", start)
+        self.write(path, text[:start] + "\n" + row + text[end:])
+
+    def test_who_checks_follows_the_grid(self):
+        from europa_lib.cmd_check import who_checks
+        grid = {(l, i): who_checks(l, i) for l in (1, 2, 3) for i in (1, 2, 3)}
+        self.assertEqual({k for k, v in grid.items() if v == "Agent"},
+                         {(1, 1), (1, 2), (2, 1), (3, 1)})
+
+    def test_scope_needs_a_must_and_no_wont_for_a_later_iteration(self):
+        self.lite()
+        self.run_cmd("phase", "1-scope")
+        self.assertIn("C7  M1 has no requirement text", self.check())
+        self.fill("1-scope")
+        self.patch(self.doc("1-scope"), "| W1 | Export | Dropped |",
+                   "| W1 | Export | Iteration 2 |")
+        text = self.check()
+        self.assertIn("W1 waits for a later iteration, but a lite build has none", text)
+        self.assertIn("europa promote", text)
+        self.assertNotIn("C22", text, "a lite scope is agreed as a whole (L3)")
+
+    def test_design_plans_a_rated_check_for_every_must(self):
+        self.through("2-design")
+        self.assertNotIn("C31", self.check())
+        path = self.doc("2-design")
+        self.patch(path, "| M1 | the thing is done | 1 | 2 | Agent |",
+                   "| M1 | the thing is done | 2 | 2 | Agent |")
+        self.assertIn("Who is 'Agent', but likelihood 2 x impact 2 gives Developer", self.check())
+        self.patch(path, "| 2 | 2 | Agent |", "| 4 | 1 | Agent |")
+        self.assertIn("likelihood and impact are each 1, 2 or 3", self.check())
+        self.patch(path, "| M1 | the thing is done | 4 | 1 | Agent |",
+                   "| S1 | a should | 1 | 3 | Developer |")
+        self.assertIn("C31  2-design.md Checks plans no check for M1", self.check())
+
+    def test_code_needs_a_result_for_every_must(self):
+        self.through("3-code")
+        self.assertNotIn("C31", self.check())
+        self.acceptance("| M1 | done | 1 | 2 | Agent | Awaiting the developer's report |")
+        self.assertIn("3-code.md Acceptance M1 has no result yet", self.check())
+        self.acceptance("| M1 | done | 1 | 2 | Agent | Pass |")
+        self.assertIn("M1 is an agent check: quote its evidence", self.check())
+        self.acceptance("| M1 | done | 3 | 3 | Developer | Not checked: risk accepted (score 9) |")
+        self.assertIn("only an agent check can be a risk accepted", self.check())
+        self.acceptance("| M1 | done | 1 | 2 | Agent | Not checked: risk accepted (score 3) |")
+        self.assertIn("says score 3, but its score is 2", self.check())
+        self.acceptance("| S1 | done | 1 | 1 | Agent | Pass: see the evidence |")
+        self.assertIn("C17  M1 has no row in the acceptance table", self.check())
+
+    def test_a_risk_accepted_is_named_at_the_gate(self):
+        self.through("3-code")
+        self.acceptance("| M1 | done | 1 | 2 | Agent | Not checked: risk accepted (score 2) |")
+        self.assertNotIn("C31", self.check())
+        self.assertIn("risk accepted, not checked: M1 (score 2)", self.sign())
+
+    def test_final_acceptance_covers_what_review_changed(self):
+        self.through("4-review")
+        self.assertEqual(self.run_cmd("check", LITE)[0], 0, self.check())
+        path = self.doc("4-review")
+        self.patch(path, "|---|---|---|---|\n\n## Requirements met",
+                   "|---|---|---|---|\n| Off by one | test | small | Fixed, test first |\n\n"
+                   "## Requirements met")
+        self.assertIn("review changed the build (Off by one) but Final acceptance has no row",
+                      self.check())
+        self.patch(path, "None: review changed nothing.",
+                   "| R1 | the off-by-one fix | 2 | 2 | Developer | Seen right on screen |")
+        self.assertNotIn("C20", self.check())
+        self.patch(path, "| Developer | Seen right on screen |", "| Developer | pending |")
+        self.assertIn("4-review.md Final acceptance R1 has no result yet", self.check())
+
+    def test_review_without_a_change_says_so(self):
+        self.through("4-review")
+        self.patch(self.doc("4-review"), "None: review changed nothing.", "")
+        self.assertIn('C20  Final acceptance has no rows: write "None: review changed nothing."',
+                      self.check())
+
+    def test_review_gives_every_requirement_a_verdict(self):
+        self.through("4-review")
+        path = self.doc("4-review")
+        self.patch(path, "| M1 | Do the thing | Met | Met | — |",
+                   "| M1 | Do the thing | Met | Awaiting | — |")
+        self.assertIn("C24  M1 has no verdict for the build as reviewed", self.check())
+        self.patch(path, "| M1 | Do the thing | Met | Awaiting | — |\n", "")
+        self.assertIn("C24  M1 has no row in Requirements met", self.check())
+
+    def test_what_review_owes_publish_has_a_rated_delivery_row(self):
+        self.through("4-review")
+        self.patch(self.doc("4-review"), "| Met | Met | — |", "| Met | Met | Live load |")
+        self.sign()
+        self.enter("5-publish")
+        self.assertIn("C25  review owes M1 to publish, but the", self.check())
+        self.patch(self.doc("5-publish"), self.RATED,
+                   self.RATED + "\n| M1 | loads live | 2 | 2 | Developer | Loads in 2s |")
+        self.assertNotIn("C25", self.check())
+        self.assertNotIn("C31", self.check())
+
 
 if __name__ == "__main__":
     unittest.main()

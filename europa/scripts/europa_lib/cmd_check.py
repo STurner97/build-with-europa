@@ -28,7 +28,8 @@ EVIDENCE = re.compile(r"^```console\s*$", re.M)
 # Codes that mean "this phase is not finished yet", as opposed to "this is wrong". A phase in
 # progress is SUPPOSED to fail these, so the Stop hook ignores them until the phase claims to be
 # done. signoff always enforces every code.
-GATE_ONLY = {"C7", "C8", "C9", "C10", "C16", "C17", "C19", "C20", "C22", "C24", "C25", "C27"}
+GATE_ONLY = {"C7", "C8", "C9", "C10", "C16", "C17", "C19", "C20", "C22", "C24", "C25", "C27",
+             "C31"}
 # Codes true of this machine, not of the work: a teammate without the tool is not adrift. check
 # and signoff report them; the Stop hook does not block on them.
 MACHINE_ONLY = {"C26"}
@@ -193,8 +194,7 @@ def _validate_nested(root, build, fm):
 
 def _validate_lite(root, build, fm, body):
     """A lite build (plans/lite-builds.md): every phase in one folder, signed off in order, at
-    the build's own level. Stage 1 of that plan: the state file and the bookkeeping. The checks of
-    what the documents say -- the scope, the rated checks, acceptance -- come with stage 3."""
+    the build's own level, and the content of each phase document it has reached."""
     problems = _state_keys(fm, model.BUILD_REQUIRED_KEYS, model.LITE_PHASES, "build", build,
                            "0-build.md")
     problems += _dates(fm)
@@ -203,6 +203,7 @@ def _validate_lite(root, build, fm, body):
         and not fm.get("signed_off")
     if not fresh:  # a new build: phase 1-scope makes the document
         problems += _documents_exist(root, build, fm)
+    problems += _lite_content(root, build, fm)
     problems += _edit_logs(root, build, fm)
     problems += _questions(root, build, fm, body)
     problems += _no_todos(root, build, fm, False)
@@ -214,6 +215,237 @@ def _validate_lite(root, build, fm, body):
     if fm.get("status") == "abandoned":
         return bookkeeping_only(problems)
     return problems
+
+
+# --- Lite builds: what the documents say (plans/lite-builds.md, L3, L5, L6, L9) ---------------
+
+# A rated check's result that is not one yet. Stricter than NOT_A_VERDICT, which old builds keep
+# as it was (D12): "Awaiting the developer's report" is a placeholder, not a result.
+PENDING = re.compile(r"^(|-|—|\?|pending|todo|tbd|awaiting\b.*|not (yet )?run\b.*|waits\b.*)$", re.I)
+# An agent check the agent could not produce evidence for: a risk the developer accepts at the
+# gate it is signed off at (L9).
+RISK_ACCEPTED = re.compile(r"^not checked:\s*risk accepted\s*\(score\s*(\d)\)", re.I)
+CITES_EVIDENCE = re.compile(r"\bevidence\b", re.I)
+CHECKS_HEADING = re.compile(r"^#{2,4}\s+Checks\b", re.I)
+NO_REVIEW_CHANGE = re.compile(r"\bnone\b.*review changed nothing", re.I)
+FIXED_IN_REVIEW = re.compile(r"\bfixed\b", re.I)
+# A Won't-have that waits for a later iteration: a lite build has none (L4).
+NAMES_AN_ITERATION = re.compile(r"\biterations?\b", re.I)
+
+
+def who_checks(likelihood, impact):
+    """L9: High impact always goes to the developer; otherwise a score of 4 or more does."""
+    return "Developer" if impact == 3 or likelihood * impact >= 4 else "Agent"
+
+
+def _rating(cell):
+    found = re.search(r"[1-3]", cell)
+    return int(found.group(0)) if found else None
+
+
+def _reached(fm, phase):
+    """Whether a lite build has reached a phase: in it, past it, or signed it off."""
+    return model.phase_index(fm.get("phase"), fm) >= model.phase_index(phase, fm) \
+        or phase in fm.get("signed_off", [])
+
+
+def _lite_content(root, build, fm):
+    """The content checks of a lite build, phase by phase, for each phase it has reached."""
+    def doc(phase):
+        path = layout.phase_path(root, build, phase)
+        return _read(path) if os.path.exists(path) else None
+
+    problems = []
+    scope = doc("1-scope")
+    rows = _requirement_rows(scope) if scope is not None else {}
+    musts = [rid for rid in rows if rid.startswith("M")]
+    if scope is not None:
+        problems += _moscow_problems(scope)  # C7, C8
+        problems += _wont_destinations(scope)  # C8, D15
+        problems += _lite_wont_iterations(scope)  # C8, L4
+        # no C22: a lite scope is agreed as a whole when it is signed off (L3)
+
+    design = doc("2-design") if _reached(fm, "2-design") else None
+    if design is not None:
+        missing = [m for m in musts if not re.search(r"\b%s\b" % re.escape(m), design)]
+        if missing:
+            problems.append(("C9", "design never mentions %s" % ", ".join(missing)))
+        if not EVIDENCE.search(design):
+            problems.append(("C10", "design holds no evidence block. Any claim about a system you "
+                                    "do not control must quote the command and output that prove "
+                                    "it -- use: europa evidence <command>"))
+        planned = _rated(design, CHECKS_HEADING, "2-design.md Checks", False)
+        problems += planned[1]
+        unplanned = [m for m in musts if m not in planned[0]]
+        if unplanned:
+            problems.append(("C31", "2-design.md Checks plans no check for %s"
+                             % ", ".join(unplanned)))
+
+    code = doc("3-code") if _reached(fm, "3-code") else None
+    if code is not None:
+        accepted, found = _rated(code, ACCEPTANCE_HEADING, "3-code.md Acceptance", True)
+        problems += found
+        problems += [("C17", "%s has no row in the acceptance table" % m)
+                     for m in musts if m not in accepted]
+
+    review = doc("4-review") if _reached(fm, "4-review") else None
+    if review is not None:
+        problems += _lite_review(review, rows)
+
+    if fm.get("phase") == "5-publish" and review is not None:
+        publish = doc("5-publish") or ""
+        problems += _lite_owed(root, review, publish)
+    return problems
+
+
+def _lite_wont_iterations(text):
+    """C8 for a lite build: it has no later iteration for a Won't-have to wait for (L4)."""
+    problems, current = [], None
+    for line in text.split("\n"):
+        heading = [letter for pattern, letter in MOSCOW_HEADINGS if pattern.match(line)]
+        if heading:
+            current = heading[0]
+            continue
+        if line.startswith("#"):
+            current = None
+        match = ROW_ID.match(line)
+        if current == "W" and match and NAMES_AN_ITERATION.search(_cells(line)[-1]):
+            problems.append(("C8", "%s waits for a later iteration, but a lite build has none: "
+                                   "send it to someone else's system or Drop it, or make this a "
+                                   "build made of iterations (europa promote, before code starts)"
+                             % match.group(1)))
+    return problems
+
+
+def _rated(text, heading, label, results):
+    """C31 for one table of rated checks (L6, L9): each row's likelihood and impact are 1 to 3,
+    its Who is the one the rating gives, and -- where the table has results -- a Developer row has
+    a real result, and an Agent row cites its evidence or records a risk the developer accepts.
+    Returns (the ids with a row, problems)."""
+    lines = _section(text, heading)
+    if lines is None:
+        return set(), [("C31", "%s: the section is missing" % label)]
+    table = [l for l in lines if l.strip().startswith("|")]
+    if len(table) < 2:
+        return set(), [("C31", "%s has no table of rated checks" % label)]
+    header = [c.lower() for c in _cells(table[0])]
+    try:
+        li, ii, wi = header.index("likelihood"), header.index("impact"), header.index("who")
+    except ValueError:
+        return set(), [("C31", "%s needs Likelihood, Impact and Who columns" % label)]
+    ri = header.index("result") if "result" in header else None
+    if results and ri is None:
+        return set(), [("C31", "%s needs a Result column" % label)]
+
+    ids, problems = set(), []
+    has_evidence = bool(EVIDENCE.search(text))
+    for row in table[2:]:
+        cells = _cells(row)
+        if len(cells) < len(header):
+            problems.append(("C31", "%s: a row has too few cells: %s" % (label, row.strip()[:60])))
+            continue
+        rid = cells[0] or "?"
+        ids.add(rid)
+        likelihood, impact = _rating(cells[li]), _rating(cells[ii])
+        if likelihood is None or impact is None:
+            problems.append(("C31", "%s %s: likelihood and impact are each 1, 2 or 3"
+                             % (label, rid)))
+            continue
+        who = who_checks(likelihood, impact)
+        if not cells[wi].lower().startswith(who.lower()):
+            problems.append(("C31", "%s %s: Who is %r, but likelihood %d x impact %d gives %s"
+                             % (label, rid, cells[wi], likelihood, impact, who)))
+        if not results:
+            continue
+        result = re.sub(r"[*_`]", "", cells[ri]).strip()
+        accepted = RISK_ACCEPTED.match(result)
+        if PENDING.match(result):
+            problems.append(("C31", "%s %s has no result yet" % (label, rid)))
+        elif accepted and who == "Developer":
+            problems.append(("C31", "%s %s is the developer's check; only an agent check can be "
+                                    "a risk accepted" % (label, rid)))
+        elif accepted and int(accepted.group(1)) != likelihood * impact:
+            problems.append(("C31", "%s %s: the accepted risk says score %s, but its score is %d"
+                             % (label, rid, accepted.group(1), likelihood * impact)))
+        elif who == "Agent" and not accepted and not (CITES_EVIDENCE.search(result)
+                                                      and has_evidence):
+            problems.append(("C31", "%s %s is an agent check: quote its evidence (europa evidence) "
+                                    "and cite it, or record \"Not checked: risk accepted (score %d)\""
+                             % (label, rid, likelihood * impact)))
+    return ids, problems
+
+
+def _lite_review(text, rows):
+    """C20 and C24 for a lite build's review (L5): final acceptance covers only what review
+    changed, and every requirement has a verdict for the build as reviewed."""
+    problems = []
+    lines = _section(text, FINAL_ACCEPTANCE_HEADING)
+    if lines is None:
+        problems.append(("C20", "4-review.md has no Final acceptance section"))
+    else:
+        table_rows = _rows(lines)
+        issues = _section(text, re.compile(r"^#{2,4}\s+Issues found", re.I)) or []
+        fixed = [_cells(r)[0] for r in _rows(issues) if FIXED_IN_REVIEW.search(_cells(r)[-1])]
+        if table_rows:
+            problems += _rated(text, FINAL_ACCEPTANCE_HEADING, "4-review.md Final acceptance",
+                               True)[1]
+        elif fixed:
+            problems.append(("C20", "review changed the build (%s) but Final acceptance has no "
+                                    "row for the change" % ", ".join(f[:40] for f in fixed)))
+        elif not NO_REVIEW_CHANGE.search("\n".join(lines)):
+            problems.append(("C20", "Final acceptance has no rows: write \"None: review changed "
+                                    "nothing.\" when review made no change"))
+    steps = _section(text, NEXT_STEPS_HEADING)
+    if not steps or not "".join(steps).strip():
+        problems.append(("C20", "4-review.md has no Next steps: say what is left of this build"))
+
+    met = {}
+    for row in _rows(_section(text, REQUIREMENTS_MET_HEADING) or []):
+        match = ROW_ID.match(row)
+        if match:
+            met[match.group(1)] = _cells(row)
+    if _section(text, REQUIREMENTS_MET_HEADING) is None:
+        problems.append(("C24", "4-review.md has no Requirements met table"))
+    else:
+        for rid in rows:
+            cells = met.get(rid)
+            if cells is None:
+                problems.append(("C24", "%s has no row in Requirements met" % rid))
+            elif len(cells) < 4 or PENDING.match(cells[3]):
+                problems.append(("C24", "%s has no verdict for the build as reviewed" % rid))
+    return problems
+
+
+def _lite_owed(root, review, publish):
+    """C25 for a lite build: what review owes to publish has a delivery test row, rated and with
+    a result (C31)."""
+    owed = []
+    for row in _rows(_section(review, REQUIREMENTS_MET_HEADING) or []):
+        cells = _cells(row)
+        match = ROW_ID.match(row)
+        if match and len(cells) > 4 and not PENDING.match(cells[4]) \
+                and not NOTHING_OWED.match(cells[4].strip()):
+            owed.append(match.group(1))
+    if not owed:
+        return []
+    test = "live check" if delivery(brief_facts(root)) == "deploy" else "install test"
+    ids, problems = _rated(publish, DELIVERY_TEST_HEADING, "5-publish.md Delivery test", True)
+    problems += [("C25", "review owes %s to publish, but the %s has no row for it" % (rid, test))
+                 for rid in owed if rid not in ids]
+    return problems
+
+
+def risk_accepted(text):
+    """The rated rows of a document recorded as a risk the developer accepts (L9), as
+    "<id> (score n)", for signoff to put before the developer."""
+    found = []
+    for line in text.split("\n"):
+        cells = _cells(line) if line.strip().startswith("|") else []
+        for cell in cells[1:]:
+            match = RISK_ACCEPTED.match(re.sub(r"[*_`]", "", cell).strip())
+            if match:
+                found.append("%s (score %s)" % (cells[0], match.group(1)))
+    return found
 
 
 def _nested_signoffs(fm):

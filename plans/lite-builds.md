@@ -144,3 +144,15 @@ Each stage ends with the full test suite passing, old builds unchanged on the th
   `| # | Check | Likelihood | Impact | Who |`, plus `Result` from code on. Old builds unchanged on
   the three copies. 262 tests.
 
+- **2026-12-07** — Stage 3 done (L3, L5, L6, L9). `check` reads what each phase document of a
+  lite build says, once the build has reached it. Scope: C7 and C8 as before, and C8 refuses a
+  Won't-have that waits for a later iteration (a lite build has none); no C22. Design: C9 and
+  C10 as before, and the new C31 on the Checks table: every Must has a row, likelihood and impact
+  are 1 to 3, and Who is the one the rating gives (`who_checks`). Code: C17 (a row for each Must)
+  and C31 on the results: a pending result ("Awaiting…", "not run", "waits…") is refused, a
+  Developer row needs a real result, an Agent row cites its quoted evidence or reads
+  `Not checked: risk accepted (score n)` with n its score. Review: C20 (rated rows when review
+  fixed anything, else "None: review changed nothing.", and Next steps), C24 over every M, S and
+  C. Publish: C25 (each owed row has a rated delivery row). `signoff` names the risks accepted in
+  the phase it signs off. The stricter "pending" test is lite only; old builds keep theirs. Old
+  builds unchanged on the three copies. 271 tests.

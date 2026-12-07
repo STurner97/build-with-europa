@@ -84,6 +84,8 @@ def run(args, out):
         others = [e for e in fm.get("signed_off_by", []) if not e.startswith(phase + "=")]
         fm["signed_off_by"] = others + ["%s=%s" % (phase, signer)]
         out.say("signed off %s" % phase)
+        if model.is_lite(fm):
+            _risks_accepted(root, build, phase, out)
     fm["status"] = "signed-off"
 
     if would_complete:
@@ -219,6 +221,18 @@ def _run_nested(root, build, named_phase, out):
         state.write(spath, sfm, sbody)
     cmd_index.run([], cmd_new._quiet(out))
     return 0
+
+
+def _risks_accepted(root, build, phase, out):
+    """L9: an agent check left unchecked is a risk the developer accepts at the gate of the phase
+    that records it. Name each one, so the sign-off is the acceptance and not a surprise later."""
+    path = layout.phase_path(root, build, phase)
+    try:
+        rows = cmd_check.risk_accepted(cmd_check._read(path))
+    except OSError:
+        return
+    if rows:
+        out.say("risk accepted, not checked: %s" % ", ".join(rows))
 
 
 def _following(phase):
