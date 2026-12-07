@@ -21,8 +21,7 @@ feedback in accept sends you back to write, a fix in verify can show that a test
 feature that passes verify goes to accept. Unit tests prove the code does what you meant; only the
 developer running the thing proves it does what they meant, and the second kind of finding keeps
 changing the first. The phase has one sign-off, at the end, on **the accepted commit**: the code the
-developer has accepted, requirement by requirement. (Not a "beta": alpha, beta and full are stages
-of a released version, which can span several builds. Releasing is out of scope here.)
+developer has accepted, requirement by requirement. (Releasing is out of scope here.)
 
 **Record the step.** The state file's `step:` line says which step the work is in: `write`,
 `verify` or `accept`. `europa phase 3-code` sets it to `write`. When you move to another step,
@@ -63,10 +62,6 @@ scaffold over it; if it has no test tooling, stand up test tooling only.
 that the developer can run and judge, including the real external system. If the design planned in
 layers instead, raise it before building: a plan that reaches the real system last gives the
 developer nothing to accept until everything exists, and the integration bugs arrive all at once.
-
-**The version.** Design planned it, in the state file's `version:` and `stage:`. Stamp it where
-the project keeps its version (`docs/development/VERSIONS.md` says where) in the first feature,
-so every acceptance runs the number that will ship. `none` means there is nothing to stamp.
 
 ## Write — the tests, then the code
 

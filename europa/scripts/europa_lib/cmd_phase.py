@@ -31,8 +31,8 @@ def run(args, out):
                  % (target, model.RETIRED[target], ", ".join(model.PHASES)))
         return 1
     if model.is_reserved(target):
-        out.fail("%s is out of scope: releasing a published version is the developer's act, "
-                 "not a phase. Phases are: %s" % (target, ", ".join(model.PHASES)))
+        out.fail("%s is out of scope: a release is the developer's act, not a phase. Phases are: "
+                 "%s" % (target, ", ".join(model.PHASES)))
         return 1
     if target not in model.PHASES:
         out.fail("unknown phase %r. Phases are: %s" % (target, ", ".join(model.PHASES)))

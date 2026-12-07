@@ -57,10 +57,6 @@ def index_path(root):
     return os.path.join(dev_root(root), "README.md")
 
 
-def versions_path(root):
-    return os.path.join(dev_root(root), "VERSIONS.md")
-
-
 def build_dir(root, build):
     return os.path.join(dev_root(root), build)
 

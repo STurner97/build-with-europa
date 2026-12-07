@@ -22,7 +22,7 @@ What abandoning does:
   nothing already pushed is disturbed and every removed line can be recovered.
 - **Closes the build.** `status: abandoned`. `phase` and `signoff` refuse it from then on;
   `check` and the gate hold it to bookkeeping only, since it will never be complete; it leaves
-  the index's versions and the next build's `candidates`.
+  the next build's `candidates`.
 
 ## The sequence
 

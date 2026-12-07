@@ -28,8 +28,7 @@ EVIDENCE = re.compile(r"^```console\s*$", re.M)
 # Codes that mean "this phase is not finished yet", as opposed to "this is wrong". A phase in
 # progress is SUPPOSED to fail these, so the Stop hook ignores them until the phase claims to be
 # done. signoff always enforces every code.
-GATE_ONLY = {"C7", "C8", "C9", "C10", "C16", "C17", "C19", "C20", "C21", "C22", "C23", "C24",
-             "C25", "C27"}
+GATE_ONLY = {"C7", "C8", "C9", "C10", "C16", "C17", "C19", "C20", "C22", "C24", "C25", "C27"}
 # Codes true of this machine, not of the work: a teammate without the tool is not adrift. check
 # and signoff report them; the Stop hook does not block on them.
 MACHINE_ONLY = {"C26"}
@@ -103,13 +102,11 @@ def validate(root, build):
         problems += _requirements(root, build, fm)
         problems += _agreed(root, build, fm)
         problems += _design(root, build, fm)
-        problems += _planned_version(root, fm)
         problems += _acceptance(root, build, fm)
         problems += _edit_logs(root, build, fm)
         problems += _review(root, build, fm)
         problems += _requirements_met(root, build, fm)
         problems += _owed_to_publish(root, build, fm)
-        problems += _publish(root, build, fm)
     problems += _questions(root, build, fm, body)
     problems += _no_todos(root, build, fm, small)
     problems += _tag(root, build, fm)
@@ -403,6 +400,11 @@ def _state_keys(fm, required, phases, identity, name, where):
         if not (fm.get(key) or "").strip():
             problems.append(("C4", "%s: %s is empty; a phase with no %s is how work stalls"
                              % (where, key, "exit condition" if key == "gate" else "next action")))
+    for key in model.RETIRED_KEYS:
+        if key in fm:
+            problems.append(("C1", "%s has %s:, but versions are gone (D7): a build goes out as "
+                                   "itself and is tagged build/<name>. Remove the line"
+                             % (where, key)))
     return problems
 
 
@@ -642,25 +644,6 @@ def _design(root, build, fm):
     return problems
 
 
-def _planned_version(root, fm):
-    """C23 (format 2): design chooses the version the build goes out in, or none.
-
-    Decided at design, the number is stamped once, in development, instead of churning through
-    every document when publish finally picks one.
-    """
-    if _format(fm) < 2 or model.phase_index(fm.get("phase")) < model.phase_index("2-design"):
-        return []
-    version = (fm.get("version") or "").strip()
-    if not version:
-        return [("C23", "no version planned: design records version: and stage: in the state "
-                        "file, or version: none if this build publishes nothing")]
-    # alpha, beta and full are stages of something people install; a deployed service has none
-    staged = delivery(brief_facts(root)) != "deploy"
-    if version != model.NO_VERSION and staged and not (fm.get("stage") or "").strip():
-        return [("C23", "version %s has no stage (%s)" % (version, ", ".join(model.STAGES)))]
-    return []
-
-
 def _acceptance(root, build, fm):
     """C17: in code, every Must carries a real acceptance verdict.
 
@@ -838,45 +821,6 @@ def _owed_to_publish(root, build, fm):
         elif not any(_real(_cells(r)[-1]) for r in proving):
             problems.append(("C25", "%s's %s row has no result yet" % (rid, test)))
     return problems
-
-
-def _publish(root, build, fm):
-    """C21: a project that delivers records the version (or none), a distributable its stage too;
-    a stage is a real one.
-
-    Checked only until publish is signed off. After that the record is history, and a build that
-    finished before the project could publish is not wrong for having no version.
-    """
-    problems = []
-    stage = (fm.get("stage") or "").strip()
-    version = (fm.get("version") or "").strip()
-    if stage and stage not in model.STAGES:
-        problems.append(("C21", "stage %r is not one of %s" % (stage, ", ".join(model.STAGES))))
-    if fm.get("phase") != "5-publish" or "5-publish" in fm.get("signed_off", []):
-        return problems
-    if version == model.NO_VERSION:
-        return problems
-    how = delivery(brief_facts(root))
-    if how != "none" and not version:
-        problems.append(("C21", "the brief says this project delivers (%s) but no version is "
-                                "recorded (or version: none, if this build publishes nothing)"
-                                % how))
-    if how == "distribute" and version and not stage:
-        problems.append(("C21", "the brief records a publish command but no stage is recorded "
-                                "(%s)" % ", ".join(model.STAGES)))
-    if version and _tag_list(root, "v%s" % version):
-        problems.append(("C21", "v%s is already tagged: a published version is never reused"
-                                % version))
-    return problems
-
-
-def _tag_list(root, tag):
-    """Whether a tag exists. A repository git cannot read has none."""
-    try:
-        return subprocess.run(["git", "-C", root, "tag", "--list", tag],
-                              capture_output=True, text=True, check=True).stdout.strip()
-    except (subprocess.CalledProcessError, FileNotFoundError):
-        return ""
 
 
 def _format(fm):

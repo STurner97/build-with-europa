@@ -581,11 +581,10 @@ class TestSignoff(Base):
     def test_completion_says_how_to_push_the_tags(self):
         self.through_review()
         self.publish_phase()
-        self.plan_version("0.1.0-alpha", "alpha")
         self.commit()
         code, text = self.run_cmd("signoff")
         self.assertEqual(code, 0, text)
-        self.assertIn("git push origin build/" + BUILD + " v0.1.0-alpha", text)
+        self.assertIn("git push origin build/" + BUILD + "\n", text)
         self.assertIn("not releases", text)
 
     def test_is_idempotent(self):
@@ -762,41 +761,21 @@ class TestPublish(Base):
         self.assertIn("build/" + BUILD, tags)
         self.assertNotIn("v", [t[0] for t in tags.split()])
 
-    def test_a_project_that_publishes_needs_a_version_and_stage(self):
-        self.through_review()
-        self.patch("docs/project.md", "| publish | — |", "| publish | python3 |")
-        self.publish_phase()
-        fm, body = state.read(STATE)
-        del fm["version"]
-        state.write(STATE, fm, body)
-        self.commit()
-        code, text = self.run_cmd("signoff")
-        self.assertEqual(code, 1)
-        self.assertIn("C21", text)
-
-    def test_publish_tags_the_version(self):
+    def test_an_old_builds_version_is_read_and_ignored(self):
+        """Versions are gone (D7): an old build that recorded one publishes without a v tag, and
+        no check asks for a version or a stage."""
         self.through_review()
         self.patch("docs/project.md", "| publish | — |", "| publish | python3 |")
         self.publish_phase()
         fm, body = state.read(STATE)
         fm["version"] = "0.1.0-alpha.1"
-        fm["stage"] = "alpha"
+        fm["stage"] = "gamma"
         state.write(STATE, fm, body)
         self.commit()
         code, text = self.run_cmd("signoff")
         self.assertEqual(code, 0, text)
         tags = subprocess.run(["git", "tag", "--list"], capture_output=True, text=True).stdout
-        self.assertIn("build/" + BUILD, tags)
-        self.assertIn("v0.1.0-alpha.1", tags)
-
-    def test_c21_is_history_once_publish_is_signed_off(self):
-        self.through_review()
-        self.publish_phase()
-        self.commit()
-        self.run_cmd("signoff")
-        self.patch("docs/project.md", "| publish | — |", "| publish | python3 |")
-        code, text = self.run_cmd("check")
-        self.assertNotIn("C21", text)
+        self.assertEqual(tags.split(), ["build/" + BUILD])
 
     def test_version_none_publishes_nothing_of_its_own(self):
         self.through_review()
@@ -811,75 +790,42 @@ class TestPublish(Base):
         tags = subprocess.run(["git", "tag", "--list"], capture_output=True, text=True).stdout
         self.assertNotIn("vnone", tags)
 
-    def test_c21_a_published_version_is_never_reused(self):
-        self.through_review()
-        self.publish_phase()
-        subprocess.run(["git", "tag", "v0.1.0"], check=True)
-        fm, body = state.read(STATE)
-        fm["version"] = "0.1.0"
-        fm["stage"] = "alpha"
-        state.write(STATE, fm, body)
-        self.assertIn("already tagged", self.run_cmd("check")[1])
-
-    def test_c21_stage_must_be_alpha_beta_or_full(self):
-        self.through_review()
-        self.publish_phase()
-        fm, body = state.read(STATE)
-        fm["version"] = "0.1.0"
-        fm["stage"] = "gamma"
-        state.write(STATE, fm, body)
-        self.assertIn("C21", self.run_cmd("check")[1])
-
-
 class TestVersions(Base):
-    def test_c23_design_plans_a_version(self):
+    """Versions are gone (D7). Old builds' version: lines are read and ignored."""
+
+    def test_design_plans_no_version(self):
         self.through_requirements()
         self.run_cmd("phase", "2-design")
-        self.assertIn("no version planned", self.run_cmd("check")[1])
+        self.assertNotIn("version", self.run_cmd("check")[1])
 
-    def test_c23_a_version_needs_a_stage(self):
-        self.through_requirements()
-        self.run_cmd("phase", "2-design")
-        self.plan_version("0.2.0-alpha")
-        self.assertIn("has no stage", self.run_cmd("check")[1])
-
-    def test_c23_none_is_a_plan(self):
-        self.through_requirements()
-        self.run_cmd("phase", "2-design")
-        self.plan_version()
-        self.assertNotIn("C23", self.run_cmd("check")[1])
-
-    def test_no_versions_file_for_a_project_that_does_not_publish(self):
-        self.through_design()
-        self.run_cmd("index")
-        self.assertFalse(os.path.exists(VERSIONS))
-
-    def test_versions_file_groups_builds_and_keeps_the_scheme(self):
+    def test_index_writes_no_versions_file(self):
         self.through_review()
         self.patch("docs/project.md", "| publish | — |", "| publish | python3 |")
-        self.publish_phase()
         self.plan_version("0.1.0-alpha", "alpha")
-        self.commit()
-        self.run_cmd("signoff")
-        self.new_flat("second")
-        self.run_cmd("index")
-        text = self.read(VERSIONS)
-        self.assertIn("| 0.1.0-alpha | alpha | [%s](%s/0-build.md) | v0.1.0-alpha | "
-                      "published |" % (ID, BUILD), text)
-        self.assertIn("| — | — | [%s](%s.second/0-build.md) | — | not in a version yet |"
-                      % (ID2, ID2), text)
-        self.assertIn("## Version numbering scheme", text)
-        self.patch(VERSIONS, "## Version numbering scheme", "## Our own scheme")
-        self.run_cmd("index")
-        self.assertIn("## Our own scheme", self.read(VERSIONS))
+        text = self.run_cmd("index")[1]
+        self.assertFalse(os.path.exists(VERSIONS))
+        self.assertNotIn("VERSIONS", text)
 
-    def test_a_planned_version_is_not_published(self):
-        self.through_requirements()
-        self.run_cmd("phase", "2-design")
-        self.plan_version("0.2.0-beta", "beta")
+    def test_an_existing_versions_file_is_left_alone(self):
+        self.through_design()
+        os.makedirs("docs/development", exist_ok=True)
+        self.write(VERSIONS, "# Versions\n\nOurs.\n")
         self.run_cmd("index")
-        self.assertIn("| 0.2.0-beta | beta | [%s](%s/0-build.md) | — | planned | — |" % (ID, BUILD),
-                      self.read(VERSIONS))
+        self.assertEqual(self.read(VERSIONS), "# Versions\n\nOurs.\n")
+
+    def test_a_build_of_iterations_has_no_version(self):
+        self.run_cmd("new", "thing")
+        self.patch(NESTED_STATE, "format: 3\n", "format: 3\nversion: 1.0.0\n")
+        self.assertIn("C1  0-build.md has version:, but versions are gone", self.run_cmd("check")[1])
+
+    def test_the_templates_say_nothing_of_versions(self):
+        """The templates builds of iterations are made from say nothing of versions."""
+        from europa_lib import docs
+        for name in ("build/0-build.md", "build/1-scope.md", "build/5-publish.md",
+                     "iteration/0-iteration.md", "iteration/2-design.md", "iteration/3-code.md",
+                     "iteration/4-review.md"):
+            text = docs.template(name, {})
+            self.assertNotRegex(text, r"(?i)\bversion|VERSIONS\.md|\bstage:", name)
 
 
 class TestFormat(Base):
@@ -887,7 +833,7 @@ class TestFormat(Base):
         """A format 1 build, as an earlier version of the templates wrote it."""
         self.through_design()
         self.patch(DESIGN, "### Feature plan", "### Slice plan")
-        self.patch(DESIGN, "### Version\n", "### Retired heading\n")
+        self.patch(DESIGN, "### What this build retires\n", "### Retired heading\n")
         fm, body = state.read(STATE)
         del fm["format"]
         state.write(STATE, fm, body)
@@ -901,10 +847,11 @@ class TestFormat(Base):
         self.assertIn("renamed ### Slice plan -> Feature plan", text)
         self.assertEqual(design.count("### Feature plan"), 1)
         self.assertNotIn("Slice plan", design)
-        self.assertIn("### Version\n\n_Not recorded: added by europa format._", design)
+        self.assertIn("### What this build retires\n\n_Not recorded: added by europa format._",
+                      design)
         self.assertIn("We keep it in one file.", design)
         self.assertIn("### Retired heading", design, "an unknown section is kept")
-        self.assertLess(design.index("### What this build retires"), design.index("### Version"))
+        self.assertLess(design.index("### Manual checks"), design.index("### What this build retires"))
 
     def test_optional_sections_are_not_added(self):
         self.old_build()
@@ -1177,14 +1124,6 @@ class TestAbandon(Base):
         self.assertEqual(self.run_cmd("phase", "2-design", BUILD)[0], 1)
         self.assertEqual(self.run_cmd("signoff", BUILD)[0], 1)
 
-    def test_an_abandoned_build_is_in_no_version(self):
-        self.begin()
-        self.run_cmd("abandon")
-        self.run_cmd("index")
-        if os.path.exists(VERSIONS):
-            self.assertNotIn("[%s]" % ID, self.read(VERSIONS))
-
-
 class TestBrownfield(Base):
     def test_existing_development_readme_prose_survives(self):
         os.makedirs("docs/development", exist_ok=True)
@@ -1323,13 +1262,6 @@ class TestDeploy(Base):
         self.assertEqual(code, 0, text)
         tags = subprocess.run(["git", "tag", "--list"], capture_output=True, text=True).stdout
         self.assertIn("build/" + BUILD, tags)
-
-    def test_a_deployed_version_needs_no_stage(self):
-        self.through_requirements()
-        self.deploys()
-        self.run_cmd("phase", "2-design")
-        self.plan_version("2026.10.19")
-        self.assertNotIn("C23", self.run_cmd("check")[1])
 
     def test_the_live_check_pays_what_review_owes(self):
         self.through_development()

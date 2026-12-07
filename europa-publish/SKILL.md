@@ -1,6 +1,6 @@
 ---
 name: europa-publish
-description: Phase 5 of the europa workflow — deliver the reviewed build to its users, the way the project's brief says it delivers — a versioned alpha, beta or full distributable people install, or a deployment that goes live. Use once review is signed off, when a build's state file reads phase 5-publish, or when asked to package, publish, cut a version, make a distributable, go live, deploy to production or push live. Uses the project's own publish step (run by the agent, or done by hand by the developer when the brief says manual), records the version, writes release notes, and proves the delivered build with an install test or a live check. Completes the build and tags it.
+description: Phase 5 of the europa workflow — deliver the reviewed build to its users, the way the project's brief says it delivers — a distributable people install, or a deployment that goes live. Use once review is signed off, when a build's state file reads phase 5-publish, or when asked to package, publish, make a distributable, go live, deploy to production or push live. Uses the project's own publish step (run by the agent, or done by hand by the developer when the brief says manual), writes release notes, and proves the delivered build with an install test or a live check. Completes the build and tags it.
 model: sonnet
 ---
 
@@ -25,9 +25,11 @@ A dash in the brief with a publish command recorded means `distribute`, as befor
 records neither and the project could deliver, ask the developer which it is and record
 `delivery` in `docs/project.md`.
 
-A fresh session reads the state file, `4-review.md`'s *Requirements met* and *Next steps*, and
-`docs/development/VERSIONS.md`. Release notes draw on the acceptance tables of the builds the
-version includes.
+A fresh session reads the state file and `4-review.md`'s *Requirements met* and *Next steps* —
+for a build made of iterations, every iteration's. Release notes draw on their acceptance tables.
+
+There are no versions (they were removed): a build goes out as itself and is tagged
+`build/<name>`. An old build's `version:` line is read and ignored.
 
 ## Who runs the publish step
 
@@ -43,38 +45,7 @@ version includes.
   here and who does it, and record it in `docs/project.md`: a command, or `manual: <who does
   what>`.
 - **Nothing to deliver yet** — packaging or going live is a later build, say. Record that in
-  `5-publish.md` with the reason and the build that will change it, record `version: none`, and
-  go to the gate.
-
-## Version it
-
-Design planned the version; it is already in the state file. Confirm it against what was
-actually built, using the scheme in `docs/development/VERSIONS.md`. If the scope moved enough to
-change it, propose the revision with the reason, and record it in the Version table's "Planned at
-design" row and the edit log once the developer agrees. A number already tagged is never reused;
-`check` refuses it. Fetch tags first (`git fetch --tags`) when teammates publish too: `check` sees
-only the tags this clone has.
-
-### Distribute: builds, versions and stages
-
-A build is a unit of work; a version is what users install, and one version can contain several
-builds. Each version has a stage:
-
-| Stage | Means | Public? |
-|---|---|---|
-| **alpha** | For developer testing. In progress; more builds are required | No |
-| **beta** | For public or third-party testing. Mostly feature complete; one or two builds may remain | For testing |
-| **full** | The public, final release of a major version. Feature complete; always `X.0.0` | Yes |
-
-**The stage is judged against the project, not the build**: against the list of what *full*
-means — the project's roadmap or agreed scope. Read it, propose the stage with the reason, and let
-the developer choose.
-
-### Deploy: usually no version
-
-A deployed service has no stage, and usually no version users see: `version: none`, unless the
-project's scheme in `VERSIONS.md` names one (a date, a release number). The record of what went
-live is the commit.
+  `5-publish.md` with the reason, and go to the gate.
 
 ## Distribute: build it, then install it as a user would
 
@@ -109,15 +80,15 @@ not been published.
 ## Release notes, and the way back
 
 Write **release notes** for the people who use it, not for developers: what they can do now,
-what changed, what is known not to work. Draw them from the builds included — their acceptance
+what changed, what is known not to work. Draw them from what the build delivered — its acceptance
 tables and known issues. For a deployed service they are change notes for its users and the
 people who support them.
 
 Every requirement `4-review.md` owes to publish gets a **Delivery test** row naming its id, with
 a real result. `check` refuses the sign-off without it (C25).
 
-Record under **Rolling back** how to take it back if it proves wrong: withdraw the version, or
-redeploy the previous commit and undo any data step.
+Record under **Rolling back** how to take it back if it proves wrong: withdraw the distributable,
+or redeploy the previous commit and undo any data step.
 
 ## The gate, and the tags
 
@@ -125,7 +96,7 @@ redeploy the previous commit and undo any data step.
 ~/.claude/skills/europa/scripts/europa check
 ```
 
-Run `europa suggest` and give the developer the commit, set `status: awaiting-signoff`, and put the version, release notes
+Run `europa suggest` and give the developer the commit, set `status: awaiting-signoff`, and put the release notes
 and delivery test results to the developer. When they sign off, `europa signoff` completes the
-build and tags `build/<id>.<slug>`, plus `v<version>` when a version was recorded. Tell the
-developer both tags and the push command it printed. Run `europa suggest` again for the state file it rewrites.
+build and tags it `build/<name>`. Tell the
+developer the tag and the push command it printed. Run `europa suggest` again for the state file it rewrites.

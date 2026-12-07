@@ -23,8 +23,6 @@ owner: Alex Example
 format: 2
 signed_off: 1-requirements
 signed_off_by: 1-requirements=Alex Example
-version: 0.2.0-alpha
-stage: alpha
 gate: developer approves the design and feature plan, including any revised MoSCoW
 next: the developer reviews the M4 split and the M8 tie-breaker
 blocked_on: O1
@@ -46,8 +44,7 @@ updated: 2026-10-07
 | `next` | yes | free text | One sentence, the immediate next action. The most valuable line in the file |
 | `blocked_on` | no | comma-separated `O<n>` | Each must exist in the body's open questions |
 | `forced` | no | comma-separated phases | Written only when `--force` skipped a gate. An audit trail of a shortcut |
-| `version` | no | e.g. `0.1.0-alpha`, or `none` | Planned in `2-design` (C23), confirmed in `5-publish`; tagged `v<version>` when the build completes. `none`: the build publishes nothing of its own — usual for a project that deploys |
-| `stage` | no | `alpha`, `beta`, `full` | A distributed version's stage; not set for `none`, nor for a project that deploys |
+| `version`, `stage` | no | — | **Retired** with versions on 7 December 2026. Read and ignored in an old flat build; a build made of iterations must not have them (C1) |
 | `reopened` | no | comma-separated phases | Written when `phase --reopen` went back to a phase. An audit trail of rework |
 | `rolled_back` | no | `<commit>..<commit>` | Written by `abandon`: the commit the code went back to and the build's last commit, from which anything rolled back can be recovered |
 | `step` | no | `write`, `verify`, `accept` | Only during `3-code`: the step the work is in. `phase 3-code` sets `write` and leaving the phase removes it; in between, edit it whenever the work moves to another step. A note for a resumed session: nothing checks it |

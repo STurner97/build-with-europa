@@ -50,7 +50,8 @@ build is judged by the rules it was written under and never starts failing becau
 moved on.
 
 Format 2 added: the requirement tables' **Accepted by** and **Agreed** columns (C22), the
-design's **Version** section and a planned `version:` (C23), the review's **Requirements met**
+design's **Version** section and a planned `version:` (C23, retired with versions on 7 December
+2026), the review's **Requirements met**
 table (C24) and the delivery test rows it owes publish (C25). It renamed *Slice plan* to
 *Feature plan* and *Slices* to *Features*.
 

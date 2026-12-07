@@ -13,8 +13,6 @@ NAV_OPEN = "<!-- europa:nav -->"
 NAV_CLOSE = "<!-- /europa:nav -->"
 INDEX_OPEN = "<!-- europa:index -->"
 INDEX_CLOSE = "<!-- /europa:index -->"
-VERSIONS_OPEN = "<!-- europa:versions -->"
-VERSIONS_CLOSE = "<!-- /europa:versions -->"
 
 # Fences written before the skill was renamed from gravity. Renamed in place on the next index,
 # so an old document gains no second nav block.

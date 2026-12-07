@@ -40,11 +40,6 @@ FORMAT_ITERATIONS = 3
 # deployed service's go-live is publish's, done by whoever the brief says, often by hand.)
 RESERVED = ["release"]
 
-# A distributed version's stage. Alpha: developer testing, more builds needed, not public. Beta:
-# public or third-party testing, mostly complete. Full: the public final release, a new major.
-# A deployed service has no stage.
-STAGES = ["alpha", "beta", "full"]
-
 # The model each phase is best done with. Judgement phases on Opus; building and packaging on
 # Sonnet. Advisory: the dispatcher prints it, the skills pin it for the turn they load in, and the
 # developer switches the session with /model.
@@ -103,6 +98,9 @@ BUILD_REQUIRED_KEYS = ["build", "phase", "status", "gate", "next", "updated"]
 ITERATION_REQUIRED_KEYS = ["iteration", "phase", "status", "gate", "next", "updated"]
 OPTIONAL_KEYS = ["owner", "format", "signed_off", "signed_off_by", "blocked_on", "forced", "accepted",
                  "reopened", "version", "stage", "rolled_back", "step", "takes", "adopted"]
+# Versions are gone (D7). An old flat build's version: and stage: lines are read and ignored; a
+# build made of iterations has none.
+RETIRED_KEYS = ["version", "stage"]
 LIST_KEYS = ["signed_off", "signed_off_by", "blocked_on", "forced", "reopened", "takes",
              "adopted"]
 # Keys that name the file's own build or iteration, rendered first. A build's iteration: names
@@ -119,7 +117,7 @@ GATES = {
                      "clean tree",
     "4-review": "documents match reality, final acceptance passed, next steps written",
     "5-publish": "developer confirms the build is delivered and works -- installed, or live -- "
-                 "with its version recorded, or that there is nothing to publish",
+                 "or that there is nothing to publish",
 }
 
 PHASE_TITLES = {
@@ -130,13 +128,8 @@ PHASE_TITLES = {
     "5-publish": "Publish",
 }
 
-# The phase whose sign-off records the accepted commit. Deliberately not called a beta: alpha,
-# beta and full are stages of a released version, which can span several builds.
+# The phase whose sign-off records the accepted commit.
 ACCEPT_PHASE = "3-code"
-
-# A version of "none" records that a build publishes nothing of its own: its work goes out in the
-# next build that has a version.
-NO_VERSION = "none"
 
 
 def build_format(fm):

@@ -312,3 +312,16 @@ Each stage ends with the full test suite passing and Scott's agreement before th
   carries it into the skills: the requirements, code, review and init guidance that sends
   deferred work "to a later build" or "into the next build's requirements", and review's Next
   steps, which today says what the next build should be. 225 tests.
+- **2026-12-07** — Stage 4 done. Publish at the build level was mostly built in stages 2 and 3
+  (entry, sign-off and the `build/<name>` tag; C25, C27); this stage wrote `build/5-publish.md`
+  for it (*What goes out*, one row per iteration; no Version section). Versions removed (D7):
+  C21, C23, `v<version>` tags, `VERSIONS.md` generation, `STAGES`, `NO_VERSION` and
+  `reference/versioning.md`; the Version sections of the design and publish templates, flat ones
+  included, so an old build entering a phase gets no version table either. An old build's
+  `version:`/`stage:` lines are read and ignored; a build of iterations that has one fails C1.
+  A `VERSIONS.md` already in a repo is left alone, since old build documents link to it (Jupiter
+  has ten such links). Version guidance removed from the skills now rather than in stage 7, so no
+  session is told to plan a version a check would then refuse; the dispatcher reference gains
+  C27–C29. Old flat builds: `check`, `status` and every `status <build>` identical on copies of
+  Jupiter, BIPS and SystemsWeb, `format` unchanged; `index` differs only in no longer rewriting
+  Jupiter's `VERSIONS.md`. 218 tests (versions' tests replaced by tests that they are gone).

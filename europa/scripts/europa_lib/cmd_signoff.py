@@ -95,15 +95,8 @@ def run(args, out):
         if not _tag_exists(root, tags[0]):
             subprocess.run(["git", "-C", root, "tag", tags[0]], check=True)
             out.say("tagged %s" % tags[0])
-        version = (fm.get("version") or "").strip()
-        if version and version != model.NO_VERSION:
-            vtag = "v%s" % version
-            tags.append(vtag)
-            if not _tag_exists(root, vtag):
-                subprocess.run(["git", "-C", root, "tag", vtag], check=True)
-                out.say("tagged %s (%s)" % (vtag, fm.get("stage", "")))
         # git push sends no tags, and a pushed tag is not a GitHub Release; both have surprised
-        # a developer looking for the version on the forge
+        # a developer looking for the build on the forge
         out.say("push the tags: git push %s %s" % (_remote(root, here), " ".join(tags)))
         out.say("tags are not releases: making a GitHub Release from a tag is the developer's act")
         fm["next"] = "build complete"

@@ -84,8 +84,8 @@ someone else is recorded, with a note saying so.
 
 Signing off `3-code`, `4-review` or `5-publish` requires a clean working tree — each is
 signed off against a commit. `3-code` records `HEAD` as `accepted:`. `5-publish` completes
-the build and creates the tag `build/<id>.<slug>`, and `v<version>` when a version other than
-`none` is recorded — namespaced so build tags never collide with release versioning. When the
+the build and creates the tag `build/<name>` — namespaced so build tags never collide with any
+release tags the project keeps. There are no version tags: versions were removed. When the
 brief records a `main` branch and this is not it, it says so: tags belong on the commit that went
 live. It then prints the `git push <remote> <tags>` command, naming the remote the branch tracks,
 since `git push` sends no tags, and notes that a tag is not a GitHub Release. It never pushes. On
@@ -118,12 +118,20 @@ to approve something that fails.
 | C18 | A recorded `accepted` commit exists — unless the brief records `merge: squash` or `rebase`, which replace a branch's commits by design |
 | C19 | Every signed-off phase document, and the current one, has an **Edit log** with a dated entry |
 | C20 | In review, the **Final acceptance** table has real verdicts and **Next steps** is written |
-| C21 | Until publish is signed off: when the project delivers, a `version` (or `none`) is recorded, with a `stage` for a distributable, and the version is not already tagged; a stage is alpha, beta or full |
+| C21 | Retired with versions (7 December 2026) |
 | C22 | Format 2: every M, S and C row says how it is **accepted** and is **agreed** — a date or `fix`, not blank or `proposed` |
-| C23 | Format 2, from design: a `version` (or `none`) is planned, with a `stage` unless the project deploys |
+| C23 | Retired with versions (7 December 2026) |
 | C24 | Format 2, from review: **Requirements met** has a row for every M, S and C, with a real verdict now |
 | C25 | Format 2, in publish: every requirement review owes to publish has a **Delivery test** row (an install test, or a live check; `Install test` still counts) with a real result |
 | C26 | Every command the brief records — `test`, `build`, `lint`, `deploy`, `publish` — resolves on this machine. A step done by hand is written `manual: …` and never looked for |
+| C27 | Builds made of iterations, in publish: every M, S and C in `1-scope.md` is in the `takes` of an iteration whose review is signed off, with a real verdict now that is not a fail. `phase 5-publish` refuses until it holds |
+| C28 | Builds made of iterations: at most one iteration is in progress, and the build's `iteration:` names it |
+| C29 | Builds made of iterations: every id in an iteration's `takes` is an M, S or C in `1-scope.md` |
+
+In a build made of iterations the checks split by level: the scope's checks (C7, C8, C22) run on
+`1-scope.md`, and each iteration is held to its own sign-offs, design (C9, C10, over its
+`takes`), acceptance (C17), review (C20, C24) and edit logs, with its name before each problem.
+C8 there also refuses a Won't-have that goes to another build (D15).
 
 C8 and C10 are the two worth most: C8 is the only mechanical resistance to scope creep in the
 whole workflow, and C10 is the only thing making evidence-not-assertion more than a hope.
@@ -151,11 +159,10 @@ Output longer than 60 lines is truncated with a count.
 
 ### `index`
 
-Regenerates `docs/development/README.md`, `docs/development/VERSIONS.md` and every navigation
-header, from the state files. Only fenced generated regions (`<!-- europa:nav -->`,
-`<!-- europa:index -->`, `<!-- europa:versions -->`) are rewritten; prose is never touched.
-`VERSIONS.md` is created once a build records a version or the brief records `publish`, with the
-default scheme from [versioning.md](versioning.md) below its fence for the project to own. Fences
+Regenerates `docs/development/README.md` and every navigation header, from the state files. Only
+fenced generated regions (`<!-- europa:nav -->`, `<!-- europa:index -->`) are rewritten; prose is
+never touched. A `VERSIONS.md` from before versions were removed is left as it is: old build
+documents link to it. Fences
 written as `gravity:` before the skill was renamed are renamed in place. `new`, `phase` and
 `signoff` run it for you.
 
@@ -178,8 +185,7 @@ of why goes into the same commit. Sets `status: abandoned` and `next`, and recor
 
 `--dry-run` lists and changes nothing. Refuses a dirty tree and a complete build; abandoning an
 abandoned build says so and does nothing. Afterwards `phase` and `signoff` refuse the build,
-`check` holds it to bookkeeping only (C1–C6, C11–C15, C18), and it leaves `VERSIONS.md` and
-`candidates`.
+`check` holds it to bookkeeping only (C1–C6, C11–C15, C18), and it leaves `candidates`.
 
 ### `candidates [build] [--all]`
 

@@ -34,7 +34,7 @@ do: "The developer reviews the M4 split and the M8 tie-breaker", not "await revi
 | `2-design` | The design and its feature plan | Developer approves, including any revised MoSCoW |
 | `3-code` | **The accepted commit**, with every Must's acceptance verdict | Developer accepts the build: tests passing, manual checks recorded, clean tree |
 | `4-review` | Documents true to the build, project docs current, next steps written | Developer passes the **final acceptance test** on the reviewed commit |
-| `5-publish` | The build delivered — a distributable at a version and stage, or a deployment gone live — or "nothing to publish yet" | Developer install-tests or live-checks it; the build is tagged |
+| `5-publish` | The build delivered — a distributable, or a deployment gone live — or "nothing to publish yet" | Developer install-tests or live-checks it; the build is tagged |
 
 Summarise what changed, name the decisions they might disagree with, list anything recorded as not
 exercised or not proven, and state open questions as questions. **Ask rather than report.** A
@@ -79,10 +79,6 @@ Signing off `3-code` records the commit at `HEAD` as `accepted:` in the state fi
 exact code the developer accepted. It refuses on a dirty working tree, because code nobody can
 check out again was not really accepted. The developer commits.
 
-It is deliberately not called a beta. Alpha, beta and full are stages of a released version, and a
-version can contain several builds; a build accepted while the project is still in alpha is not a
-beta of anything.
-
 The state file itself changes when the sign-off is recorded. The developer commits that change
 afterwards; `accepted:` still names the accepted code.
 
@@ -104,9 +100,9 @@ sign-off, ask the developer to commit the state file and index it rewrote.
 
 ## Completing a build
 
-The fifth sign-off, of `5-publish`, completes the build and creates the tag `build/<id>.<slug>`,
-plus `v<version>` when a version was recorded (not for `version: none`). When the brief records a
-`main` branch and this is not it, it says so; tags belong on the commit that went live, so ask
-before going on. Tell the developer the tags and the push command `signoff` printed: `git push`
-alone sends no tags. Pushing them, and
-making a GitHub Release from the version tag, are the developer's acts; a tag is not a Release.
+The sign-off of `5-publish` completes the build and creates the tag `build/<name>`. There are no
+version tags: versions were removed, and an old build's `version:` line is ignored. When the
+brief records a `main` branch and this is not it, it says so; tags belong on the commit that went
+live, so ask before going on. Tell the developer the tag and the push command `signoff` printed:
+`git push` alone sends no tags. Pushing it, and making a GitHub Release from it, are the
+developer's acts; a tag is not a Release.
