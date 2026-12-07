@@ -1,4 +1,9 @@
-"""new <slug> [--small] [--title ...] -- scaffold a build, before anything else happens."""
+"""new <slug> [--title ...] -- scaffold a build, before anything else happens.
+
+A new build is made of iterations (see layout). Old flat builds are no longer created from the
+command line (plan D11: single-iteration builds wait for lite builds to be designed); create_flat
+still makes one, for the tests that keep old flat builds working.
+"""
 
 import os
 import re
@@ -9,6 +14,57 @@ SLUG_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 
 
 def run(args, out):
+    if not args or args[0].startswith("-"):
+        out.usage("new <slug> [--title \"Human title\"]")
+        return 2
+    if "--small" in args:
+        out.fail("small and single-iteration builds are not available yet: they become lite "
+                 "builds, which are still to be designed. A build is made of iterations")
+        return 1
+
+    slug = args[0]
+    title = _flag(args[1:], "--title") or slug.replace("-", " ").capitalize()
+    if not SLUG_RE.match(slug):
+        out.fail("slug must be lowercase words joined by hyphens: %r" % slug)
+        return 1
+
+    root = layout.repo_root()
+    try:
+        build = build_id.nested_name(root, slug)
+    except build_id.IdError as exc:
+        out.fail(str(exc))
+        return 1
+    path = layout.state_path(root, build)
+    if os.path.exists(layout.build_dir(root, build)):
+        # the name is the id, so a second build with it would share every link and tag
+        out.fail("%s already exists; give this build another slug, or carry on with that one"
+                 % _rel(root, layout.build_dir(root, build)))
+        return 1
+    os.makedirs(layout.build_dir(root, build))
+
+    text = docs.template("build/0-build.md", {
+        "BUILD": build,
+        "ID": build,
+        "TITLE": title,
+        "FORMAT": str(model.FORMAT_ITERATIONS),
+        "GATE": model.BUILD_GATES["1-scope"],
+        "NEXT": "scope the build with the developer: problems, outcomes, requirements",
+        "DATE": state.today(),
+    })
+    _write_with_owner(root, path, text)
+
+    out.say("created %s" % _rel(root, path))
+    if _scaffold_brief(root):
+        out.say("created %s -- the project's facts go here, and europa reads them from here"
+                % _rel(root, layout.brief_path(root)))
+    cmd_index.run([], _quiet(out))
+    out.say("next: europa phase 1-scope")
+    out.say("gate: %s" % model.BUILD_GATES["1-scope"])
+    return 0
+
+
+def create_flat(args, out):
+    """new, as it was for an old flat build. Not reachable from the command line (D11)."""
     if not args or args[0].startswith("-"):
         out.usage("new <slug> [--small] [--title \"Human title\"]")
         return 2
@@ -48,15 +104,7 @@ def run(args, out):
         "NEXT": "scope the build with the developer",
         "DATE": state.today(),
     })
-    owner = layout.current_user(root)
-    if owner:
-        # the developer who drives the build and signs its gates; the hook and current_build use
-        # it to leave teammates' builds to their owners
-        fm, body = state.parse(text)
-        fm["owner"] = owner
-        text = state.render(fm, body)
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.write(text)
+    _write_with_owner(root, path, text)
 
     out.say("created %s (size: %s)" % (_rel(root, path), "small" if small else "standard"))
     if _scaffold_brief(root):
@@ -67,6 +115,18 @@ def run(args, out):
         out.say("next: europa phase 1-requirements")
     out.say("gate: %s" % model.GATES["1-requirements"])
     return 0
+
+
+def _write_with_owner(root, path, text):
+    owner = layout.current_user(root)
+    if owner:
+        # the developer who drives the build and signs its gates; the hook and current_build use
+        # it to leave teammates' builds to their owners
+        fm, body = state.parse(text)
+        fm["owner"] = owner
+        text = state.render(fm, body)
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(text)
 
 
 def _scaffold_brief(root):

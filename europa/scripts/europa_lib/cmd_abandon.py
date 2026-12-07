@@ -22,6 +22,7 @@ def run(args, out):
     wanted = _positional(args)
 
     build = wanted[0] if wanted else layout.current_build(root)
+    layout.flat_only(root, build, "abandon")
     path = layout.state_path(root, build)
     fm, body = state.read(path)
 

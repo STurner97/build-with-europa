@@ -15,6 +15,7 @@ def run(args, out):
     named_phase = _flag(args, "--phase")
 
     build = wanted[0] if wanted else layout.current_build(root)
+    layout.flat_only(root, build, "signoff")
     path = layout.state_path(root, build)
     fm, body = state.read(path)
     phase = model.canonical(named_phase or fm.get("phase"))

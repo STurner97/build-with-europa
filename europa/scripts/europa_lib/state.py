@@ -105,7 +105,11 @@ def _write_renamed(fm):
 def render(fm, body):
     """Front matter back to text, in a stable key order so diffs stay small."""
     fm = _write_renamed(fm)
-    order = model.REQUIRED_KEYS[:]
+    # a flat build's keys come out in the order they always have; a build made of iterations, or
+    # an iteration, leads with the folder it names
+    order = [k for k in model.IDENTITY_KEYS if k in fm and k != "build"]
+    order = model.REQUIRED_KEYS[:1] + order + model.REQUIRED_KEYS[1:] if "build" in fm \
+        else order + model.REQUIRED_KEYS[1:]
     for key in model.OPTIONAL_KEYS:
         if key in fm and key not in order:
             order.insert(order.index("gate"), key)

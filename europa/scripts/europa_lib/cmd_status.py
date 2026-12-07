@@ -19,17 +19,22 @@ def run(args, out):
     rows, behind = [], []
     for build in all_builds:
         fm, _ = _safe_read(root, build)
-        finished = all(p in fm.get("signed_off", []) for p in model.PHASES)
-        if not finished and fm.get("status") not in ("abandoned", "unreadable") \
+        nested = model.has_iterations(fm)
+        finished = model.finished(fm)
+        # format only tracks the flat templates; a build made of iterations has its own
+        if not nested and not finished and fm.get("status") not in ("abandoned", "unreadable") \
                 and str(fm.get("format", "1")) != str(model.FORMAT):
             behind.append(build)
-        rows.append((
-            build,
-            _phase(fm),
-            fm.get("status", "?"),
-            ", ".join(fm.get("blocked_on", [])) or "-",
-            fm.get("next", ""),
-        ))
+        where, status, blocked, nxt = _phase(fm), fm.get("status", "?"), fm.get("blocked_on", []), \
+            fm.get("next", "")
+        it = _iteration(root, build, fm) if nested else None
+        if it:
+            # the iteration in progress is where the work is: its phase, status and next action
+            name, ifm = it
+            where = "%s %s" % (name, _phase(ifm))
+            status, blocked, nxt = ifm.get("status", "?"), blocked + ifm.get("blocked_on", []), \
+                ifm.get("next", "")
+        rows.append((build, where, status, ", ".join(blocked) or "-", nxt))
 
     widths = [max(len(r[i]) for r in rows + [("BUILD", "PHASE", "STATUS", "BLOCKED", "NEXT")])
               for i in range(5)]
@@ -50,20 +55,32 @@ def _phase(fm):
     return "%s/%s" % (shown, step) if fm.get("phase") == model.ACCEPT_PHASE and step else shown
 
 
+def _iteration(root, build, fm):
+    """(name, front matter) of the iteration the build names as in progress, or None."""
+    name = (fm.get("iteration") or "").strip()
+    if not name:
+        return None
+    try:
+        ifm, _ = state.read(layout.iteration_state_path(root, build, name))
+    except (OSError, state.StateError) as exc:
+        ifm = {"phase": "?", "status": "unreadable", "next": str(exc)}
+    return name, ifm
+
+
 def _detail(root, build, out):
     if build not in layout.builds(root):
         out.fail("no such build: %s (have: %s)" % (build, ", ".join(layout.builds(root)) or "none"))
         return 1
     fm, body = _safe_read(root, build)
 
-    for key in model.REQUIRED_KEYS + model.OPTIONAL_KEYS:
-        if key in fm and fm[key]:
-            value = fm[key]
-            out.say("%-11s %s" % (key + ":", ", ".join(value) if isinstance(value, list) else value))
+    _keys(fm, out)
 
     out.say("")
     out.say("documents:")
-    for phase in model.PHASES:
+    nested = model.has_iterations(fm)
+    if nested:
+        _nested_documents(root, build, fm, out)
+    for phase in [] if nested else model.PHASES:
         path = layout.phase_path(root, build, phase)
         mark = "x" if os.path.exists(path) else " "
         signed = " (signed off)" if phase in fm.get("signed_off", []) else ""
@@ -74,6 +91,37 @@ def _detail(root, build, out):
         out.say("")
         out.say("open questions: %s" % ", ".join(sorted(questions)))
     return 0
+
+
+def _keys(fm, out, indent=""):
+    order = model.IDENTITY_KEYS + model.REQUIRED_KEYS + model.OPTIONAL_KEYS
+    for key in sorted(set(order), key=order.index):
+        if key in fm and fm[key]:
+            value = fm[key]
+            out.say("%s%-11s %s" % (indent, key + ":",
+                                    ", ".join(value) if isinstance(value, list) else value))
+
+
+def _nested_documents(root, build, fm, out):
+    """The build's own documents, then each iteration's, in the order the work runs."""
+    def line(path, signed, indent="  "):
+        mark = "x" if os.path.exists(path) else " "
+        out.say("%s[%s] %s%s" % (indent, mark, os.path.basename(path),
+                                 " (signed off)" if signed else ""))
+
+    folder = layout.build_dir(root, build)
+    line(os.path.join(folder, "1-scope.md"), "1-scope" in fm.get("signed_off", []))
+    for name in layout.iterations(root, build):
+        try:
+            ifm, _ = state.read(layout.iteration_state_path(root, build, name))
+        except (OSError, state.StateError):
+            ifm = {}
+        current = " (in progress)" if name == (fm.get("iteration") or "").strip() else ""
+        out.say("  %s/%s" % (name, current))
+        for phase in model.ITERATION_PHASES:
+            line(os.path.join(folder, name, "%s.md" % phase), phase in ifm.get("signed_off", []),
+                 "    ")
+    line(os.path.join(folder, "5-publish.md"), "5-publish" in fm.get("signed_off", []))
 
 
 def _safe_read(root, build):

@@ -91,6 +91,8 @@ def validate(root, build):
         fm, body = state.read(path)
     except state.StateError as exc:
         return [("C1", "state file front matter: %s" % exc)]
+    if model.has_iterations(fm):
+        return _validate_nested(root, build, fm)
 
     problems += _front_matter(fm, build)
     problems += _dates(fm)
@@ -118,6 +120,63 @@ def validate(root, build):
         # It will never finish, so it is never held to completeness; its record must still be
         # consistent and its links still resolve.
         return bookkeeping_only(problems)
+    return problems
+
+
+def _validate_nested(root, build, fm):
+    """A build made of iterations. For now its state files are checked -- the build's and each
+    iteration's -- along with its links and the brief; the checks of its documents follow as the
+    phases that write them are built."""
+    problems = _state_keys(fm, model.BUILD_REQUIRED_KEYS, model.BUILD_PHASES, "build", build,
+                           "0-build.md")
+    problems += _dates(fm)
+    current = (fm.get("iteration") or "").strip()
+    names = layout.iterations(root, build)
+    if current and current not in names:
+        problems.append(("C1", "iteration names %r, which is not an iteration folder of this "
+                               "build" % current))
+    for name in names:
+        ipath = layout.iteration_state_path(root, build, name)
+        where = "%s/0-iteration.md" % name
+        if not os.path.exists(ipath):
+            problems.append(("C1", "%s does not exist" % where))
+            continue
+        try:
+            ifm, _ = state.read(ipath)
+        except state.StateError as exc:
+            problems.append(("C1", "%s front matter: %s" % (where, exc)))
+            continue
+        problems += _state_keys(ifm, model.ITERATION_REQUIRED_KEYS, model.ITERATION_PHASES,
+                                "iteration", name, where)
+        problems += [(code, "%s: %s" % (where, message)) for code, message in _dates(ifm)]
+    problems += _brief(root, fm)
+    problems += _links(root, build)
+    if fm.get("status") == "abandoned":
+        return bookkeeping_only(problems)
+    return problems
+
+
+def _state_keys(fm, required, phases, identity, name, where):
+    """C1, C2 and C4 for a build's or an iteration's state file."""
+    if not fm:
+        return [("C1", "%s has no front matter; it must open with a --- fence" % where)]
+    problems = []
+    for key in required:
+        if key not in fm:
+            problems.append(("C1", "%s is missing %s" % (where, key)))
+    if fm.get("phase") and fm["phase"] not in phases:
+        problems.append(("C1", "%s: phase %r is not one of %s"
+                         % (where, fm["phase"], ", ".join(phases))))
+    if fm.get("status") and fm["status"] not in model.STATUSES:
+        problems.append(("C1", "%s: status %r is not one of %s"
+                         % (where, fm["status"], ", ".join(model.STATUSES))))
+    if fm.get(identity) != name:
+        problems.append(("C2", "%s: %s is %r but the folder is %r"
+                         % (where, identity, fm.get(identity), name)))
+    for key in ("gate", "next"):
+        if not (fm.get(key) or "").strip():
+            problems.append(("C4", "%s: %s is empty; a phase with no %s is how work stalls"
+                             % (where, key, "exit condition" if key == "gate" else "next action")))
     return problems
 
 
@@ -656,7 +715,7 @@ def _links(root, build):
                 continue
             if not os.path.exists(os.path.normpath(os.path.join(here, target))):
                 problems.append(("C15", "%s links to %s, which does not exist"
-                                 % (os.path.basename(path), target)))
+                                 % (os.path.relpath(path, layout.build_dir(root, build)), target)))
     return problems
 
 
@@ -693,8 +752,7 @@ def gate(root, me):
         if owner and me and owner != me:
             continue
         # an abandoned build is still checked, but validate holds it to bookkeeping only
-        if fm.get("status") == "signed-off" and all(
-                p in fm.get("signed_off", []) for p in model.PHASES):
+        if fm.get("status") == "signed-off" and model.finished(fm):
             continue
         problems = [(c, m) for c, m in validate(root, build) if c not in MACHINE_ONLY]
         if fm.get("status") in ("in-progress", "blocked"):
@@ -724,10 +782,15 @@ def _first_token(value):
 
 
 def _build_docs(root, build):
+    """Every markdown document in a build, its iterations' included."""
     folder = layout.build_dir(root, build)
     if not os.path.isdir(folder):
         return []
-    return [os.path.join(folder, n) for n in sorted(os.listdir(folder)) if n.endswith(".md")]
+    found = [os.path.join(folder, n) for n in sorted(os.listdir(folder)) if n.endswith(".md")]
+    for name in layout.iterations(root, build):
+        sub = layout.iteration_dir(root, build, name)
+        found += [os.path.join(sub, n) for n in sorted(os.listdir(sub)) if n.endswith(".md")]
+    return found
 
 
 def _read(path):

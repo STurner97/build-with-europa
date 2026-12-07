@@ -22,6 +22,7 @@ def run(args, out):
 
     root = layout.repo_root()
     build = layout.current_build(root)
+    layout.flat_only(root, build, "evidence")
     path = layout.state_path(root, build)
     fm, _ = state.read(path)
 

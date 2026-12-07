@@ -1,7 +1,9 @@
 """id [--parse <build>] -- the id the next build would get, or the parts of an existing one.
 
-Ids are generated, never composed by hand: `europa new` allocates one, and this previews it.
+Names are generated, never composed by hand: `europa new` makes one, and this previews it.
 """
+
+import datetime
 
 from . import build_id, layout
 
@@ -21,21 +23,20 @@ def run(args, out):
         for key in ("initials", "date", "branch", "number", "slug"):
             if key in found:
                 out.say("%-9s %s" % (key, found[key]))
-        if "initials" not in found:
+        if "number" in found and "initials" not in found:
             out.say("(a sequential id from before composite ids; it is never renamed)")
+        elif "initials" in found:
+            out.say("(an old flat build's id; it is never renamed)")
         return 0
 
     try:
-        who, who_from = build_id.initials(root)
         where, raw = build_id.branch(root)
-        new = build_id.next_id(root, layout.builds(root))
     except build_id.IdError as exc:
         out.fail(str(exc))
         return 1
-    out.say(new)
-    out.say("  initials  %s  (from %s; override: git config europa.initials)" % (who, who_from))
-    out.say("  date      %s  (today)" % build_id.date_part())
+    out.say(build_id.nested_name(root, "<slug>"))
+    out.say("  date      %s  (today)" % datetime.date.today().isoformat())
     out.say("  branch    %s%s" % (where, "" if where == raw else "  (from %s)" % raw))
-    out.say("  number    %s  (next for this initials, date and branch)" % new.rsplit(".", 1)[1])
-    out.say("nothing created; europa new <slug> allocates it")
+    out.say("  slug      the build's short name, given to europa new <slug>")
+    out.say("nothing created; europa new <slug> creates it, and refuses a name that exists")
     return 0

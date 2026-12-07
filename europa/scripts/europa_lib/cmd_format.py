@@ -21,7 +21,10 @@ NUMBERING = re.compile(r"^\d+(\.\d+)*[a-z]?\.?\s+")
 def run(args, out):
     root = layout.repo_root()
     wanted = [a for a in args if not a.startswith("-")]
-    builds = wanted or layout.builds(root)
+    for build in wanted:
+        layout.flat_only(root, build, "format")
+    # format brings old flat builds to the flat templates; a build made of iterations has none
+    builds = wanted or [b for b in layout.builds(root) if not layout.is_nested(root, b)]
     dry = "--dry-run" in args
     upgrade = "--upgrade" in args
 

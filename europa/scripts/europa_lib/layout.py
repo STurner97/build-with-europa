@@ -1,7 +1,16 @@
 """Where everything lives. The only module that knows the directory shape.
 
-One build, one folder: every document in a build is a sibling of every other, so links are bare
-filenames and nothing has to compute a path to reach them.
+A build made of iterations is a folder holding its own state, scope and publish documents, and one
+folder per iteration holding that iteration's state, design, code and review documents:
+
+    docs/development/2026-10-07.teacher-dashboard.deep-insights/
+        0-build.md  1-scope.md  5-publish.md
+        01-slt-oversight/
+            0-iteration.md  2-design.md  3-code.md  4-review.md
+
+An old flat build is one folder with every phase document in it. Which kind a build is comes from
+the format: in its state file, the version of Europa's rules it was made under (see model.py), not
+from its name: the name is only a name.
 """
 
 import os
@@ -60,6 +69,52 @@ def state_path(root, build):
     return os.path.join(build_dir(root, build), "0-build.md")
 
 
+def is_nested(root, build):
+    """A build made of iterations, as opposed to an old flat build, by its state file's format.
+    A build whose state file cannot be read is treated as flat; check reports the file (C1)."""
+    from . import model, state
+    try:
+        fm, _ = state.read(state_path(root, build))
+    except (OSError, state.StateError):
+        return False
+    return model.has_iterations(fm)
+
+
+def iteration_dir(root, build, iteration):
+    return os.path.join(build_dir(root, build), iteration)
+
+
+def iteration_state_path(root, build, iteration):
+    return os.path.join(iteration_dir(root, build, iteration), "0-iteration.md")
+
+
+def iterations(root, build):
+    """Every iteration folder in a build, in number order. A flat build has none."""
+    if not is_nested(root, build):
+        return []
+    folder = build_dir(root, build)
+    if not os.path.isdir(folder):
+        return []
+    found = [n for n in os.listdir(folder)
+             if build_id.is_iteration(n) and os.path.isdir(os.path.join(folder, n))]
+    return sorted(found, key=lambda n: (build_id.iteration_number(n), n))
+
+
+def current_iteration(root, build):
+    """The iteration in progress, as the build's state file names it, or None."""
+    from . import state
+    fm, _ = state.read(state_path(root, build))
+    name = (fm.get("iteration") or "").strip()
+    return name or None
+
+
+def flat_only(root, build, command):
+    """Refuse a command that does not handle builds made of iterations yet."""
+    if is_nested(root, build):
+        raise LayoutError("%s does not handle builds made of iterations yet (%s); this part of "
+                          "europa is still being built" % (command, build))
+
+
 def phase_path(root, build, phase):
     """A phase's document. A build written before a phase was renamed keeps its old document."""
     path = os.path.join(build_dir(root, build), "%s.md" % phase)
@@ -102,8 +157,10 @@ def has_builds(root):
 
 
 def current_build(root, start=None):
-    """The build being worked on: the one the cwd sits in, else the only unfinished one -- or,
-    with teammates' builds merged in, the only unfinished one this developer owns."""
+    """The build being worked on: the one the cwd sits in (an iteration's folder counts as its
+    build's), else the only unfinished one -- or, with teammates' builds merged in, the only
+    unfinished one this developer owns. Several builds may be in progress at once; then the
+    command has to be told which."""
     start = os.path.abspath(start or os.getcwd())
     dev = os.path.abspath(dev_root(root))
     if start.startswith(dev + os.sep):
@@ -119,10 +176,7 @@ def current_build(root, start=None):
             fm, _ = state.read(state_path(root, build))
         except (OSError, state.StateError):
             continue
-        # status signed-off means the CURRENT phase is signed off, not the build; a build is
-        # finished only when every phase is
-        finished = all(p in fm.get("signed_off", []) for p in model.PHASES)
-        if not finished and fm.get("status") != "abandoned":
+        if not model.finished(fm) and fm.get("status") != "abandoned":
             live.append(build)
             if me and fm.get("owner") == me:
                 mine.append(build)
@@ -136,4 +190,7 @@ def current_build(root, start=None):
             raise LayoutError("every build is finished (%s); name one, or start one with: "
                               "europa new <slug>" % ", ".join(done))
         raise LayoutError("no builds yet; start one with: europa new <slug>")
-    raise LayoutError("several builds in progress (%s); name the one you mean" % ", ".join(live))
+    raise LayoutError("several builds in progress: %s. Name the one you mean as the command's "
+                      "build argument (europa status <build>, europa check <build>, europa suggest "
+                      "--build <build>), or run the command from inside the build's folder"
+                      % ", ".join(live))

@@ -1,13 +1,17 @@
-"""Build names: <INITIALS><YYMMDD>.<BRANCH>.<NN>.<SLUG>. Unique without coordination.
+"""Build and iteration names.
 
-The id is the first four parts, <INITIALS><YYMMDD>.<BRANCH>.<NN>; documents and commits cite it.
+A build made since 7 December 2026 is named <YYYY-MM-DD>.<BRANCH>.<SLUG>, for example
+2026-10-07.teacher-dashboard.deep-insights. The whole name is its id. It carries no counter: a
+sequential number cannot be made safe under git, and the date, branch and slug together collide
+only when the same work is started twice on one day, which `new` refuses. Who started it is
+recorded in the state file's owner:, not in the name.
 
-A sequential number cannot be made safe under git: two developers on two branches allocate the
-same one, and no scan can see a push that has not happened yet. Who, when and on which branch
-together can only collide with yourself, and a scan of your own folders rules that out.
+Its iterations are folders inside it named <NN>-<SLUG>, for example 01-slt-oversight.
 
-Two older forms are still read and never renamed, because their tags and links already carry the
-name: `<id>-<slug>` (a hyphen before the slug, used until 21 October 2026) and `NN-slug`.
+A name says nothing about how a build is laid out: its state file's format: does (see model.py).
+Older names are still read and never renamed, because their tags and links carry the name:
+<INITIALS><YYMMDD>.<BRANCH>.<NN>.<SLUG> (21 October to 7 December 2026, the id being the first
+four parts), <id>-<slug> (a hyphen before the slug, until 21 October 2026) and NN-slug.
 """
 
 import datetime
@@ -19,6 +23,8 @@ SLUG = r"[a-z0-9]+(?:-[a-z0-9]+)*"
 COMPOSITE_RE = re.compile(r"^([A-Z]+)(\d{6})\.(%s)\.(\d{2,})\.(%s)$" % (SLUG, SLUG))
 HYPHEN_RE = re.compile(r"^([A-Z]+)(\d{6})\.(%s)\.(\d{2,})-(%s)$" % (SLUG, SLUG))
 LEGACY_RE = re.compile(r"^(\d{2})-(%s)$" % SLUG)
+NESTED_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})\.(%s)\.(%s)$" % (SLUG, SLUG))
+ITERATION_RE = re.compile(r"^(\d{2,})-(%s)$" % SLUG)
 
 
 class IdError(Exception):
@@ -31,11 +37,30 @@ def _composite(name):
 
 
 def is_build(name):
-    return bool(COMPOSITE_RE.match(name) or HYPHEN_RE.match(name) or LEGACY_RE.match(name))
+    return bool(NESTED_RE.match(name) or COMPOSITE_RE.match(name) or HYPHEN_RE.match(name)
+                or LEGACY_RE.match(name))
+
+
+def is_iteration(name):
+    return bool(ITERATION_RE.match(name))
+
+
+def iteration_number(name):
+    match = ITERATION_RE.match(name)
+    return int(match.group(1)) if match else 0
+
+
+def nested_name(root, slug, today=None):
+    """The folder name a new build gets: today's date, this branch, and the slug."""
+    where, _ = branch(root)
+    return "%s.%s.%s" % ((today or datetime.date.today()).isoformat(), where, slug)
 
 
 def parse(name):
     """(id, slug) for a build folder name, or None. The id is what documents and commits cite."""
+    match = NESTED_RE.match(name)
+    if match:
+        return name, match.group(3)
     match = _composite(name)
     if match:
         return "%s%s.%s.%s" % match.group(1, 2, 3, 4), match.group(5)
@@ -47,6 +72,9 @@ def parse(name):
 
 def parts(name):
     """Every part of a build name, for `europa id --parse`."""
+    match = NESTED_RE.match(name)
+    if match:
+        return {"date": match.group(1), "branch": match.group(2), "slug": match.group(3)}
     match = _composite(name)
     if match:
         return {"initials": match.group(1), "date": match.group(2), "branch": match.group(3),
@@ -58,15 +86,19 @@ def parts(name):
 
 
 def sort_key(name):
-    """Oldest first. Legacy numbers predate every composite id; composite ids order by date, then
-    who, then branch, then number -- folder order is no longer chronological."""
+    """Oldest first. Legacy numbers predate every dated name; dated names order by date, then
+    who, then branch, then number or slug -- folder order is no longer chronological."""
+    match = NESTED_RE.match(name)
+    if match:
+        day = match.group(1).replace("-", "")[2:]  # YYMMDD, to sort among the composite ids
+        return (1, day, "", match.group(2), 0, match.group(3))
     match = _composite(name)
     if match:
-        return (1, match.group(2), match.group(1), match.group(3), int(match.group(4)))
+        return (1, match.group(2), match.group(1), match.group(3), int(match.group(4)), "")
     match = LEGACY_RE.match(name)
     if match:
-        return (0, "", "", "", int(match.group(1)))
-    return (2, "", "", name, 0)
+        return (0, "", "", "", int(match.group(1)), "")
+    return (2, "", "", name, 0, "")
 
 
 def initials(root):

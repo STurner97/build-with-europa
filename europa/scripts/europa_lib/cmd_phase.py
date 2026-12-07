@@ -13,6 +13,10 @@ def run(args, out):
         out.usage("phase <%s> [build] [--force | --reopen]" % "|".join(model.PHASES))
         return 2
 
+    root = layout.repo_root()
+    build = wanted[1] if len(wanted) > 1 else layout.current_build(root)
+    layout.flat_only(root, build, "phase")
+
     target = model.canonical(wanted[0])
     if target in model.RETIRED:
         out.fail("%s is a retired phase name; its work now lives in %s. Phases are: %s"
@@ -26,8 +30,6 @@ def run(args, out):
         out.fail("unknown phase %r. Phases are: %s" % (target, ", ".join(model.PHASES)))
         return 1
 
-    root = layout.repo_root()
-    build = wanted[1] if len(wanted) > 1 else layout.current_build(root)
     path = layout.state_path(root, build)
     fm, body = state.read(path)
 

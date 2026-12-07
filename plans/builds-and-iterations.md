@@ -214,8 +214,13 @@ the same way.
 
 ## Compatibility (D12)
 
-- A folder with `1-requirements.md` or a phase document at its top level and no iteration folders
-  is an **old flat build**. Every command treats it exactly as today, including the
+- A build's `format:` decides how it is read: it records the version of Europa's rules the build
+  was made under. Formats 1 and 2 (or no `format:`) are **old flat builds**; format 3 is a build
+  made of iterations. Every later change to how a build is laid out or checked, lite builds
+  included, takes the next number, so each build keeps being read by the rules it was made under.
+  A build whose state file cannot be read is treated as flat, and `check` reports it (C1). The
+  folder name is only a name. (Decided during stage 1, at Scott's suggestion, instead of looking
+  for phase documents or reading the name.) Every command treats it exactly as today, including the
   `3-development` and `pipeline:` handling.
 - New flat builds cannot be created (D11): `new` always makes a build with iterations.
 - An old flat build is never converted. It is either finished as it is, or adopted.
@@ -273,3 +278,11 @@ Each stage ends with the full test suite passing and Scott's agreement before th
 - **2026-12-07** — Research moved from `actions/` to `reference/research.md`: it is a method used
   inside phases, not an action the developer asks for.
 - **2026-12-07** — Signed off by Scott. Implementation starts at stage 1.
+- **2026-12-07** — Stage 1 done: build and iteration names, `layout` paths to iterations, both
+  state templates, `new` making builds of iterations (`--small` refused until lite), `id`,
+  `status` showing the iteration in progress, `check` validating both levels' state files, and
+  the error for several builds naming the syntax. `phase`, `signoff`, `evidence`, `abandon` and
+  `format` refuse a build of iterations until their stage. Old flat builds: `check`, `status` and
+  `index` identical on copies of Jupiter, BIPS and SystemsWeb. 190 tests.
+- **2026-12-07** — Stage 1 changed: a build's kind comes from its `format:`, not its folder
+  name (see *Compatibility*). 192 tests.

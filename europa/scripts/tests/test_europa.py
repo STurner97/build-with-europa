@@ -20,6 +20,11 @@ TODAY = datetime.date.today().strftime("%y%m%d")
 ID = "T%s.main.01" % TODAY
 ID2 = "T%s.main.02" % TODAY
 BUILD = ID + ".thing"
+ISO_TODAY = datetime.date.today().isoformat()
+# A build made of iterations, as new makes it on branch main
+NESTED = "%s.main.thing" % ISO_TODAY
+NESTED_DIR = "docs/development/%s" % NESTED
+NESTED_STATE = NESTED_DIR + "/0-build.md"
 REQS = "docs/development/%s/1-requirements.md" % BUILD
 DESIGN = "docs/development/%s/2-design.md" % BUILD
 DEV = "docs/development/%s/3-code.md" % BUILD
@@ -49,6 +54,18 @@ class Base(unittest.TestCase):
         code = cli.main(list(argv), cli.Out(out, err))
         return code, out.getvalue() + err.getvalue()
 
+    def new_flat(self, *argv):
+        """An old flat build, as new made them before builds had iterations. Most of these tests
+        keep flat builds working; new builds with iterations are tested in TestIterations."""
+        from europa_lib import cmd_new
+        out, err = io.StringIO(), io.StringIO()
+        try:
+            code = cmd_new.create_flat(list(argv), cli.Out(out, err))
+        except layout.LayoutError as exc:
+            err.write(str(exc))
+            code = 1
+        return code, out.getvalue() + err.getvalue()
+
     def read(self, path):
         with open(path, encoding="utf-8") as fh:
             return fh.read()
@@ -73,7 +90,7 @@ class Base(unittest.TestCase):
         self.patch("docs/project.md", "| test | — |", "| test | python3 |")
 
     def start(self, *extra):
-        self.run_cmd("new", "thing", *extra)
+        self.new_flat("thing", *extra)
         self.good_brief()
 
     def through_requirements(self):
@@ -151,37 +168,37 @@ class Base(unittest.TestCase):
 
 class TestNew(Base):
     def test_allocates_numbers_in_order(self):
-        self.run_cmd("new", "first")
-        self.run_cmd("new", "second")
+        self.new_flat("first")
+        self.new_flat("second")
         root = layout.repo_root()
         self.assertEqual(layout.builds(root), [ID + ".first", ID2 + ".second"])
 
     def test_same_slug_gets_its_own_id(self):
-        self.run_cmd("new", "thing")
-        code, _ = self.run_cmd("new", "thing")
+        self.new_flat("thing")
+        code, _ = self.new_flat("thing")
         self.assertEqual(code, 0)
         self.assertEqual(layout.builds(layout.repo_root()), [BUILD, ID2 + ".thing"])
 
     def test_refuses_bad_slug(self):
-        code, text = self.run_cmd("new", "Not A Slug")
+        code, text = self.new_flat("Not A Slug")
         self.assertEqual(code, 1)
         self.assertIn("lowercase", text)
 
     def test_scaffolds_brief_and_index(self):
-        self.run_cmd("new", "thing")
+        self.new_flat("thing")
         self.assertTrue(os.path.exists("docs/project.md"))
         self.assertTrue(os.path.exists("docs/development/README.md"))
 
     def test_records_the_current_format(self):
         from europa_lib import model
-        self.run_cmd("new", "thing")
+        self.new_flat("thing")
         fm, _ = state.read(STATE)
         self.assertEqual(fm["format"], str(model.FORMAT))
 
     def test_is_idempotent(self):
-        self.run_cmd("new", "thing")
+        self.new_flat("thing")
         before = self.read(STATE)
-        self.run_cmd("new", "thing")
+        self.new_flat("thing")
         self.assertEqual(before, self.read(STATE))
 
 
@@ -265,7 +282,7 @@ class TestPhase(Base):
             self.assertIn(new, text)
 
     def test_small_build_gets_no_phase_document(self):
-        self.run_cmd("new", "thing", "--small")
+        self.new_flat("thing", "--small")
         self.run_cmd("phase", "1-requirements")
         self.assertFalse(os.path.exists(REQS))
 
@@ -844,7 +861,7 @@ class TestVersions(Base):
         self.plan_version("0.1.0-alpha", "alpha")
         self.commit()
         self.run_cmd("signoff")
-        self.run_cmd("new", "second")
+        self.new_flat("second")
         self.run_cmd("index")
         text = self.read(VERSIONS)
         self.assertIn("| 0.1.0-alpha | alpha | [%s](%s/0-build.md) | v0.1.0-alpha | "
@@ -1172,7 +1189,7 @@ class TestBrownfield(Base):
     def test_existing_development_readme_prose_survives(self):
         os.makedirs("docs/development", exist_ok=True)
         self.write("docs/development/README.md", "# Development\n\nTeam notes that must survive.\n")
-        self.run_cmd("new", "thing")
+        self.new_flat("thing")
         text = self.read("docs/development/README.md")
         self.assertIn("Team notes that must survive.", text)
         self.assertIn(BUILD, text)
@@ -1180,7 +1197,7 @@ class TestBrownfield(Base):
     def test_existing_brief_is_not_overwritten(self):
         os.makedirs("docs", exist_ok=True)
         self.write("docs/project.md", "# Mine\n\n| Fact | Value |\n|---|---|\n| test | make test |\n")
-        self.run_cmd("new", "thing")
+        self.new_flat("thing")
         self.assertIn("make test", self.read("docs/project.md"))
         self.assertNotIn("Ground rules", self.read("docs/project.md"))
 
@@ -1222,7 +1239,7 @@ class TestBuildId(Base):
         subprocess.run(["git", "config", "user.name", "Scott Turner"], check=True)
         self.assertEqual(build_id.initials(".")[0], "ST")
         subprocess.run(["git", "config", "europa.initials", "stu"], check=True)
-        self.run_cmd("new", "thing")
+        self.new_flat("thing")
         self.assertEqual(layout.builds(layout.repo_root()), ["STU%s.main.01.thing" % TODAY])
 
     def test_initials_still_read_from_the_old_pipeline_setting(self):
@@ -1234,26 +1251,25 @@ class TestBuildId(Base):
 
     def test_the_branch_is_part_of_the_id(self):
         subprocess.run(["git", "checkout", "-q", "-b", "feature/Login_Page"], check=True)
-        self.run_cmd("new", "thing")
+        self.new_flat("thing")
         self.assertEqual(layout.builds(layout.repo_root()),
                          ["T%s.feature-login-page.01.thing" % TODAY])
 
     def test_detached_head_is_refused(self):
-        self.run_cmd("new", "thing")
+        self.new_flat("thing")
         self.commit()
         subprocess.run(["git", "checkout", "-q", "--detach"], check=True)
-        code, text = self.run_cmd("new", "other")
+        code, text = self.new_flat("other")
         self.assertEqual(code, 1)
         self.assertIn("detached", text)
 
     def test_id_previews_without_creating_anything(self):
         code, text = self.run_cmd("id")
         self.assertEqual(code, 0)
-        self.assertIn(ID, text)
+        self.assertIn("%s.main.<slug>" % ISO_TODAY, text)
         self.assertEqual(layout.builds(layout.repo_root()), [])
-        self.run_cmd("new", "thing")
-        self.assertIn(ID2, self.run_cmd("id")[1])
         self.assertIn("branch    main", self.run_cmd("id", "--parse", BUILD)[1])
+        self.assertIn("slug      thing", self.run_cmd("id", "--parse", NESTED)[1])
 
     def test_a_legacy_build_still_runs(self):
         self.start()
@@ -1275,7 +1291,7 @@ class TestOwner(Base):
     def test_current_build_prefers_my_own(self):
         self.start()
         self.as_user("Lewis Jones")
-        self.run_cmd("new", "theirs")
+        self.new_flat("theirs")
         self.as_user("t")
         self.assertEqual(layout.current_build(layout.repo_root()), BUILD)
 
@@ -1359,7 +1375,7 @@ class TestTeam(Base):
         self.start()
         self.run_cmd("phase", "1-requirements")
         self.as_user("Lewis Jones")
-        self.run_cmd("new", "theirs")
+        self.new_flat("theirs")
         root = layout.repo_root()
         theirs = [b for b in layout.builds(root) if b.endswith(".theirs")][0]
         self.patch(layout.state_path(root, theirs), "build: " + theirs, "build: 09-wrong")
@@ -1480,7 +1496,7 @@ class TestSuggest(Base):
 
     def test_the_brief_wins_over_the_history(self):
         self.history()
-        self.run_cmd("new", "thing")
+        self.new_flat("thing")
         self.patch("docs/project.md", "| commits | — |", "| commits | `[<Area>] <what changed>` |")
         self.write("Metis/A.cs", "x\n")
         text = self.run_cmd("suggest")[1]
@@ -1665,6 +1681,191 @@ class TestCodePhase(Base):
                    "| # | Requirement | Demonstrated by | Verdict |\n|---|---|---|---|\n"
                    "| M1 | Do the thing | `make demo` | Pass |")
 
+
+
+class TestIterations(Base):
+    """Builds made of iterations (plan stage 1): names, state files, status, check, and the
+    commands that do not handle them yet refusing cleanly."""
+
+    def iteration(self, name, build=NESTED, current=True, phase="2-design"):
+        """An iteration folder, as `iteration new` will make it (stage 2)."""
+        from europa_lib import docs, model
+        folder = "docs/development/%s/%s" % (build, name)
+        os.makedirs(folder, exist_ok=True)
+        text = docs.template("iteration/0-iteration.md", {
+            "ITERATION": name, "BUILD": build, "TITLE": name, "GATE": model.GATES[phase],
+            "NEXT": "design it", "DATE": ISO_TODAY})
+        self.write(folder + "/0-iteration.md", text.replace("phase: 2-design", "phase: " + phase))
+        if current:
+            self.patch("docs/development/%s/0-build.md" % build, "iteration: \n",
+                       "iteration: %s\n" % name)
+        return folder
+
+    def front(self, path):
+        return state.read(path)[0]
+
+    def test_new_makes_a_build_of_iterations(self):
+        code, text = self.run_cmd("new", "thing")
+        self.assertEqual(code, 0, text)
+        fm = self.front(NESTED_STATE)
+        self.assertEqual(fm["build"], NESTED)
+        self.assertEqual(fm["phase"], "1-scope")
+        self.assertEqual(fm["owner"], "t")
+        self.assertEqual(fm["format"], "3")
+        self.assertNotIn("size", fm)
+        self.assertIn("next: europa phase 1-scope", text)
+        self.assertTrue(os.path.exists("docs/project.md"))
+        self.assertTrue(self.read(NESTED_STATE).startswith("---\nbuild: %s\niteration: \nphase: "
+                                                          % NESTED))
+
+    def test_new_refuses_a_name_that_exists(self):
+        self.run_cmd("new", "thing")
+        code, text = self.run_cmd("new", "thing")
+        self.assertEqual(code, 1)
+        self.assertIn("already exists", text)
+
+    def test_new_refuses_small_builds_until_lite_exists(self):
+        code, text = self.run_cmd("new", "thing", "--small")
+        self.assertEqual(code, 1)
+        self.assertIn("lite", text)
+        self.assertEqual(layout.builds(layout.repo_root()), [])
+
+    def test_new_refuses_a_bad_slug(self):
+        code, _ = self.run_cmd("new", "Not A Slug")
+        self.assertEqual(code, 1)
+
+    def test_names_sort_by_date_among_old_ids(self):
+        names = ["2026-12-07.main.b", "ST261021.main.01.a", "01-legacy", "2026-10-01.main.c"]
+        self.assertEqual(sorted(names, key=build_id.sort_key),
+                         ["01-legacy", "2026-10-01.main.c", "ST261021.main.01.a",
+                          "2026-12-07.main.b"])
+
+    def test_a_fresh_build_checks_clean_and_never_blocks_the_hook(self):
+        self.run_cmd("new", "thing")
+        code, text = self.run_cmd("check")
+        self.assertEqual(code, 0, text)
+        from europa_lib import cmd_check
+        self.assertEqual(cmd_check.gate(layout.repo_root(), "t"), [])
+
+    def test_status_shows_the_iteration_in_progress(self):
+        self.run_cmd("new", "thing")
+        self.assertIn("1-scope", self.run_cmd("status")[1])
+        self.iteration("01-first", phase="3-code")
+        self.patch(NESTED_DIR + "/01-first/0-iteration.md", "takes: \n", "takes: M1\nstep: verify\n")
+        line = [l for l in self.run_cmd("status")[1].split("\n") if l.startswith(NESTED)][0]
+        self.assertIn("01-first 3-code/verify", line)
+        detail = self.run_cmd("status", NESTED)[1]
+        self.assertIn("iteration:  01-first", detail)
+        self.assertIn("01-first/ (in progress)", detail)
+        self.assertIn("[ ] 3-code.md", detail)
+        self.assertIn("[ ] 5-publish.md", detail)
+
+    def test_iterations_are_listed_in_number_order(self):
+        self.run_cmd("new", "thing")
+        for name in ("10-c", "02-b", "01-a"):
+            self.iteration(name, current=False)
+        os.makedirs(NESTED_DIR + "/notes")
+        self.assertEqual(layout.iterations(layout.repo_root(), NESTED), ["01-a", "02-b", "10-c"])
+        self.assertEqual(layout.iterations(layout.repo_root(), BUILD), [])
+
+    def test_check_reads_each_iteration_state_file(self):
+        self.run_cmd("new", "thing")
+        self.iteration("01-first")
+        code, text = self.run_cmd("check")
+        self.assertEqual(code, 0, text)
+        self.patch(NESTED_DIR + "/01-first/0-iteration.md", "iteration: 01-first", "iteration: 01-wrong")
+        self.patch(NESTED_DIR + "/01-first/0-iteration.md", "phase: 2-design", "phase: 1-scope")
+        text = self.run_cmd("check")[1]
+        self.assertIn("C2  01-first/0-iteration.md: iteration is '01-wrong'", text)
+        self.assertIn("C1  01-first/0-iteration.md: phase '1-scope' is not one of", text)
+
+    def test_check_refuses_an_iteration_that_is_not_there(self):
+        self.run_cmd("new", "thing")
+        self.patch(NESTED_STATE, "iteration: \n", "iteration: 01-missing\n")
+        self.assertIn("01-missing", self.run_cmd("check")[1])
+
+    def test_check_follows_links_inside_iterations(self):
+        self.run_cmd("new", "thing")
+        folder = self.iteration("01-first")
+        self.write(folder + "/2-design.md", "# Design\n\n[scope](../1-scope.md)\n")
+        self.assertIn("C15  01-first/2-design.md links to ../1-scope.md", self.run_cmd("check")[1])
+
+    def test_the_build_is_known_from_inside_an_iteration(self):
+        self.run_cmd("new", "thing")
+        folder = self.iteration("01-first")
+        root = layout.repo_root()
+        self.assertEqual(layout.current_build(root, os.path.join(root, folder)), NESTED)
+        self.assertEqual(layout.current_iteration(root, NESTED), "01-first")
+
+    def test_several_builds_in_progress_says_how_to_name_one(self):
+        self.new_flat("old")
+        self.run_cmd("new", "thing")
+        with self.assertRaises(layout.LayoutError) as caught:
+            layout.current_build(layout.repo_root())
+        message = str(caught.exception)
+        self.assertIn(NESTED, message)
+        self.assertIn("europa check <build>", message)
+        self.assertIn("inside the build's folder", message)
+
+    def test_commands_not_built_yet_refuse_cleanly(self):
+        self.run_cmd("new", "thing")
+        for argv in (("phase", "1-scope"), ("signoff",), ("evidence", "true"), ("abandon",),
+                     ("format", NESTED)):
+            code, text = self.run_cmd(*argv)
+            self.assertEqual(code, 1, argv)
+            self.assertIn("does not handle builds made of iterations yet", text, argv)
+
+    def test_format_leaves_builds_of_iterations_alone(self):
+        self.start()
+        self.run_cmd("new", "thing")
+        before = self.read(NESTED_STATE)
+        self.run_cmd("format")
+        self.assertEqual(self.read(NESTED_STATE), before)
+
+    def test_index_lists_a_build_of_iterations(self):
+        self.run_cmd("new", "thing")
+        self.run_cmd("index")
+        self.assertIn(NESTED, self.read("docs/development/README.md"))
+
+    def test_an_iteration_state_file_leads_with_its_name(self):
+        self.run_cmd("new", "thing")
+        folder = self.iteration("01-first")
+        fm, body = state.read(folder + "/0-iteration.md")
+        fm["takes"] = ["M1", "S2"]
+        text = state.render(fm, body)
+        self.assertTrue(text.startswith("---\niteration: 01-first\nphase: 2-design\n"), text[:80])
+        self.assertIn("\ntakes: M1, S2\n", text)
+        self.assertEqual(state.render(*state.parse(text)), text)
+
+    def test_a_finished_build_of_iterations_is_its_publish(self):
+        from europa_lib import model
+        done = {"format": "3", "signed_off": ["1-scope", "5-publish"]}
+        self.assertTrue(model.finished(done))
+        self.assertFalse(model.finished({"format": "3", "signed_off": ["1-scope"]}))
+        self.assertFalse(model.finished(dict(done, format="2")))
+
+    def test_the_kind_of_build_comes_from_its_format_not_its_name(self):
+        root = layout.repo_root()
+        self.run_cmd("new", "thing")
+        self.assertTrue(layout.is_nested(root, NESTED))
+        # the same folder, marked as made under the flat rules, is read as a flat build
+        self.patch(NESTED_STATE, "format: 3", "format: 2")
+        self.assertFalse(layout.is_nested(root, NESTED))
+        self.assertIn("C1  front matter is missing size", self.run_cmd("check", NESTED)[1])
+        # and an old-style name marked format 3 is read as a build of iterations
+        self.start()
+        self.patch(STATE, "format: 2", "format: 3")
+        self.assertTrue(layout.is_nested(root, BUILD))
+
+    def test_a_build_with_no_readable_state_is_read_as_flat(self):
+        from europa_lib import model
+        root = layout.repo_root()
+        self.run_cmd("new", "thing")
+        self.write(NESTED_STATE, "---\nbroken")
+        self.assertFalse(layout.is_nested(root, NESTED))
+        self.assertIn("C1", self.run_cmd("check", NESTED)[1])
+        self.assertEqual(model.build_format({}), 1)
+        self.assertEqual(model.build_format({"format": "x"}), 1)
 
 if __name__ == "__main__":
     unittest.main()

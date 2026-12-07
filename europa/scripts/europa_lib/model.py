@@ -1,6 +1,31 @@
 """Workflow vocabulary. The one place any of it is spelled out."""
 
+# The phases of an old flat build: every phase document in one folder. Builds made since 7 December
+# 2026 are made of iterations instead (BUILD_PHASES, ITERATION_PHASES below); flat builds are still
+# read, finished and checked exactly as before, but new ones are not created.
 PHASES = ["1-requirements", "2-design", "3-code", "4-review", "5-publish"]
+
+# A build made of iterations. The build owns the scope and the go-live: 1-scope is signed off, then
+# the build is iterating -- one iteration at a time runs design, code and review -- then 5-publish
+# takes every iteration live at once. Numbers follow the order the whole process runs in.
+BUILD_PHASES = ["1-scope", "iterating", "5-publish"]
+BUILD_SIGNED_PHASES = ["1-scope", "5-publish"]  # iterating is signed off iteration by iteration
+ITERATION_PHASES = ["2-design", "3-code", "4-review"]
+
+BUILD_GATES = {
+    "1-scope": "developer agrees the scope: problems, outcomes, MoSCoW and Won't-have",
+    "iterating": "every iteration has passed review and every Must is met by one",
+    "5-publish": "developer confirms the build is live and works",
+}
+
+# A build's format: is the version of Europa's rules it was made under, and decides how it is read.
+#   1  an old flat build from before the key existed (absent means 1)
+#   2  an old flat build with agreed requirements, planned versions and the later checks; FORMAT,
+#      the newest flat format, which `europa format --upgrade` moves a flat build to
+#   3  a build made of iterations (7 December 2026)
+# Each later change to how a build is laid out or checked takes the next number, so every build
+# keeps being read by the rules it was made under.
+FORMAT_ITERATIONS = 3
 
 # Releasing -- putting a published version in front of the public -- is the developer's act and
 # out of scope. Any phase name ending in it is refused by name, so the refusal can say why. (A
@@ -65,9 +90,15 @@ STATUSES = ["in-progress", "awaiting-signoff", "blocked", "signed-off", "abandon
 SIZES = ["small", "standard"]
 
 REQUIRED_KEYS = ["build", "phase", "status", "size", "gate", "next", "updated"]
+BUILD_REQUIRED_KEYS = ["build", "phase", "status", "gate", "next", "updated"]
+ITERATION_REQUIRED_KEYS = ["iteration", "phase", "status", "gate", "next", "updated"]
 OPTIONAL_KEYS = ["owner", "format", "signed_off", "signed_off_by", "blocked_on", "forced", "accepted",
-                 "reopened", "version", "stage", "rolled_back", "step"]
-LIST_KEYS = ["signed_off", "signed_off_by", "blocked_on", "forced", "reopened"]
+                 "reopened", "version", "stage", "rolled_back", "step", "takes", "adopted"]
+LIST_KEYS = ["signed_off", "signed_off_by", "blocked_on", "forced", "reopened", "takes",
+             "adopted"]
+# Keys that name the file's own build or iteration, rendered first. A build's iteration: names
+# the one in progress; an iteration's names itself.
+IDENTITY_KEYS = ["build", "iteration"]
 
 # MoSCoW section letter -> requirement id prefix. Drives the id/section match check.
 MOSCOW = {"must": "M", "should": "S", "could": "C", "wont": "W"}
@@ -97,6 +128,29 @@ ACCEPT_PHASE = "3-code"
 # A version of "none" records that a build publishes nothing of its own: its work goes out in the
 # next build that has a version.
 NO_VERSION = "none"
+
+
+def build_format(fm):
+    """The format a build was made under; absent or unreadable means 1."""
+    try:
+        return int(str(fm.get("format") or "1").strip())
+    except ValueError:
+        return 1
+
+
+def has_iterations(fm):
+    """A build made of iterations, by the format it was made under."""
+    return build_format(fm) >= FORMAT_ITERATIONS
+
+
+def finished(fm):
+    """A build is finished when its last phase is signed off: publish for a build made of
+    iterations, every phase for a flat one. status: signed-off alone means only the current
+    phase is."""
+    signed = fm.get("signed_off", [])
+    if has_iterations(fm):
+        return "5-publish" in signed
+    return all(p in signed for p in PHASES)
 
 
 def is_reserved(name):
