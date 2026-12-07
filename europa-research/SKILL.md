@@ -1,6 +1,6 @@
 ---
-name: pipeline-research
-description: Establish facts with evidence during a pipeline build, instead of asserting them. Use whenever a decision depends on how a system you do not control actually behaves — a library, binary, API, platform, data format or another team's service — and especially during phase 2 design research. Also use when a claim about such a system has been made without proof, or when the design document has no evidence block. Captures each command and its verbatim output, failures included.
+name: europa-research
+description: Establish facts with evidence during a europa build, instead of asserting them. Use whenever a decision depends on how a system you do not control actually behaves — a library, binary, API, platform, data format or another team's service — and especially during phase 2 design research. Also use when a claim about such a system has been made without proof, or when the design document has no evidence block. Captures each command and its verbatim output, failures included.
 ---
 
 # Research — evidence, not assertion
@@ -10,7 +10,7 @@ that holds and one that collapses in implementation is almost always a fact nobo
 
 **Any claim about a system you do not control must quote the command and output that prove it.**
 
-**Load the `pipeline` skill first if you have not.**
+**Load the `europa` skill first if you have not.**
 
 ## The method
 
@@ -25,7 +25,7 @@ whatever is easy and calling it evidence.
 **3. Capture it:**
 
 ```
-~/.claude/skills/pipeline/scripts/pipeline evidence <command>
+~/.claude/skills/europa/scripts/europa evidence <command>
 ```
 
 The command runs from the repository root and its output is appended verbatim to the current phase

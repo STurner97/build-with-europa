@@ -1,9 +1,9 @@
 ---
-name: pipeline
-description: The development workflow router for building software in phased builds (requirements → design → development → review → publish) — load this FIRST for any multi-phase build work, before any other pipeline-* skill. Not for CI/CD or data pipelines. Use when starting, resuming, or putting down a piece of work: "let's build X", "I have an idea for", "what's next", "where were we", "pick up where we left off", "continue the build", "resume", or any mention of a build id, a phase (requirements, design, development, review, publish), a MoSCoW list, an acceptance, a version, or a sign-off. Also use unprompted in any repository containing docs/development/, and whenever a request implies a feature large enough to need scoping before coding.
+name: europa
+description: The development workflow router for building software in phased builds (requirements → design → code → review → publish) — load this FIRST for any multi-phase build work, before any other europa-* skill. Formerly called pipeline: treat "pipeline" in older builds, documents and conversations as this workflow. Use when starting, resuming, or putting down a piece of work: "let's build X", "I have an idea for", "what's next", "where were we", "pick up where we left off", "continue the build", "resume", or any mention of a build id, a phase (requirements, design, code — development in older builds — review, publish), a MoSCoW list, an acceptance, a version, or a sign-off. Also use unprompted in any repository containing docs/development/, and whenever a request implies a feature large enough to need scoping before coding.
 ---
 
-# Pipeline
+# Europa
 
 A build is put-downable: any phase can be stopped and picked up later, by anyone, without losing
 context. Three things make that true rather than aspirational — a state file that is always
@@ -13,18 +13,18 @@ documents stop matching the work.
 ## Do this first, always
 
 ```
-~/.claude/skills/pipeline/scripts/pipeline status
+~/.claude/skills/europa/scripts/europa status
 ```
 
 That answers the resume question in one call: what build, what phase, what is blocked, what is
 next. **Then read the state file of the build you are working on, before any other file in it.**
 Never infer where a build stands from the code or from conversation history.
 
-If the repo has no builds **and has never used pipeline** — no `docs/project.md`, little or no
-documentation, maybe not even a repository yet — this is an initial build: go to `pipeline-init`.
+If the repo has no builds **and has never used europa** — no `docs/project.md`, little or no
+documentation, maybe not even a repository yet — this is an initial build: go to `europa-init`.
 
 If the project is already set up and the developer is describing something to build, go to
-`pipeline-requirements`. If they are describing a one-line fix, do not open a build at all — see
+`europa-requirements`. If they are describing a one-line fix, do not open a build at all — see
 *Scale the ceremony* below.
 
 ## Who does what
@@ -54,7 +54,7 @@ project-specific one:
 | Judgement | Must or Should, is this design sound, what to research | **Developer and agent** |
 
 Never put a test command, build command, deploy command or team convention in a skill. Read it
-with `pipeline project <fact>`. If the brief does not record it, ask the developer and write it
+with `europa project <fact>`. If the brief does not record it, ask the developer and write it
 there. A step only a person can do is recorded as `manual: <who does what>`: you prepare it and
 verify it, and never try to do it yourself.
 
@@ -68,7 +68,7 @@ and the alternative not taken, so the developer ends each phase understanding th
 enough to change it.
 
 **Evidence, not assertion.** Any claim about a system you do not control must quote the command
-and output that prove it. Use `pipeline evidence <command>`; it captures the output verbatim,
+and output that prove it. Use `europa evidence <command>`; it captures the output verbatim,
 including failures. Agents assert confidently and wrongly.
 
 **Read before you write.** In an existing codebase, read its documentation and recorded decisions
@@ -96,18 +96,20 @@ either ends the session. Test offline behaviour with the application's own tools
 
 | # | Phase | Skill | Deliverable | Gate — the developer passes it, not you |
 |---|---|---|---|---|
-| 1 | `1-requirements` | `pipeline-requirements` | Agreed MoSCoW list, Won't-have included | Developer agrees the list |
-| 2 | `2-design` | `pipeline-design` | Evidence-backed design and a **feature plan** | Developer approves, including any revised MoSCoW |
-| 3 | `3-development` | `pipeline-develop` | **The accepted commit**, every Must with a real verdict | Developer accepts the build |
-| 4 | `4-review` | `pipeline-review` | Every document true to the build, a **final acceptance test**, **next steps** | Developer passes the final acceptance |
-| 5 | `5-publish` | `pipeline-publish` | The build delivered as the brief's `delivery` says — a distributable at a version and stage, or a deployment gone live — or "nothing to publish yet" | Developer install-tests or live-checks it; tags `build/<id>.<slug>`, and `v<version>` if there is one |
+| 1 | `1-requirements` | `europa-requirements` | Agreed MoSCoW list, Won't-have included | Developer agrees the list |
+| 2 | `2-design` | `europa-design` | Evidence-backed design and a **feature plan** | Developer approves, including any revised MoSCoW |
+| 3 | `3-code` | `europa-code` | **The accepted commit**, every Must with a real verdict | Developer accepts the build |
+| 4 | `4-review` | `europa-review` | Every document true to the build, a **final acceptance test**, **next steps** | Developer passes the final acceptance |
+| 5 | `5-publish` | `europa-publish` | The build delivered as the brief's `delivery` says — a distributable at a version and stage, or a deployment gone live — or "nothing to publish yet" | Developer install-tests or live-checks it; tags `build/<id>.<slug>`, and `v<version>` if there is one |
 
-Development is cycled — tests, implement, acceptance with the developer, triage the feedback,
-repeat — because running the thing finds what unit tests cannot, and those findings change the
-code. Sign-off is **not a phase**. It is the gate on every phase, run with `pipeline-signoff`.
+Code has three steps — write (tests, then code), verify (run the tests, fix), accept (the
+developer checks the working output) — and moves between them at will, with no sign-off between
+them, because running the thing finds what unit tests cannot, and those findings change the code.
+Builds from before 7 December 2026 call this phase `3-development`; they keep that name, and the
+dispatcher reads it as `3-code`. Sign-off is **not a phase**. It is the gate on every phase, run with `europa-signoff`.
 
 **Publishing is how a build reaches its users, and the brief says which way**
-(`pipeline project delivery`). A project that **distributes** publishes a package; putting it in
+(`europa project delivery`). A project that **distributes** publishes a package; putting it in
 front of the public is the developer's act, and the dispatcher refuses phase names containing
 `release`. A project that **deploys** publishes by going live, with the project's own publish
 step — often `manual:`, done by the developer, never by you.
@@ -120,10 +122,10 @@ release; a new major version). A deployed service usually has no version users s
 builds record `version: none`. Never call a build's accepted commit a beta.
 
 Builds started under the earlier five-phase model (`3-implementation`, `4-testing`, `5-review`)
-are migrated by hand; builds on an older template format move across with `pipeline format`:
+are migrated by hand; builds on an older template format move across with `europa format`:
 see [reference/migration.md](reference/migration.md).
 
-Versions are listed in `docs/development/VERSIONS.md`, generated by `pipeline index`, with the
+Versions are listed in `docs/development/VERSIONS.md`, generated by `europa index`, with the
 project's version numbering scheme below its fence (the default is
 [reference/versioning.md](reference/versioning.md)). Design plans the version; publish confirms
 it.
@@ -135,38 +137,38 @@ Judgement phases on Opus, building and packaging on Sonnet:
 | Phase | Model |
 |---|---|
 | `1-requirements`, `2-design`, `4-review` | **opus** |
-| `3-development`, `5-publish` | **sonnet** |
+| `3-code`, `5-publish` | **sonnet** |
 
 **One session per phase.** Decided 8 October 2026. A phase boundary is a session
 boundary: the state file is built so a build can be put down and picked up with nothing lost, so
-`pipeline status` and one file are all a fresh session needs. After a sign-off, the developer ends
+`europa status` and one file are all a fresh session needs. After a sign-off, the developer ends
 the session and starts the next phase in a fresh one on its model —
-`claude --model sonnet` for development and publish, `claude --model opus` otherwise. `pipeline
+`claude --model sonnet` for code and publish, `claude --model opus` otherwise. `europa
 signoff` prints the exact command.
 
 Within a session, `/model <name>` also switches durably; use it when a phase must continue in the
 same session. You cannot switch the session yourself, so say when it is needed.
 
 As a backstop, each phase skill pins its model in its frontmatter — but **only for the turn it
-loads in**; Claude Code does not keep a skill's model for later turns. `pipeline phase` prints the
+loads in**; Claude Code does not keep a skill's model for later turns. `europa phase` prints the
 phase's model too.
 
-**Starting a fresh session on a phase:** run `pipeline status`, read the build's state file, load
-`pipeline` and the phase's skill, and carry on from `next`. Do not rely on anything from the
+**Starting a fresh session on a phase:** run `europa status`, read the build's state file, load
+`europa` and the phase's skill, and carry on from `next`. Do not rely on anything from the
 previous session that is not written down.
 
 ## Commits
 
 **The agent never makes git commits** (decided 21 October 2026; to be revisited). Not for code,
 documents, the state file or the index, and not for a rollback. The developer commits. When work
-reaches a point that needs a commit, run `pipeline suggest`. It only reads git, and prints one
+reaches a point that needs a commit, run `europa suggest`. It only reads git, and prints one
 suggested commit per concern — the files, the `git add`, and a message in the repo's own style
 (the brief's `commits` fact, else learned from recent history). Replace `<what changed>` with a
 short, specific description in the same tense and casing as the examples it shows, then give the
 developer the result. Never run the `git add` or `git commit` it prints. Do it at these points:
-after the requirements and the design are written, at each green step in development, before
+after the requirements and the design are written, whenever the tests pass in code, before
 asking for any sign-off, and after a sign-off rewrites the state file. Do not wait for the
-developer unless it is a gate. Every phase from development on is signed off against a commit,
+developer unless it is a gate. Every phase from code on is signed off against a commit,
 so its sign-off refuses a dirty tree, and the refusal carries the same suggestion.
 
 ## Never cross a gate on your own
@@ -174,7 +176,7 @@ so its sign-off refuses a dirty tree, and the refusal carries the same suggestio
 When a phase's work is done, **stop and ask**. Set `status: awaiting-signoff` and put the question
 to the developer. Do not start the next phase because the current one looks finished.
 
-The dispatcher enforces this — `pipeline phase` refuses to enter a phase whose predecessor is
+The dispatcher enforces this — `europa phase` refuses to enter a phase whose predecessor is
 unsigned — and a `Stop` hook refuses to let a turn end with the bookkeeping adrift. Both are
 backstops. The gate is yours to respect.
 
@@ -192,7 +194,7 @@ goes one of two ways, and never into the code silently:
 ## When a build is abandoned
 
 Sometimes the right outcome is to stop. Only the developer decides that. When they do, follow
-**`pipeline-abandon`**: the build's documents are kept as the record of what was tried, its code
+**`europa-abandon`**: the build's documents are kept as the record of what was tried, its code
 is rolled back with a new commit, never a rewrite, and the next idea is a new build.
 
 ## Documents describe the present
@@ -218,7 +220,7 @@ every session that follows. Write it where it belongs and link to it.
 front matter, then prose for people. Full reference: [reference/state-file.md](reference/state-file.md).
 
 A build's id is `<INITIALS><YYMMDD>.<BRANCH>.<NN>` — `ST261019.master.01.save-management` —
-so two developers on two branches never take the same one, however they push. `pipeline new`
+so two developers on two branches never take the same one, however they push. `europa new`
 allocates it; **never write or guess an id**. Builds named `NN-slug` before this keep their names.
 
 The one line that matters most is `next`. "Phase 2, in progress" tells a returning reader nothing.
@@ -229,7 +231,7 @@ the state file's open questions and name it in `blocked_on`.
 
 ## The dispatcher
 
-`~/.claude/skills/pipeline/scripts/pipeline` — bookkeeping only; it never writes content.
+`~/.claude/skills/europa/scripts/europa` — bookkeeping only; it never writes content.
 Full reference: [reference/dispatcher.md](reference/dispatcher.md).
 
 | Command | Use |
@@ -243,7 +245,7 @@ Full reference: [reference/dispatcher.md](reference/dispatcher.md).
 | `check` | Validate. Run before asking for sign-off |
 | `evidence <command…>` | Run a command under bash and quote it verbatim into the phase document |
 | `index` | Regenerate the development index, `VERSIONS.md` and navigation |
-| `abandon [build] [--dry-run] [--keep <path>]` | Stop a build for good: keep its documents, roll back its code. See `pipeline-abandon` |
+| `abandon [build] [--dry-run] [--keep <path>]` | Stop a build for good: keep its documents, roll back its code. See `europa-abandon` |
 | `candidates [--all]` | Quote what the last finished build left: open Won't-haves, issues, next steps |
 | `format [build] [--upgrade] [--dry-run]` | Bring documents to the current templates' layout; `--upgrade` moves a build to the current format |
 | `project [fact]` | Read a project fact — `stack`, `test`, `build`, `lint`, `delivery`, `deploy`, `publish`, `main`, `merge`, `commits` |
@@ -275,17 +277,17 @@ Those are yours to catch.
 - A requirement row holds its current text. An amendment adds "(amended YYYY-MM-DD)" and puts
   the old wording and the reason in the edit log.
 - Evidence quotes the lines that prove the claim. Filter inside the command —
-  `pipeline evidence "cmd | grep -n key"` — so the filter is quoted too and nothing is trimmed
+  `europa evidence "cmd | grep -n key"` — so the filter is quoted too and nothing is trimmed
   by hand.
 
 ## First run in a project
 
-A project pipeline has never seen needs setting up before its first build can be scoped: the
+A project europa has never seen needs setting up before its first build can be scoped: the
 repository, the brief, the gate, and the choice of how small the first build should be.
-**`pipeline-init` owns that**, and it is the one skill that runs before
-`pipeline-requirements`.
+**`europa-init` owns that**, and it is the one skill that runs before
+`europa-requirements`.
 
-For an existing project that simply lacks a brief, `pipeline-docs project` is enough: read whatever
+For an existing project that simply lacks a brief, `europa-docs project` is enough: read whatever
 documentation already exists — README, `docs/`, CONTRIBUTING — propose the brief from what you
 found, confirm each fact with the developer, and **link to existing documents rather than
 duplicating them**.

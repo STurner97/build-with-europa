@@ -1,14 +1,14 @@
 ---
-name: pipeline-docs
-description: Maintain a project's documentation for the pipeline workflow — the project brief that pipeline reads its facts from, a build's state file, binding decisions, and the generated development index. Use when starting work in a repository pipeline has not seen, when asked to write up or update project docs, when a test/build/deploy command changes, when a decision needs recording so future work honours it, or when a state file has drifted from reality. Takes a target: project, build, decision, or index.
+name: europa-docs
+description: Maintain a project's documentation for the europa workflow — the project brief that europa reads its facts from, a build's state file, binding decisions, and the generated development index. Use when starting work in a repository europa has not seen, when asked to write up or update project docs, when a test/build/deploy command changes, when a decision needs recording so future work honours it, or when a state file has drifted from reality. Takes a target: project, build, decision, or index.
 ---
 
-# pipeline-docs `<target>`
+# europa-docs `<target>`
 
-The project's documentation is where pipeline learns the project's facts, so keeping it true is not
+The project's documentation is where europa learns the project's facts, so keeping it true is not
 housekeeping — it is what makes the next build cheaper than this one.
 
-**Load the `pipeline` skill first if you have not.**
+**Load the `europa` skill first if you have not.**
 
 | Target | Use it when |
 |---|---|
@@ -17,7 +17,7 @@ housekeeping — it is what makes the next build cheaper than this one.
 | `decision` | Something was decided that must bind future work |
 | `index` | The development index or navigation looks stale |
 
-## `pipeline-docs project`
+## `europa-docs project`
 
 Creates or refreshes `docs/project.md` — the brief. This is the seam between a workflow that knows
 no projects and a project that knows no workflow.
@@ -31,7 +31,7 @@ established. Inference is guesswork in exactly the projects that are unusual.
 A project with none gets its first document. Never copy a paragraph that already exists somewhere
 the developer maintains.
 
-The fact table is read by `pipeline project <fact>`, so keep its row names and shape. Two
+The fact table is read by `europa project <fact>`, so keep its row names and shape. Two
 projects, to show the range — a command-line tool people install, and a web application a team
 deploys by hand:
 
@@ -86,7 +86,7 @@ deploy this?" is often no.
 Everything around the table is prose for people: what the project is, its ground rules, what must
 not be touched.
 
-## `pipeline-docs build`
+## `europa-docs build`
 
 Bring a state file back in line with reality. Read the build's documents and the code, then
 correct the front matter — `phase`, `status`, `signed_off`, `blocked_on` — and the body's *what
@@ -94,12 +94,12 @@ changed during the build* and *open questions*.
 
 Make `next` a real next action, in one sentence, naming who does what.
 
-Then `pipeline check`, and `pipeline index` to refresh navigation.
+Then `europa check`, and `europa index` to refresh navigation.
 
 Never improve a state file by deleting the awkward parts. An unresolved question recorded is worth
 more than a tidy document.
 
-## `pipeline-docs decision`
+## `europa-docs decision`
 
 Record a decision so later work honours it. It goes in the project's own documentation — not in a
 build document, which describes one build and will be read as history.
@@ -111,10 +111,10 @@ file that it was recorded and where.
 one, that build must say so openly and the developer must change the decision — not work around
 it quietly.
 
-## `pipeline-docs index`
+## `europa-docs index`
 
 ```
-~/.claude/skills/pipeline/scripts/pipeline index
+~/.claude/skills/europa/scripts/europa index
 ```
 
 Regenerates `docs/development/README.md` and every navigation header from the state files. Only

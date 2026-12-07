@@ -60,11 +60,11 @@ def run(args, out):
 
     out.say("created %s (size: %s)" % (_rel(root, path), "small" if small else "standard"))
     if _scaffold_brief(root):
-        out.say("created %s -- the project's facts go here, and pipeline reads them from here"
+        out.say("created %s -- the project's facts go here, and europa reads them from here"
                 % _rel(root, layout.brief_path(root)))
     cmd_index.run([], _quiet(out))
     if not small:
-        out.say("next: pipeline phase 1-requirements")
+        out.say("next: europa phase 1-requirements")
     out.say("gate: %s" % model.GATES["1-requirements"])
     return 0
 

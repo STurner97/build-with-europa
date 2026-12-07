@@ -1,11 +1,11 @@
 ---
-name: pipeline-abandon
-description: Abandon a pipeline build for good — mark it abandoned, keep every document as the record of what was tried and why it stopped, and roll back the code it changed with git. Use when the developer says to scrap, abandon, cancel, drop or kill a build, or to start over with a different build, at any phase before the build is complete. Not for a finished, tagged build (a new build undoes that), nor for going back a phase (pipeline phase --reopen).
+name: europa-abandon
+description: Abandon a europa build for good — mark it abandoned, keep every document as the record of what was tried and why it stopped, and roll back the code it changed with git. Use when the developer says to scrap, abandon, cancel, drop or kill a build, or to start over with a different build, at any phase before the build is complete. Not for a finished, tagged build (a new build undoes that), nor for going back a phase (europa phase --reopen).
 ---
 
 # Abandon — stop a build, keep its record
 
-**Load the `pipeline` skill first if you have not.**
+**Load the `europa` skill first if you have not.**
 
 Abandoning is the developer's decision, never yours. A build that is going badly is put to them
 with a recommendation; it is abandoned only when they say so.
@@ -32,7 +32,7 @@ rollback. Ask the developer to commit it — it stays recoverable in history —
 **2. Show the plan before anything changes.**
 
 ```
-~/.claude/skills/pipeline/scripts/pipeline abandon [build] --dry-run
+~/.claude/skills/europa/scripts/europa abandon [build] --dry-run
 ```
 
 It names the commit the build began after and lists every file changed since, as `keep` or
@@ -58,7 +58,7 @@ recommendation — and **ask for an explicit yes**. This removes working code fr
 **3. Abandon.**
 
 ```
-~/.claude/skills/pipeline/scripts/pipeline abandon [build] [--keep <path>]...
+~/.claude/skills/europa/scripts/europa abandon [build] [--keep <path>]...
 ```
 
 It stages the rollback, sets `status: abandoned` and `next`, and records
@@ -82,23 +82,23 @@ tried and need no correcting.
 **6. Check, then the developer commits, once.**
 
 ```
-~/.claude/skills/pipeline/scripts/pipeline check
+~/.claude/skills/europa/scripts/europa check
 ```
 
 Then the developer commits the rollback, the state file and the record together, so the
-abandonment is one commit anyone can read or revert. Run `pipeline suggest --all` for the file list
+abandonment is one commit anyone can read or revert. Run `europa suggest --all` for the file list
 and give the developer the one commit, using the repo's message style with this as the subject's
 words: `build <id> abandoned, code back to <short before>`. Do not run it.
 
 **7. Tell the developer** what was rolled back, what was kept, the `rolled_back` range and how
-to recover a file from it, and that the next build is started with `pipeline new` (which allocates
+to recover a file from it, and that the next build is started with `europa new` (which allocates
 a new id; an abandoned build keeps its own). If they want to restart the same idea
 differently, that is a new build, which can link to this one's documents.
 
 ## What abandoning is not
 
-- **Not going back a phase.** A defect found in review that needs development again is
-  `pipeline phase 3-development --reopen`. The build carries on.
+- **Not going back a phase.** A defect found in review that needs coding again is
+  `europa phase 3-code --reopen`. The build carries on.
 - **Not undoing a finished build.** A complete build is tagged, and may be published; `abandon`
   refuses it. Undoing it is new work — a build of its own, with its own requirements.
 - **Not deleting.** If the developer wants the build gone without a trace, that is a different

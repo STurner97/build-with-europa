@@ -1,7 +1,7 @@
-# Build __ID__ — Phase 3: Development
+# Build __ID__ — Phase 3: Code
 
-<!-- pipeline:nav -->
-<!-- /pipeline:nav -->
+<!-- europa:nav -->
+<!-- /europa:nav -->
 
 <!-- This document describes the build AS IT IS NOW. Rewrite sections when they change; do not
      append corrections below them. History goes in one place: the edit log at the end. -->

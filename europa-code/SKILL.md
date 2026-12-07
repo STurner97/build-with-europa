@@ -1,21 +1,38 @@
 ---
-name: pipeline-develop
-description: Phase 3 of the pipeline workflow — build the design in cycles of tests, implementation and acceptance testing with the developer, until the developer accepts the build. Use once a design is signed off, when a build's state file reads phase 3-development, or when asked to implement, build, code up, demo, test, walk through or get feedback on the work. Writes tests first, builds feature by feature, runs acceptance checks with the agent driving and the developer judging, and triages every piece of feedback into "do now" or "defer with a destination". Replaces the former pipeline-implement and pipeline-test.
+name: europa-code
+description: Phase 3 of the europa workflow — code the design in three steps the agent moves between at will, write (the tests, then the code to the design), verify (run the tests and fix what fails) and accept (the developer checks the working output and gives feedback), until the developer accepts the build. Use once a design is signed off, when a build's state file reads phase 3-code (3-development in builds from before the rename), or when asked to implement, build, code up, demo, test, walk through or get feedback on the work. Triages every piece of feedback into "do now", "defer with a destination" or "change a requirement".
 model: sonnet
 ---
 
-# Phase 3 — Development
+# Phase 3 — Code
 
-**Load the `pipeline` skill first if you have not.** The design must be signed off.
+**Load the `europa` skill first if you have not.** The design must be signed off.
 
-Development is a cycle, not a sequence. Unit tests prove the code does what you meant; only the
+Code has three steps:
+
+| Step | What happens | Who |
+|---|---|---|
+| **write** | Write the tests the code must pass, then the code to the design | The agent |
+| **verify** | Run the tests and fix any issues | The agent |
+| **accept** | The developer checks the working output and gives feedback | The developer judges; the agent drives |
+
+The steps are not a sequence and have no sign-off between them. Move to any step at any time:
+feedback in accept sends you back to write, a fix in verify can show that a test was wrong, and a
+feature that passes verify goes to accept. Unit tests prove the code does what you meant; only the
 developer running the thing proves it does what they meant, and the second kind of finding keeps
-changing the first. So the phase loops until the developer signs off **the accepted commit**: the
-code they have accepted, requirement by requirement. (Not a "beta": alpha, beta and full are stages
+changing the first. The phase has one sign-off, at the end, on **the accepted commit**: the code the
+developer has accepted, requirement by requirement. (Not a "beta": alpha, beta and full are stages
 of a released version, which can span several builds. Releasing is out of scope here.)
 
-A fresh session reads the state file, `2-design.md`'s feature plan and the parts of it the next
-feature touches, and `3-development.md` if development has begun.
+**Record the step.** The state file's `step:` line says which step the work is in: `write`,
+`verify` or `accept`. `europa phase 3-code` sets it to `write`. When you move to another step,
+edit the line. It is a note for a resumed session, not a gate: nothing checks it, and the
+developer can move the work to any step by saying so.
+
+A fresh session reads the state file (`step:` included), `2-design.md`'s feature plan and the parts
+of it the next feature touches, and the phase document if coding has begun: `3-code.md`, or
+`3-development.md` in a build from before the rename. A build keeps the name it was written under;
+never rename its documents.
 
 ## Who does what
 
@@ -32,12 +49,12 @@ Never hand the developer a script to run and paste back. Run it yourself and tel
 moment you need them: "submit the order form twice and tell me what the banner says", or
 "press Next four times and tell me which screen you're on".
 
-## Before the first cycle
+## Before the first feature
 
-**The stack.** Read `pipeline project stack`. If the brief records it, that is the answer and it is
+**The stack.** Read `europa project stack`. If the brief records it, that is the answer and it is
 binding; say so in one line and move on. Ask "new stack or existing?" only when the brief does not
 know. On a new stack, agree it with the developer, install a boilerplate with its test tooling,
-and record both in the development document and `docs/project.md`. On an existing stack, never
+and record both in the phase document and `docs/project.md`. On an existing stack, never
 scaffold over it; if it has no test tooling, stand up test tooling only.
 
 `docs/project.md` must record a working `test` command from now on — `check` fails without it.
@@ -51,19 +68,30 @@ developer nothing to accept until everything exists, and the integration bugs ar
 the project keeps its version (`docs/development/VERSIONS.md` says where) in the first feature,
 so every acceptance runs the number that will ship. `none` means there is nothing to stamp.
 
-## The cycle, per feature
+## Write — the tests, then the code
 
-**1. Tests first.** Write the failing tests the feature must pass. Where code touches a system you
-do not control, honour the design's seam: the adapter stays thin and gets a manual check instead.
+Take the next feature from the plan, or the change that feedback asked for. First write the
+failing tests it must pass, then the code to the design. Where code touches a system you do not
+control, honour the design's seam: the adapter stays thin and gets a manual check instead.
 
-**2. Implement and run the tests.** The project's own command, never one you invent:
+Code to the design. Where the code has to depart from it, say so, and record where and why in the
+phase document's **How it works**. A departure that changes what the developer approved is a
+question for them, not a decision for you.
+
+## Verify — run the tests and fix any issues
+
+Run the project's own test command, never one you invent:
 
 ```
-~/.claude/skills/pipeline/scripts/pipeline project test
+~/.claude/skills/europa/scripts/europa project test
 ```
 
 When a test fails, decide which is wrong before touching either. A wrong expectation is fixed in
-the test, and the development document says so; a wrong behaviour is fixed in the code.
+the test, and the phase document says so; a wrong behaviour is fixed in the code. Fix and run
+again until the tests pass. A failure that shows the design or the feature plan is wrong goes back
+to write, or to the developer if it changes what they approved.
+
+## Accept — the developer checks the working output
 
 **Protect the developer's data.** Acceptance runs on a real system — the developer's own, or a
 test environment teammates share — so a command that deletes or overwrites — a limit that
@@ -72,16 +100,17 @@ a backup you have taken and named. Say which before you run it. On a shared envi
 people's data is never throwaway. A test that destroys the data it was meant to protect has cost
 more than the bug.
 
-**3. Acceptance with the developer.** Run the feature for real. You drive: build it, start it, issue
-every command, read every result. The developer does the human parts and tells you what they see.
-Record each requirement the feature covers in the acceptance table with how it was demonstrated and
-a real verdict — `Pass`, `Pass with a limit`, `Failed` — never "should pass". Record manual checks
-the same way. A check that could not be exercised is recorded as exactly that; the developer
-decides whether it is acceptable.
+Run the feature for real. You drive: build it, start it, issue every command, read every result.
+The developer does the human parts, checks the output and tells you what they see. Record each
+requirement the feature covers in the acceptance table with how it was demonstrated and a real
+verdict — `Pass`, `Pass with a limit`, `Failed` — never "should pass". Record manual checks the
+same way. A check that could not be exercised is recorded as exactly that; the developer decides
+whether it is acceptable.
 
-**4. Triage every piece of feedback.** Into the feedback table, one of three ways:
+**Triage every piece of feedback.** Into the feedback table, one of three ways:
 
-- **Do it now** — a defect, or a change inside the agreed scope. Fix it test-first, back to step 1.
+- **Do it now** — a defect, or a change inside the agreed scope. Back to write: test first, then
+  the fix.
 - **Defer it** — a new idea. It goes into the Won't-have list with a destination (`W<n>`, "a
   future build"). It is not built because it was small and you were already in the file.
 - **Change a requirement** — the agreed scope was wrong. Amend the row in `1-requirements.md` in
@@ -92,14 +121,15 @@ decides whether it is acceptable.
 Ask, with a recommendation; the developer chooses. If the answer is not available yet, record an
 `O<n>` and carry on with everything that does not depend on it.
 
-**5. Hand over and repeat.** The agent does not commit. At each green step, run `pipeline suggest`
-and give the developer its commits with `<what changed>` filled in, then carry on to the next
-feature, or the same one if acceptance failed. Check its "check before committing" list: run-time
-output belongs in `.gitignore`, not in a commit.
+## Commits
+
+The agent does not commit. When the tests pass, run `europa suggest` and give the developer its
+commits with `<what changed>` filled in, then carry on. Check its "check before committing" list:
+run-time output belongs in `.gitignore`, not in a commit.
 
 ## Keep the documents true, not long
 
-Fill in `3-development.md` as you go. It describes the build **as it is now**: when a section
+Fill in the phase document as you go. It describes the build **as it is now**: when a section
 changes, rewrite it. Corrections stacked under the thing they correct, struck-through rows and
 renumbered issue lists turn a document into a log nobody can read. History belongs in one place,
 the dated **Edit log** at the end, and in the state file's *what changed during the build*.
@@ -128,10 +158,10 @@ larger than the work, something is not ignored.
 The developer makes the commits; by the gate there should be nothing left to commit. Then:
 
 ```
-~/.claude/skills/pipeline/scripts/pipeline check
+~/.claude/skills/europa/scripts/europa check
 ```
 
 Set `status: awaiting-signoff`, show the developer the test run and the acceptance table, name the
 decisions they might disagree with and anything recorded as not exercised, and stop. When they sign
-off, `pipeline signoff` records the commit as `accepted:` in the state file. It refuses on a dirty
+off, `europa signoff` records the commit as `accepted:` in the state file. It refuses on a dirty
 tree, because code nobody can check out again was not really accepted.

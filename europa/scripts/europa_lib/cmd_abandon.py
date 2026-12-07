@@ -81,6 +81,7 @@ def run(args, out):
     fm["rolled_back"] = "%s..%s" % (base, head)
     state.touch(fm)
     state.write(path, fm, body)
+    cmd_index.refresh_navs(root, build, fm, body)  # the last time: index skips abandoned builds
     cmd_index.run([], cmd_new._quiet(out))
 
     out.say("abandoned %s; rolled back %d file%s, kept %d"

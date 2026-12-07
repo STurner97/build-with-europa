@@ -1,19 +1,19 @@
 ---
-name: pipeline-requirements
-description: Phase 1 of the pipeline workflow — turn an idea into an agreed, bounded scope. Use when a developer describes something they want built and the scope is not yet written down: "I want to build", "I have an idea", "can we add", "it should be able to", or when a build's state file reads phase 1-requirements. Produces a numbered MoSCoW requirement list, the problem context behind it, an explicit Won't-have list, and the research topics the design phase needs. Use before any design or code.
+name: europa-requirements
+description: Phase 1 of the europa workflow — turn an idea into an agreed, bounded scope. Use when a developer describes something they want built and the scope is not yet written down: "I want to build", "I have an idea", "can we add", "it should be able to", or when a build's state file reads phase 1-requirements. Produces a numbered MoSCoW requirement list, the problem context behind it, an explicit Won't-have list, and the research topics the design phase needs. Use before any design or code.
 model: opus
 ---
 
 # Phase 1 — Requirements
 
-**Load the `pipeline` skill first if you have not.** Then:
+**Load the `europa` skill first if you have not.** Then:
 
 ```
-~/.claude/skills/pipeline/scripts/pipeline status
+~/.claude/skills/europa/scripts/europa status
 ```
 
 If no build exists for this idea, ask the developer whether it is `small` or `standard` (see the
-size gate), then `pipeline new <slug> --title "…"` and `pipeline phase 1-requirements`.
+size gate), then `europa new <slug> --title "…"` and `europa phase 1-requirements`.
 
 A fresh session reads the state file, then `docs/project.md`, then whatever the candidates below
 point at. Nothing else from earlier builds unless a candidate needs it.
@@ -21,7 +21,7 @@ point at. Nothing else from earlier builds unless a candidate needs it.
 ## Start from the candidates
 
 ```
-~/.claude/skills/pipeline/scripts/pipeline candidates
+~/.claude/skills/europa/scripts/europa candidates
 ```
 
 This quotes what the last finished build left behind: the Won't-have rows still waiting for a
@@ -91,14 +91,14 @@ them.
 **6. Research for the design phase.** What should be investigated, and what each investigation
 would settle. Be specific: "whether the payment provider can refund part of an order" beats
 "refunds", and "whether the autosave interval can be changed while the app runs" beats
-"saving". This list is the input to `pipeline-design`.
+"saving". This list is the input to `europa-design`.
 
 ## Resisting scope creep here
 
 Every idea that arrives mid-conversation goes somewhere explicit: into the MoSCoW list with a
 priority, or into Won't-have with a destination. Nothing goes into a mental note.
 
-The same holds after this phase. A requirement added or changed during development or review
+The same holds after this phase. A requirement added or changed during code or review
 goes in as `proposed`, and the phase cannot be signed off until the developer agrees it.
 
 If the developer keeps adding Musts, say plainly what that does to the build and offer the split.
@@ -107,10 +107,10 @@ A requirements list where everything is a Must is a list that has not been prior
 ## The gate
 
 ```
-~/.claude/skills/pipeline/scripts/pipeline check
+~/.claude/skills/europa/scripts/europa check
 ```
 
-Fix what it reports, run `pipeline suggest` and give the developer the commit for the documents
+Fix what it reports, run `europa suggest` and give the developer the commit for the documents
 (with `<what changed>` filled in), then set `status: awaiting-signoff`, put the MoSCoW list in front of the
 developer — **including the Won't-have list, read aloud, because that is the part people skip** —
 and ask them to agree it.
@@ -118,5 +118,5 @@ and ask them to agree it.
 **Do not begin design until they have.** When they do:
 
 ```
-~/.claude/skills/pipeline/scripts/pipeline signoff
+~/.claude/skills/europa/scripts/europa signoff
 ```

@@ -27,7 +27,7 @@ def run(args, out):
 
     target = path if fm.get("size") == "small" else layout.phase_path(root, build, fm["phase"])
     if not os.path.exists(target):
-        out.fail("no document for %s yet; run: pipeline phase %s" % (fm["phase"], fm["phase"]))
+        out.fail("no document for %s yet; run: europa phase %s" % (fm["phase"], fm["phase"]))
         return 1
 
     command = " ".join(args)

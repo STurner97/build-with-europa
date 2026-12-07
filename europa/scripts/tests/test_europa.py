@@ -13,7 +13,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
-from pipeline_lib import build_id, cli, layout, state  # noqa: E402
+from europa_lib import build_id, cli, layout, state  # noqa: E402
 
 # Base.setUp makes the user "t" on branch main, so the first build of the day is T<YYMMDD>.main.01
 TODAY = datetime.date.today().strftime("%y%m%d")
@@ -22,7 +22,7 @@ ID2 = "T%s.main.02" % TODAY
 BUILD = ID + ".thing"
 REQS = "docs/development/%s/1-requirements.md" % BUILD
 DESIGN = "docs/development/%s/2-design.md" % BUILD
-DEV = "docs/development/%s/3-development.md" % BUILD
+DEV = "docs/development/%s/3-code.md" % BUILD
 REVIEW = "docs/development/%s/4-review.md" % BUILD
 PUBLISH = "docs/development/%s/5-publish.md" % BUILD
 STATE = "docs/development/%s/0-build.md" % BUILD
@@ -109,7 +109,7 @@ class Base(unittest.TestCase):
 
     def through_development(self):
         self.through_design()
-        self.run_cmd("phase", "3-development")
+        self.run_cmd("phase", "3-code")
         self.accept()
         self.log(DEV)
         self.commit()
@@ -117,7 +117,7 @@ class Base(unittest.TestCase):
 
     def review(self, acceptance=True, next_steps=True, verdict="Pass", met="Pass", owed="—"):
         self.run_cmd("phase", "4-review")
-        header = ("| # | Requirement | At development | Now | Owed to publish |\n"
+        header = ("| # | Requirement | After code | Now | Owed to publish |\n"
                   "|---|---|---|---|---|")
         if met is not None:
             self.patch(REVIEW, header, header + "\n| M1 | Do the thing | Pass | %s | %s |"
@@ -173,7 +173,7 @@ class TestNew(Base):
         self.assertTrue(os.path.exists("docs/development/README.md"))
 
     def test_records_the_current_format(self):
-        from pipeline_lib import model
+        from europa_lib import model
         self.run_cmd("new", "thing")
         fm, _ = state.read(STATE)
         self.assertEqual(fm["format"], str(model.FORMAT))
@@ -194,15 +194,15 @@ class TestPhase(Base):
 
     def test_refuses_to_skip_a_phase(self):
         self.through_requirements()
-        code, text = self.run_cmd("phase", "3-development")
+        code, text = self.run_cmd("phase", "3-code")
         self.assertEqual(code, 1)
         self.assertIn("2-design", text)
 
     def test_force_records_the_shortcut(self):
         self.through_requirements()
-        self.run_cmd("phase", "3-development", "--force")
+        self.run_cmd("phase", "3-code", "--force")
         fm, _ = state.read(STATE)
-        self.assertIn("3-development", fm["forced"])
+        self.assertIn("3-code", fm["forced"])
 
     def test_refuses_while_blocked(self):
         self.start()
@@ -221,33 +221,33 @@ class TestPhase(Base):
             self.assertIn("out of scope", text)
 
     def test_beta_is_a_version_stage_not_a_state_key(self):
-        from pipeline_lib import model
+        from europa_lib import model
         self.assertNotIn("beta", model.OPTIONAL_KEYS)
         self.assertIn("accepted", model.OPTIONAL_KEYS)
 
     def test_going_back_needs_reopen(self):
         self.through_development()
         self.run_cmd("phase", "4-review")
-        code, text = self.run_cmd("phase", "3-development")
+        code, text = self.run_cmd("phase", "3-code")
         self.assertEqual(code, 1)
         self.assertIn("--reopen", text)
 
     def test_reopen_unsigns_that_phase_and_later_and_clears_accepted(self):
         self.through_development()
         self.run_cmd("phase", "4-review")
-        code, text = self.run_cmd("phase", "3-development", "--reopen")
+        code, text = self.run_cmd("phase", "3-code", "--reopen")
         self.assertEqual(code, 0, text)
         fm, _ = state.read(STATE)
-        self.assertEqual(fm["phase"], "3-development")
+        self.assertEqual(fm["phase"], "3-code")
         self.assertEqual(fm["signed_off"], ["1-requirements", "2-design"])
         self.assertNotIn("accepted", fm)
-        self.assertIn("3-development", fm["reopened"])
+        self.assertIn("3-code", fm["reopened"])
 
     def test_reaccepting_after_reopen_records_the_new_commit(self):
         self.through_development()
         first = self.head()
         self.run_cmd("phase", "4-review")
-        self.run_cmd("phase", "3-development", "--reopen")
+        self.run_cmd("phase", "3-code", "--reopen")
         self.write("fix.txt", "a fix")
         self.commit()
         code, text = self.run_cmd("signoff")
@@ -258,7 +258,7 @@ class TestPhase(Base):
 
     def test_retired_phase_name_points_at_its_replacement(self):
         self.through_design()
-        for old, new in (("3-implementation", "3-development"), ("4-testing", "3-development"),
+        for old, new in (("3-implementation", "3-code"), ("4-testing", "3-code"),
                          ("5-review", "4-review")):
             code, text = self.run_cmd("phase", old)
             self.assertEqual(code, 1, old)
@@ -273,19 +273,35 @@ class TestPhase(Base):
         self.through_requirements()
         for _ in range(3):
             self.run_cmd("index")
-        self.assertEqual(self.read(REQS).count("<!-- pipeline:nav -->"), 1)
+        self.assertEqual(self.read(REQS).count("<!-- europa:nav -->"), 1)
 
     def test_legacy_fences_are_renamed_not_duplicated(self):
         self.through_requirements()
-        self.patch(REQS, "pipeline:nav", "gravity:nav")
-        self.patch("docs/development/README.md", "pipeline:index", "gravity:index")
+        self.patch(REQS, "europa:nav", "gravity:nav")
+        self.patch("docs/development/README.md", "europa:index", "gravity:index")
         self.run_cmd("index")
         text = self.read(REQS)
-        self.assertEqual(text.count("<!-- pipeline:nav -->"), 1)
+        self.assertEqual(text.count("<!-- europa:nav -->"), 1)
         self.assertNotIn("gravity:", text)
         index = self.read("docs/development/README.md")
-        self.assertEqual(index.count("<!-- pipeline:index -->"), 1)
+        self.assertEqual(index.count("<!-- europa:index -->"), 1)
         self.assertNotIn("gravity:", index)
+
+    def test_pipeline_fences_are_kept_as_written(self):
+        # documents from before the rename to europa keep their fences: index updates the
+        # region but never renames the markers, and never adds a second region
+        self.through_requirements()
+        self.patch(REQS, "europa:nav", "pipeline:nav")
+        self.patch("docs/development/README.md", "europa:index", "pipeline:index")
+        for _ in range(2):
+            self.run_cmd("index")
+        text = self.read(REQS)
+        self.assertEqual(text.count("<!-- pipeline:nav -->"), 1)
+        self.assertEqual(text.count("<!-- /pipeline:nav -->"), 1)
+        self.assertNotIn("europa:", text)
+        index = self.read("docs/development/README.md")
+        self.assertEqual(index.count("<!-- pipeline:index -->"), 1)
+        self.assertNotIn("europa:", index)
 
 
 class TestCheck(Base):
@@ -453,7 +469,7 @@ class TestCheck(Base):
     def test_c14_demands_a_test_command_once_building(self):
         self.through_design()
         self.patch("docs/project.md", "| test | python3 |", "| test | — |")
-        self.run_cmd("phase", "3-development")
+        self.run_cmd("phase", "3-code")
         self.assertIn("no test command", self._codes())
 
     def test_c15_broken_link(self):
@@ -521,7 +537,7 @@ class TestAccepted(Base):
         fm, body = state.read(STATE)
         fm["accepted"] = "0" * 40
         state.write(STATE, fm, body)
-        from pipeline_lib import cmd_check, layout
+        from europa_lib import cmd_check, layout
         problems = cmd_check.bookkeeping_only(cmd_check.validate(layout.repo_root(), BUILD))
         self.assertIn("C18", [c for c, _ in problems])
 
@@ -563,19 +579,19 @@ class TestSignoff(Base):
 
     def test_development_signoff_refuses_a_dirty_tree_and_records_nothing(self):
         self.through_design()
-        self.run_cmd("phase", "3-development")
+        self.run_cmd("phase", "3-code")
         self.accept()
         self.log(DEV)
         before = self.read(STATE)
         code, text = self.run_cmd("signoff")
         self.assertEqual(code, 1)
         self.assertIn("not clean", text)
-        self.assertIn("git add --", text)  # the refusal carries `pipeline suggest`'s output
+        self.assertIn("git add --", text)  # the refusal carries `europa suggest`'s output
         self.assertEqual(before, self.read(STATE), "a refused signoff must change nothing")
 
     def test_development_signoff_records_the_accepted_commit(self):
         self.through_design()
-        self.run_cmd("phase", "3-development")
+        self.run_cmd("phase", "3-code")
         self.accept()
         self.log(DEV)
         self.commit()
@@ -588,7 +604,7 @@ class TestSignoff(Base):
 
     def test_development_signoff_needs_every_must_accepted(self):
         self.through_design()
-        self.run_cmd("phase", "3-development")
+        self.run_cmd("phase", "3-code")
         self.commit()
         code, text = self.run_cmd("signoff")
         self.assertEqual(code, 1)
@@ -596,7 +612,7 @@ class TestSignoff(Base):
 
     def test_a_pending_verdict_is_not_acceptance(self):
         self.through_design()
-        self.run_cmd("phase", "3-development")
+        self.run_cmd("phase", "3-code")
         self.accept(verdict="Not yet run")
         self.commit()
         code, text = self.run_cmd("signoff")
@@ -632,7 +648,7 @@ class TestEditLog(Base):
         self.assertIn("C19", text)
 
     def test_every_template_has_an_edit_log(self):
-        from pipeline_lib import docs, model
+        from europa_lib import docs, model
         for phase in model.PHASES:
             self.assertIn("## Edit log", docs.template("%s.md" % phase, {}), phase)
 
@@ -868,7 +884,7 @@ class TestFormat(Base):
         self.assertIn("renamed ### Slice plan -> Feature plan", text)
         self.assertEqual(design.count("### Feature plan"), 1)
         self.assertNotIn("Slice plan", design)
-        self.assertIn("### Version\n\n_Not recorded: added by pipeline format._", design)
+        self.assertIn("### Version\n\n_Not recorded: added by europa format._", design)
         self.assertIn("We keep it in one file.", design)
         self.assertIn("### Retired heading", design, "an unknown section is kept")
         self.assertLess(design.index("### What this build retires"), design.index("### Version"))
@@ -912,11 +928,11 @@ class TestFormat(Base):
         self.assertEqual(before, self.read(DESIGN))
 
     def test_upgrade_moves_the_build_to_the_current_format(self):
-        from pipeline_lib import model
+        from europa_lib import model
         self.old_build()
         self.run_cmd("format")
         self.assertNotIn("format", state.read(STATE)[0])
-        self.assertIn("pipeline format " + BUILD + " --upgrade", self.run_cmd("status")[1])
+        self.assertIn("europa format " + BUILD + " --upgrade", self.run_cmd("status")[1])
         self.run_cmd("format", "--upgrade")
         self.assertEqual(state.read(STATE)[0]["format"], str(model.FORMAT))
         self.assertNotIn("older format", self.run_cmd("status")[1])
@@ -938,7 +954,7 @@ class TestModels(Base):
 
     def test_phase_names_its_recommended_model(self):
         self.through_design()
-        code, text = self.run_cmd("phase", "3-development")
+        code, text = self.run_cmd("phase", "3-code")
         self.assertEqual(code, 0, text)
         self.assertIn("model: sonnet", text)
 
@@ -1014,7 +1030,7 @@ class TestGateSeverity(Base):
     def test_unfinished_phase_has_no_bookkeeping_problems(self):
         self.start()
         self.run_cmd("phase", "1-requirements")
-        from pipeline_lib import cmd_check, layout
+        from europa_lib import cmd_check, layout
         problems = cmd_check.validate(layout.repo_root(), BUILD)
         self.assertTrue(problems, "an unfilled requirements document should fail check")
         self.assertEqual(cmd_check.bookkeeping_only(problems), [],
@@ -1023,7 +1039,7 @@ class TestGateSeverity(Base):
     def test_real_drift_is_always_blocking(self):
         self.start()
         self.patch(STATE, "build: " + BUILD, "build: 09-wrong")
-        from pipeline_lib import cmd_check, layout
+        from europa_lib import cmd_check, layout
         problems = cmd_check.bookkeeping_only(cmd_check.validate(layout.repo_root(), BUILD))
         self.assertIn("C2", [c for c, _ in problems])
 
@@ -1205,9 +1221,16 @@ class TestBuildId(Base):
     def test_initials_come_from_the_name_unless_overridden(self):
         subprocess.run(["git", "config", "user.name", "Scott Turner"], check=True)
         self.assertEqual(build_id.initials(".")[0], "ST")
-        subprocess.run(["git", "config", "pipeline.initials", "stu"], check=True)
+        subprocess.run(["git", "config", "europa.initials", "stu"], check=True)
         self.run_cmd("new", "thing")
         self.assertEqual(layout.builds(layout.repo_root()), ["STU%s.main.01.thing" % TODAY])
+
+    def test_initials_still_read_from_the_old_pipeline_setting(self):
+        subprocess.run(["git", "config", "user.name", "Scott Turner"], check=True)
+        subprocess.run(["git", "config", "pipeline.initials", "stu"], check=True)
+        self.assertEqual(build_id.initials("."), ("STU", "git config pipeline.initials"))
+        subprocess.run(["git", "config", "europa.initials", "sct"], check=True)
+        self.assertEqual(build_id.initials(".")[0], "SCT")
 
     def test_the_branch_is_part_of_the_id(self):
         subprocess.run(["git", "checkout", "-q", "-b", "feature/Login_Page"], check=True)
@@ -1332,7 +1355,7 @@ class TestTeam(Base):
         subprocess.run(["git", "config", "user.name", name], check=True)
 
     def test_the_gate_leaves_a_teammates_build_to_them(self):
-        from pipeline_lib import cmd_check
+        from europa_lib import cmd_check
         self.start()
         self.run_cmd("phase", "1-requirements")
         self.as_user("Lewis Jones")
@@ -1344,7 +1367,7 @@ class TestTeam(Base):
         self.assertIn(theirs, [b for b, _, _ in cmd_check.gate(root, "Lewis Jones")])
 
     def test_the_gate_ignores_a_tool_missing_from_this_machine(self):
-        from pipeline_lib import cmd_check
+        from europa_lib import cmd_check
         self.start()
         self.run_cmd("phase", "1-requirements")
         self.patch("docs/project.md", "| test | python3 |", "| test | ./no-such-runner |")
@@ -1362,12 +1385,12 @@ class TestTeam(Base):
 
     def test_a_reopened_phase_keeps_one_signer(self):
         self.through_development()
-        self.run_cmd("phase", "3-development", "--reopen")
+        self.run_cmd("phase", "3-code", "--reopen")
         self.commit()
         self.run_cmd("signoff")
         signers = [e for e in state.read(STATE)[0]["signed_off_by"]
-                   if e.startswith("3-development=")]
-        self.assertEqual(signers, ["3-development=t"])
+                   if e.startswith("3-code=")]
+        self.assertEqual(signers, ["3-code=t"])
 
     def test_signoff_notes_a_signer_who_is_not_the_owner(self):
         self.start()
@@ -1416,7 +1439,7 @@ class TestSuggest(Base):
     """`suggest` reads git and prints a commit for the developer to run; it never makes one."""
 
     HISTORY = ["Jupiter - Metis - New message category", "Merge branch 'develop' into Dev-Lewis",
-               "Jupiter - StudentPortal - Update NEA Appeal form", "Add pipeline project doc",
+               "Jupiter - StudentPortal - Update NEA Appeal form", "Add europa project doc",
                "Jupiter - Student portal - update Appeals form", "Jupiter - Metis - BoT Patch"]
 
     def history(self, subjects=None):
@@ -1515,7 +1538,7 @@ class TestSuggest(Base):
         self.assertEqual(self.git_state(), before)
 
     def test_git_is_only_read(self):
-        from pipeline_lib import gitread
+        from europa_lib import gitread
         for verb in ("commit", "add", "push", "tag", "reset", "checkout", "stash", "merge"):
             with self.assertRaises(gitread.NotReadOnly):
                 gitread.read(".", verb)
@@ -1523,6 +1546,124 @@ class TestSuggest(Base):
                   encoding="utf-8") as fh:
             source = fh.read()
         self.assertNotIn("subprocess", source)  # every git call goes through the allow-list
+
+
+
+OLD_DEV = "docs/development/%s/3-development.md" % BUILD
+
+
+class TestCodePhase(Base):
+    """3-development became 3-code. Builds written under the old name keep it, untouched."""
+
+    def make_old(self):
+        """Turn this build into one written before the rename: old document name, old state names."""
+        if os.path.exists(DEV):
+            os.rename(DEV, OLD_DEV)
+        self.patch(STATE, "3-code", "3-development")
+        for path in (REQS, DESIGN, OLD_DEV, "docs/development/README.md"):
+            if os.path.exists(path):
+                self.patch(path, "3-code.md", "3-development.md")
+                self.patch(path, "Code →", "Development →")
+
+    def test_entering_code_starts_at_write(self):
+        self.through_design()
+        self.run_cmd("phase", "3-code")
+        self.assertIn("\nstep: write\n", self.read(STATE))
+        self.assertIn("3-code/write", self.run_cmd("status")[1])
+
+    def test_the_step_is_kept_while_in_code_and_dropped_after(self):
+        self.through_design()
+        self.run_cmd("phase", "3-code")
+        self.patch(STATE, "step: write", "step: verify")
+        self.run_cmd("phase", "3-code")
+        self.assertIn("\nstep: verify\n", self.read(STATE))
+        self.accept()
+        self.log(DEV)
+        self.commit()
+        self.run_cmd("signoff")
+        self.run_cmd("phase", "4-review")
+        self.assertNotIn("step:", self.read(STATE))
+
+    def test_reopening_code_starts_at_write_again(self):
+        self.through_development()
+        self.run_cmd("phase", "4-review")
+        self.run_cmd("phase", "3-code", "--reopen")
+        self.assertIn("\nstep: write\n", self.read(STATE))
+
+    def test_the_step_is_never_checked(self):
+        self.through_design()
+        self.run_cmd("phase", "3-code")
+        self.patch(STATE, "step: write", "step: anything")
+        self.accept()
+        self.log(DEV)
+        code, text = self.run_cmd("check")
+        self.assertEqual(code, 0, text)
+
+    def test_the_old_name_is_accepted_and_means_code(self):
+        self.through_design()
+        code, text = self.run_cmd("phase", "3-development")
+        self.assertEqual(code, 0, text)
+        self.assertTrue(os.path.exists(DEV))
+        self.assertFalse(os.path.exists(OLD_DEV))
+        self.assertIn("\nphase: 3-code\n", self.read(STATE))
+
+    def test_an_old_build_in_development_keeps_its_names_through_signoff(self):
+        self.through_design()
+        self.run_cmd("phase", "3-code")
+        self.make_old()
+        self.accept_in(OLD_DEV)
+        self.log(OLD_DEV)
+        self.commit()
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 0, text + self.run_cmd("check")[1])
+        front = self.read(STATE).split("---")[1]
+        self.assertIn("phase: 3-development", front)
+        self.assertIn("signed_off: 1-requirements, 2-design, 3-development", front)
+        self.assertNotIn("3-code", front)
+        self.assertFalse(os.path.exists(DEV))
+        self.assertIn(" 3-development/write ", self.run_cmd("status")[1])
+        self.assertIn("| 3-development |", self.read("docs/development/README.md"))
+
+    def test_an_old_build_moves_on_without_renaming_anything(self):
+        self.through_development()
+        self.make_old()
+        self.commit()
+        code, text = self.run_cmd("phase", "4-review")
+        self.assertEqual(code, 0, text)
+        before = self.read(OLD_DEV)
+        self.run_cmd("index")
+        self.assertEqual(self.read(OLD_DEV), before)
+        self.assertFalse(os.path.exists(DEV))
+        self.assertIn("signed_off: 1-requirements, 2-design, 3-development", self.read(STATE))
+        self.assertIn("[← Development](3-development.md)", self.read(REVIEW))
+        self.assertIn("3-development.md (signed off)", self.run_cmd("status", BUILD)[1])
+        index = self.read("docs/development/README.md")
+        self.assertIn("%s/3-development.md" % BUILD, index)
+        self.review()
+        code, text = self.run_cmd("check")
+        self.assertEqual(code, 0, text)
+
+    def test_an_abandoned_build_keeps_its_navigation(self):
+        self.through_requirements()
+        self.run_cmd("phase", "2-design")
+        self.commit()
+        code, text = self.run_cmd("abandon")
+        self.assertEqual(code, 0, text)
+        self.assertIn("· abandoned", self.read(DESIGN))
+        self.patch(DESIGN, "Code →", "Development →")  # as an abandoned build from before the rename
+        before = self.read(DESIGN)
+        self.run_cmd("index")
+        self.assertEqual(self.read(DESIGN), before)
+
+    def test_a_new_build_links_to_code(self):
+        self.through_development()
+        self.run_cmd("phase", "4-review")
+        self.assertIn("[← Code](3-code.md)", self.read(REVIEW))
+
+    def accept_in(self, path):
+        self.patch(path, "| # | Requirement | Demonstrated by | Verdict |\n|---|---|---|---|",
+                   "| # | Requirement | Demonstrated by | Verdict |\n|---|---|---|---|\n"
+                   "| M1 | Do the thing | `make demo` | Pass |")
 
 
 if __name__ == "__main__":

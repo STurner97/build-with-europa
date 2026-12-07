@@ -15,7 +15,7 @@ class LayoutError(Exception):
 
 
 def repo_root(start=None):
-    """The git work tree. Pipeline is repo-scoped because sign-off tags and check belong in CI."""
+    """The git work tree. Europa is repo-scoped because sign-off tags and check belong in CI."""
     start = os.path.abspath(start or os.getcwd())
     try:
         out = subprocess.run(
@@ -61,7 +61,22 @@ def state_path(root, build):
 
 
 def phase_path(root, build, phase):
-    return os.path.join(build_dir(root, build), "%s.md" % phase)
+    """A phase's document. A build written before a phase was renamed keeps its old document."""
+    path = os.path.join(build_dir(root, build), "%s.md" % phase)
+    if not os.path.exists(path):
+        from . import model
+        for old in model.renamed_from(phase):
+            legacy = os.path.join(build_dir(root, build), "%s.md" % old)
+            if os.path.exists(legacy):
+                return legacy
+    return path
+
+
+def phase_title(path):
+    """What navigation calls a phase document: its old title if it kept an old name."""
+    from . import model
+    name = os.path.basename(path)[:-len(".md")]
+    return model.RENAMED_TITLES.get(name) or model.PHASE_TITLES[model.canonical(name)]
 
 
 def builds(root):
@@ -82,7 +97,7 @@ def current_user(root):
 
 
 def has_builds(root):
-    """The hook's cheap test. No builds means pipeline is not in play here."""
+    """The hook's cheap test. No builds means europa is not in play here."""
     return bool(builds(root))
 
 
@@ -119,6 +134,6 @@ def current_build(root, start=None):
         done = builds(root)
         if done:
             raise LayoutError("every build is finished (%s); name one, or start one with: "
-                              "pipeline new <slug>" % ", ".join(done))
-        raise LayoutError("no builds yet; start one with: pipeline new <slug>")
+                              "europa new <slug>" % ", ".join(done))
+        raise LayoutError("no builds yet; start one with: europa new <slug>")
     raise LayoutError("several builds in progress (%s); name the one you mean" % ", ".join(live))

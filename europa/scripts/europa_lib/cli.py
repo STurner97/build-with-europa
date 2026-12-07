@@ -45,7 +45,7 @@ class Out:
         print(message, file=self.errstream)
 
     def usage(self, line):
-        self.fail("usage: pipeline %s" % line)
+        self.fail("usage: europa %s" % line)
 
 
 def main(argv, out=None):
@@ -74,7 +74,7 @@ def main(argv, out=None):
 
 
 def _help(out):
-    out.say("pipeline <subcommand> [args]")
+    out.say("europa <subcommand> [args]")
     out.say("")
     for name in COMMANDS:
         out.say("  %-10s %s" % (name, COMMANDS[name][1]))

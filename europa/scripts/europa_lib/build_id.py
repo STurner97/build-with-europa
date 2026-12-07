@@ -46,7 +46,7 @@ def parse(name):
 
 
 def parts(name):
-    """Every part of a build name, for `pipeline id --parse`."""
+    """Every part of a build name, for `europa id --parse`."""
     match = _composite(name)
     if match:
         return {"initials": match.group(1), "date": match.group(2), "branch": match.group(3),
@@ -70,17 +70,19 @@ def sort_key(name):
 
 
 def initials(root):
-    """(initials, where they came from). pipeline.initials wins, for two people who share them."""
-    chosen = _git_config(root, "pipeline.initials")
-    if chosen:
-        letters = _ascii_letters(chosen)
+    """(initials, where they came from). europa.initials wins, for two people who share them.
+
+    pipeline.initials is the same setting from before the rename, still honoured.
+    """
+    for key in ("europa.initials", "pipeline.initials"):
+        letters = _ascii_letters(_git_config(root, key) or "")
         if letters:
-            return letters, "git config pipeline.initials"
+            return letters, "git config %s" % key
     name = _git_config(root, "user.name")
     letters = "".join(_ascii_letters(word)[:1] for word in name.split())
     if not letters:
         raise IdError("no initials to name the build by: set git config user.name, or "
-                      "git config pipeline.initials")
+                      "git config europa.initials")
     return letters, "user.name %r" % name
 
 

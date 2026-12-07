@@ -1,6 +1,6 @@
 """id [--parse <build>] -- the id the next build would get, or the parts of an existing one.
 
-Ids are generated, never composed by hand: `pipeline new` allocates one, and this previews it.
+Ids are generated, never composed by hand: `europa new` allocates one, and this previews it.
 """
 
 from . import build_id, layout
@@ -33,9 +33,9 @@ def run(args, out):
         out.fail(str(exc))
         return 1
     out.say(new)
-    out.say("  initials  %s  (from %s; override: git config pipeline.initials)" % (who, who_from))
+    out.say("  initials  %s  (from %s; override: git config europa.initials)" % (who, who_from))
     out.say("  date      %s  (today)" % build_id.date_part())
     out.say("  branch    %s%s" % (where, "" if where == raw else "  (from %s)" % raw))
     out.say("  number    %s  (next for this initials, date and branch)" % new.rsplit(".", 1)[1])
-    out.say("nothing created; pipeline new <slug> allocates it")
+    out.say("nothing created; europa new <slug> allocates it")
     return 0

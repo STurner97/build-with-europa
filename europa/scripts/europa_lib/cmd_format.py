@@ -14,7 +14,7 @@ import re
 
 from . import docs, layout, model, state
 
-PLACEHOLDER = "_Not recorded: added by pipeline format._"
+PLACEHOLDER = "_Not recorded: added by europa format._"
 NUMBERING = re.compile(r"^\d+(\.\d+)*[a-z]?\.?\s+")
 
 

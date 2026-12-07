@@ -1,12 +1,12 @@
 # Build __ID__ — Phase 2: Design
 
-<!-- pipeline:nav -->
-<!-- /pipeline:nav -->
+<!-- europa:nav -->
+<!-- /europa:nav -->
 
 ## Part 1 — Research
 
 <!-- The topics requirements asked for, and their feasibility. Every claim about a system we do
-     not control quotes the command and output that prove it. Use: pipeline evidence <command> -->
+     not control quotes the command and output that prove it. Use: europa evidence <command> -->
 
 ## Part 2 — The design
 

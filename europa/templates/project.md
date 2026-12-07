@@ -4,7 +4,7 @@
 
 ## Facts
 
-<!-- Read by `pipeline project <fact>`. Keep the row names; a dash means the project has none.
+<!-- Read by `europa project <fact>`. Keep the row names; a dash means the project has none.
      A command step a person does by hand is written `manual: <who does what>`, e.g.
      `manual: the developer publishes to the live server` -- no machine can run it, so check does
      not look for it.
@@ -14,7 +14,7 @@
      publish: packages the distributable, or puts the build live.
      main: the branch that goes live, if the team has one. merge: merge, squash or rebase --
        how a build's branch reaches main. commits: the team's commit message convention, a
-       pattern or a link; a dash means pipeline's caveman format. -->
+       pattern or a link; a dash means europa's caveman format. -->
 
 | Fact | Value |
 |---|---|

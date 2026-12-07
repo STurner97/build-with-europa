@@ -9,7 +9,7 @@ def run(args, out):
     root = layout.repo_root()
     all_builds = layout.builds(root)
     if not all_builds:
-        out.say("no builds yet. start one with: pipeline new <slug>")
+        out.say("no builds yet. start one with: europa new <slug>")
         return 0
 
     wanted = [a for a in args if not a.startswith("-")]
@@ -25,7 +25,7 @@ def run(args, out):
             behind.append(build)
         rows.append((
             build,
-            fm.get("phase", "?"),
+            _phase(fm),
             fm.get("status", "?"),
             ", ".join(fm.get("blocked_on", [])) or "-",
             fm.get("next", ""),
@@ -39,8 +39,15 @@ def run(args, out):
         out.say("  ".join(c.ljust(widths[i]) for i, c in enumerate(row)).rstrip())
     for build in behind:
         out.say("note: %s is written to an older format than %s; to take on the current rules: "
-                "pipeline format %s --upgrade" % (build, model.FORMAT, build))
+                "europa format %s --upgrade" % (build, model.FORMAT, build))
     return 0
+
+
+def _phase(fm):
+    """The phase, with the step inside it when code records one: 3-code/verify."""
+    shown = state.phase_as_written(fm)
+    step = fm.get("step")
+    return "%s/%s" % (shown, step) if fm.get("phase") == model.ACCEPT_PHASE and step else shown
 
 
 def _detail(root, build, out):
@@ -60,7 +67,7 @@ def _detail(root, build, out):
         path = layout.phase_path(root, build, phase)
         mark = "x" if os.path.exists(path) else " "
         signed = " (signed off)" if phase in fm.get("signed_off", []) else ""
-        out.say("  [%s] %s.md%s" % (mark, phase, signed))
+        out.say("  [%s] %s%s" % (mark, os.path.basename(path), signed))
 
     questions = state.open_questions(body)
     if questions:

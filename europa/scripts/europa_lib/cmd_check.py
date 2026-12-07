@@ -317,7 +317,7 @@ def _design(root, build, fm):
     if not EVIDENCE.search(design):
         problems.append(("C10", "design holds no evidence block. Any claim about a system you do "
                                 "not control must quote the command and output that prove it -- "
-                                "use: pipeline evidence <command>"))
+                                "use: europa evidence <command>"))
     return problems
 
 
@@ -341,7 +341,7 @@ def _planned_version(root, fm):
 
 
 def _acceptance(root, build, fm):
-    """C17: in development, every Must carries a real acceptance verdict.
+    """C17: in code, every Must carries a real acceptance verdict.
 
     Acceptance is what the build is signed off against, so it is checked against the agreed list
     rather than against a general impression that the build works.
@@ -612,14 +612,14 @@ def _tag(root, build, fm):
 def _brief(root, fm=None):
     path = layout.brief_path(root)
     if not os.path.exists(path):
-        return [("C14", "no project brief at docs/project.md. pipeline cannot learn this "
-                        "project's commands -- run: pipeline-docs project")]
+        return [("C14", "no project brief at docs/project.md. europa cannot learn this "
+                        "project's commands -- run: europa-docs project")]
     problems = []
     facts = _facts(_read(path))
     phase = (fm or {}).get("phase", "")
     building = model.phase_index(phase) >= model.phase_index(model.ACCEPT_PHASE)
     if building and _blank(facts.get("test", "")):
-        problems.append(("C16", "development has started but the brief records no test "
+        problems.append(("C16", "coding has started but the brief records no test "
                                 "command. Testable code is the point; record how to run it"))
     for fact, allowed in (("delivery", DELIVERIES), ("merge", MERGES)):
         value = facts.get(fact, "").strip().lower()

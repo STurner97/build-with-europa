@@ -45,11 +45,66 @@ def parse(text):
             fm[key] = value
 
     body = "\n".join(lines[end + 1:])
-    return fm, body
+    return _read_renamed(fm), body
+
+
+# Front matter keys that hold phase names, so a renamed phase is translated in all of them.
+# signed_off_by holds phase=who pairs; only the phase part is a phase name.
+PHASE_KEYS = ["phase", "signed_off", "signed_off_by", "forced", "reopened"]
+# Where _read_renamed records the old names a state file used. Never written out.
+RENAMED_KEY = "_renamed"
+
+
+def _swap(value, names):
+    """value with its phase part swapped through names; a phase=who pair keeps its who."""
+    phase, sep, who = value.partition("=")
+    return names.get(phase, phase) + sep + who
+
+
+def _read_renamed(fm):
+    """Old phase names to current ones, remembering which, so render writes the old ones back."""
+    used = {}
+    for key in PHASE_KEYS:
+        values = fm.get(key)
+        if values is None:
+            continue
+        for value in values if isinstance(values, list) else [values]:
+            phase = value.partition("=")[0]
+            if phase in model.RENAMED:
+                used[model.RENAMED[phase]] = phase
+        if isinstance(values, list):
+            fm[key] = [_swap(v, model.RENAMED) for v in values]
+        else:
+            fm[key] = _swap(values, model.RENAMED)
+    if used:
+        fm[RENAMED_KEY] = used
+    return fm
+
+
+def phase_as_written(fm):
+    """The build's phase as its state file spells it, for display: an old build's old name."""
+    phase = fm.get("phase", "?")
+    return fm.get(RENAMED_KEY, {}).get(phase, phase)
+
+
+def _write_renamed(fm):
+    """A copy of fm with the old phase names put back, for a build written under them."""
+    used = fm.get(RENAMED_KEY)
+    out = {k: v for k, v in fm.items() if not k.startswith("_")}
+    if not used:
+        return out
+    for key in PHASE_KEYS:
+        values = out.get(key)
+        if isinstance(values, list):
+            out[key] = [_swap(v, used) for v in values]
+        elif values is not None:
+            out[key] = _swap(values, used)
+    return out
 
 
 def render(fm, body):
     """Front matter back to text, in a stable key order so diffs stay small."""
+    fm = _write_renamed(fm)
     order = model.REQUIRED_KEYS[:]
     for key in model.OPTIONAL_KEYS:
         if key in fm and key not in order:

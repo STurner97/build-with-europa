@@ -1,11 +1,11 @@
 # Build __ID__ — Phase 4: Review
 
-<!-- pipeline:nav -->
-<!-- /pipeline:nav -->
+<!-- europa:nav -->
+<!-- /europa:nav -->
 
 ## Deployment
 
-<!-- To a test or staging environment, with the project's own deploy step (pipeline project
+<!-- To a test or staging environment, with the project's own deploy step (europa project
      deploy), if it has one; a manual: step is the developer's, and the agent verifies it. What
      went where, and how to roll it back. Final acceptance runs here. Going live, or packaging a
      distributable, is phase 5's. -->
@@ -21,13 +21,13 @@
 ## Requirements met
 
 <!-- Every Must, Should and Could from 1-requirements.md, and whether the build as reviewed meets
-     it. At development: the verdict from 3-development.md's acceptance table ("Not built" for a
+     it. After code: the verdict from 3-code.md's acceptance table ("Not built" for a
      Should or Could left out). Now: the verdict after review's fixes, real only. Owed to publish:
      anything only the delivered build can prove -- following the install notes on a clean
      machine, or a check on the live site; publish's delivery test must carry a row for it. A
      dash when nothing is owed. check reads this table. -->
 
-| # | Requirement | At development | Now | Owed to publish |
+| # | Requirement | After code | Now | Owed to publish |
 |---|---|---|---|---|
 
 ## Existing documentation brought up to date
@@ -42,7 +42,7 @@
 ## Issues found in review
 
 <!-- Every defect the review turned up, documented whatever its fate. Size: small (fixed here, test
-     first, with the developer's yes), bigger (back to development with phase --reopen), or out of
+     first, with the developer's yes), bigger (back to code with phase --reopen), or out of
      scope (a new build, via the Won't-have list). The agent recommends; the developer decides. -->
 
 | Issue | Evidence | Size | Outcome |

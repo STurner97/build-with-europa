@@ -1,18 +1,18 @@
 ---
-name: pipeline-publish
-description: Phase 5 of the pipeline workflow — deliver the reviewed build to its users, the way the project's brief says it delivers — a versioned alpha, beta or full distributable people install, or a deployment that goes live. Use once review is signed off, when a build's state file reads phase 5-publish, or when asked to package, publish, cut a version, make a distributable, go live, deploy to production or push live. Uses the project's own publish step (run by the agent, or done by hand by the developer when the brief says manual), records the version, writes release notes, and proves the delivered build with an install test or a live check. Completes the build and tags it.
+name: europa-publish
+description: Phase 5 of the europa workflow — deliver the reviewed build to its users, the way the project's brief says it delivers — a versioned alpha, beta or full distributable people install, or a deployment that goes live. Use once review is signed off, when a build's state file reads phase 5-publish, or when asked to package, publish, cut a version, make a distributable, go live, deploy to production or push live. Uses the project's own publish step (run by the agent, or done by hand by the developer when the brief says manual), records the version, writes release notes, and proves the delivered build with an install test or a live check. Completes the build and tags it.
 model: sonnet
 ---
 
 # Phase 5 — Publish
 
-**Load the `pipeline` skill first if you have not.** Review must be signed off.
+**Load the `europa` skill first if you have not.** Review must be signed off.
 
 Publishing is how the build reaches its users. What that means is a project fact, not a skill
 fact:
 
 ```
-~/.claude/skills/pipeline/scripts/pipeline project delivery
+~/.claude/skills/europa/scripts/europa project delivery
 ```
 
 | `delivery` | Publishing means | Proved by |
@@ -32,7 +32,7 @@ version includes.
 ## Who runs the publish step
 
 ```
-~/.claude/skills/pipeline/scripts/pipeline project publish
+~/.claude/skills/europa/scripts/europa project publish
 ```
 
 - **A command** — run it. Never invent one.
@@ -79,7 +79,7 @@ live is the commit.
 ## Distribute: build it, then install it as a user would
 
 Run the publish command. Record what was produced, where, and its checksum, under **What was
-delivered**, with `pipeline evidence` so the output is quoted rather than remembered.
+delivered**, with `europa evidence` so the output is quoted rather than remembered.
 
 Then the **install test**, under **Delivery test**: the developer installs the distributable
 fresh, the way a user would, **following its install notes**, and runs it. You drive everything
@@ -122,10 +122,10 @@ redeploy the previous commit and undo any data step.
 ## The gate, and the tags
 
 ```
-~/.claude/skills/pipeline/scripts/pipeline check
+~/.claude/skills/europa/scripts/europa check
 ```
 
-Run `pipeline suggest` and give the developer the commit, set `status: awaiting-signoff`, and put the version, release notes
-and delivery test results to the developer. When they sign off, `pipeline signoff` completes the
+Run `europa suggest` and give the developer the commit, set `status: awaiting-signoff`, and put the version, release notes
+and delivery test results to the developer. When they sign off, `europa signoff` completes the
 build and tags `build/<id>.<slug>`, plus `v<version>` when a version was recorded. Tell the
-developer both tags and the push command it printed. Run `pipeline suggest` again for the state file it rewrites.
+developer both tags and the push command it printed. Run `europa suggest` again for the state file it rewrites.

@@ -9,16 +9,23 @@ import re
 
 from . import layout, model, state
 
-NAV_OPEN = "<!-- pipeline:nav -->"
-NAV_CLOSE = "<!-- /pipeline:nav -->"
-INDEX_OPEN = "<!-- pipeline:index -->"
-INDEX_CLOSE = "<!-- /pipeline:index -->"
-VERSIONS_OPEN = "<!-- pipeline:versions -->"
-VERSIONS_CLOSE = "<!-- /pipeline:versions -->"
+NAV_OPEN = "<!-- europa:nav -->"
+NAV_CLOSE = "<!-- /europa:nav -->"
+INDEX_OPEN = "<!-- europa:index -->"
+INDEX_CLOSE = "<!-- /europa:index -->"
+VERSIONS_OPEN = "<!-- europa:versions -->"
+VERSIONS_CLOSE = "<!-- /europa:versions -->"
 
 # Fences written before the skill was renamed from gravity. Renamed in place on the next index,
 # so an old document gains no second nav block.
 LEGACY_PREFIX = "gravity:"
+
+# Fences written before the skill was renamed from pipeline to europa. Unlike gravity's, these are
+# kept as written: the dispatcher reads them as europa's and writes them back unchanged, so a
+# build's documents never change just because the skill was renamed.
+KEPT_PREFIX = "pipeline:"
+_KEPT_RE = re.compile(r"<!-- (/?)%s(\w+) -->" % re.escape(KEPT_PREFIX))
+_OWN_RE = re.compile(r"<!-- (/?)europa:(\w+) -->")
 
 TEMPLATES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "..", "templates")
 REFERENCE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "..", "reference")
@@ -70,11 +77,11 @@ def nav(root, build, phase, fm, body):
     parts = []
     if index > 0:
         prev = model.PHASES[index - 1]
-        parts.append(_link("← %s" % model.PHASE_TITLES[prev], root, build, prev))
+        parts.append(_link("← %s" % _title(root, build, prev), root, build, prev))
     parts.append("[State](0-build.md)")
     if index < len(model.PHASES) - 1:
         nxt = model.PHASES[index + 1]
-        parts.append(_link("%s →" % model.PHASE_TITLES[nxt], root, build, nxt))
+        parts.append(_link("%s →" % _title(root, build, nxt), root, build, nxt))
     parts.append("[All builds](../README.md)")
 
     return "%s\n%s\n%s\n%s" % (NAV_OPEN, line1, "> " + " · ".join(parts), NAV_CLOSE)
@@ -82,15 +89,32 @@ def nav(root, build, phase, fm, body):
 
 def _link(label, root, build, phase):
     """Link a phase only if its document exists, so nav never points at nothing."""
-    if os.path.exists(layout.phase_path(root, build, phase)):
-        return "[%s](%s.md)" % (label, phase)
+    path = layout.phase_path(root, build, phase)
+    if os.path.exists(path):
+        return "[%s](%s)" % (label, os.path.basename(path))
     return label
 
 
+def _title(root, build, phase):
+    return layout.phase_title(layout.phase_path(root, build, phase))
+
+
 def upgrade_legacy(text):
-    """Rename legacy fences to pipeline's. Only the markers change, never a word between them."""
+    """Rename legacy fences to europa's. Only the markers change, never a word between them."""
     legacy = r"<!-- (/?)%s(\w+) -->" % re.escape(LEGACY_PREFIX)
-    return re.sub(legacy, r"<!-- \1pipeline:\2 -->", text)
+    return re.sub(legacy, r"<!-- \1europa:\2 -->", text)
+
+
+def read_fences(text):
+    """(text with europa's fences, whether it had pipeline's). Pair with write_fences."""
+    if not _KEPT_RE.search(text):
+        return text, False
+    return _KEPT_RE.sub(r"<!-- \1europa:\2 -->", text), True
+
+
+def write_fences(text, kept):
+    """Put a document's pipeline: fences back, if read_fences found them."""
+    return _OWN_RE.sub(r"<!-- \1%s\2 -->" % KEPT_PREFIX, text) if kept else text
 
 
 def replace_region(text, open_marker, close_marker, replacement):

@@ -1,13 +1,13 @@
 # Build __ID__ — Phase 5: Publish
 
-<!-- pipeline:nav -->
-<!-- /pipeline:nav -->
+<!-- europa:nav -->
+<!-- /europa:nav -->
 
 ## Version
 
 <!-- The version, also recorded in the state file as version: (and stage: for a distributable).
      Design planned it; say here if publish revised it, and why. Read the brief's delivery fact
-     (pipeline project delivery) for which kind of publish this is.
+     (europa project delivery) for which kind of publish this is.
      distribute -- alpha: developer testing, not public. beta: public or third-party testing.
        full: the public, final release, a new major version.
      deploy -- no stage; the version follows the project's scheme in VERSIONS.md, often none.
@@ -23,7 +23,7 @@
 
 ## What was delivered
 
-<!-- Done with the project's own publish step (pipeline project publish), never one invented
+<!-- Done with the project's own publish step (europa project publish), never one invented
      here. A manual: step is the developer's: the agent prepares a go-live checklist (the commit,
      config and data steps in order, the rollback) and verifies afterwards.
      distribute: what was produced, where it is, and its checksum.

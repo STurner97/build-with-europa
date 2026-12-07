@@ -1,7 +1,7 @@
 # Build __ID__ — Phase 1: Requirements
 
-<!-- pipeline:nav -->
-<!-- /pipeline:nav -->
+<!-- europa:nav -->
+<!-- /europa:nav -->
 
 ## The problem
 

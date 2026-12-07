@@ -1,18 +1,18 @@
 ---
-name: pipeline-review
-description: Phase 4 of the pipeline workflow — deploy the build to a test environment if the project has one, confirm every document matches what was actually built, bring all the project's documentation up to date, run a final user acceptance test, and write the next steps. Use once development is signed off and the build accepted, when a build's state file reads phase 4-review, or when asked to deploy, ship, wrap up, or write up finished work. Use before publishing or considering any build finished.
+name: europa-review
+description: Phase 4 of the europa workflow — deploy the build to a test environment if the project has one, confirm every document matches what was actually built, bring all the project's documentation up to date, run a final user acceptance test, and write the next steps. Use once code is signed off and the build accepted, when a build's state file reads phase 4-review, or when asked to deploy, ship, wrap up, or write up finished work. Use before publishing or considering any build finished.
 model: opus
 ---
 
 # Phase 4 — Review
 
-**Load the `pipeline` skill first if you have not.** Development must be signed off: the build
+**Load the `europa` skill first if you have not.** Code must be signed off: the build
 accepted.
 
 This is the phase that makes the next build cheaper. Everything here is written for whoever picks
 this project up in six months, including you with no memory of today.
 
-A fresh session reads the state file, `1-requirements.md` and `3-development.md` first; then
+A fresh session reads the state file, `1-requirements.md` and `3-code.md` first; then
 each document as it comes to check it.
 
 ## Deploy to a test environment
@@ -22,7 +22,7 @@ the project has one. Going live, or packaging a distributable, is phase 5's. It 
 project's own step, never one invented here:
 
 ```
-~/.claude/skills/pipeline/scripts/pipeline project deploy
+~/.claude/skills/europa/scripts/europa project deploy
 ```
 
 - **A command** — run it.
@@ -52,16 +52,16 @@ workflow into paperwork.
 ## Requirements met
 
 Then go back to the agreed list itself. Every Must, Should and Could in `1-requirements.md` gets
-a row in **Requirements met**: its verdict at development, its verdict **now**, on the reviewed
+a row in **Requirements met**: its verdict after code, its verdict **now**, on the reviewed
 build, after any fix made here, and anything **owed to publish**.
 
-| # | Requirement | At development | Now | Owed to publish |
+| # | Requirement | After code | Now | Owed to publish |
 |---|---|---|---|---|
 
-- *Now* is a real verdict, as in development: `Pass`, `Pass with a limit`, `Failed`, or `Not
+- *Now* is a real verdict, as in code: `Pass`, `Pass with a limit`, `Failed`, or `Not
   built` for a Should or Could left out. "Should still pass" is not a verdict.
 - *Owed to publish* names what only the delivered build can prove: following the install notes
-  on a clean machine, or a check on the live site once it is live. Development often writes "that
+  on a clean machine, or a check on the live site once it is live. Code often writes "that
   is the publish phase's test"; this column is where that promise is kept, and `check` makes
   publish's delivery test carry a row for each one (C25). A dash when nothing is owed.
 - A Must that is not met is a defect, not a footnote: size it under *Issues found in review*.
@@ -84,14 +84,14 @@ build changed, rather than trusting memory of what you touched.
   brief fails `check`, deliberately.
 - **Code comments that describe behaviour**, where the behaviour moved.
 - **Binding decisions** — if this build established one that should bind future work, record it
-  with `pipeline-docs decision`. A recorded decision is binding until the developer changes it.
+  with `europa-docs decision`. A recorded decision is binding until the developer changes it.
 
-**Then rewrite the build's own documents into current-state form.** Development documents grow
-during the cycles; before the build is tagged, each one should read as a description of what was
+**Then rewrite the build's own documents into current-state form.** The documents grow while
+the build is coded; before the build is tagged, each one should read as a description of what was
 built, with its history in the changelog rather than threaded through the text. The next person to
 open them is reading to understand the build, not to relive it.
 
-Use `pipeline-docs project` for the brief's mechanics.
+Use `europa-docs project` for the brief's mechanics.
 
 ## Issues found in review
 
@@ -102,13 +102,13 @@ review's issues list with its evidence, whatever happens to it next. Then size i
 | Size | What happens | Who decides |
 |---|---|---|
 | **Small** — a defect against agreed behaviour, a few lines, no design question | Fixed here, test first. Recorded as fixed after the accepted commit, and as not verified live until it is | The developer says yes |
-| **Bigger, but this build's scope** — the agreed behaviour is wrong or incomplete and the fix needs real development: several components, a design change, or acceptance with the developer | **Back to development.** `pipeline phase 3-development --reopen` unsigns development and review, clears the accepted commit, and the cycle runs again until a new commit is accepted | The developer, on your recommendation |
+| **Bigger, but this build's scope** — the agreed behaviour is wrong or incomplete and the fix needs real coding: several components, a design change, or acceptance with the developer | **Back to code.** `europa phase 3-code --reopen` unsigns code and review, clears the accepted commit, and code runs again until a new commit is accepted | The developer, on your recommendation |
 | **Outside this build's scope** — new behaviour, or a problem in something the build did not touch | **A new build.** Into the Won't-have list with a destination, and into the next build's requirements | The developer, on your recommendation |
 
 Recommend one, with the reason. The question to answer is whether the build as accepted is still
 worth tagging: if it does what was agreed and the issue is new ground, tag it and open a new build;
-if it does not do what was agreed, it goes back to development. Never fix a bigger issue in review
-because you were already in the file — review that grows into development is development without
+if it does not do what was agreed, it goes back to code. Never fix a bigger issue in review
+because you were already in the file — review that grows into coding is coding without
 acceptance.
 
 ## What this build retired
@@ -121,12 +121,12 @@ to delete it will survive forever unless it is named here.
 
 Review changes things — documents, and sometimes code. So it ends with a **final user acceptance
 test** on the reviewed commit: the developer runs the build as it now stands and judges it, the same
-way as in development. You drive every command; they do what needs a person.
+way as in code. You drive every command; they do what needs a person.
 
 Run it on throwaway data where a step can delete or overwrite: a campaign, account or record made
 for the test, never the developer's own unless they have a backup and say so.
 
-Cover, at least: every fix made in review, anything development recorded as never exercised live,
+Cover, at least: every fix made in review, anything code recorded as never exercised live,
 every requirement whose verdict changed in *Requirements met*, and a smoke test of the build's
 main path. Record each in the **Final acceptance** table with a real
 verdict. `check` refuses the sign-off on blanks or "not yet run".
@@ -140,14 +140,14 @@ an order, with the reason — usually the riskiest unknown first. `check` requir
 ## The gate
 
 ```
-~/.claude/skills/pipeline/scripts/pipeline check
+~/.claude/skills/europa/scripts/europa check
 ```
 
 Documents match reality, the project's docs are current, the final acceptance passed, the next
-steps are written. Run `pipeline suggest` and give the developer the commits (`<what changed>` filled in) —
+steps are written. Run `europa suggest` and give the developer the commits (`<what changed>` filled in) —
 review is signed off against a commit, so it must be committed first — then put it
-to the developer. When they sign off, `pipeline signoff` records it and the build moves to
-**`5-publish`** (`pipeline-publish`), which completes and tags it.
+to the developer. When they sign off, `europa signoff` records it and the build moves to
+**`5-publish`** (`europa-publish`), which completes and tags it.
 
 The model for this phase is Opus; the next, publish, is Sonnet. Tell the developer when the phase
 changes so they can switch with `/model`.

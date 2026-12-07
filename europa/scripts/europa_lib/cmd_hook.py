@@ -56,7 +56,7 @@ def _install(command, out):
     _entries(settings).append({"hooks": [{"type": "command", "command": command}]})
     _save(settings)
     out.say("installed the gate as a Stop hook in %s" % SETTINGS)
-    out.say("it exits silently in any repo with no builds, and PIPELINE_GATE=off disables it")
+    out.say("it exits silently in any repo with no builds")
     return 0
 
 
@@ -84,6 +84,6 @@ def _status(command, out):
     installed = _installed(_load(), command)
     out.say("gate hook: %s" % ("installed" if installed else "not installed"))
     out.say("gate script: %s" % os.path.normpath(GATE))
-    if os.environ.get("PIPELINE_GATE") == "off":
-        out.say("PIPELINE_GATE=off is set, so the gate would not block")
+    if os.environ.get("EUROPA_GATE") == "off":
+        out.say("EUROPA_GATE=off is set, so the gate would not block")
     return 0

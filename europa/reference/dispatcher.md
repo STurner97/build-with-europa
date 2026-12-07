@@ -1,6 +1,6 @@
 # The dispatcher
 
-`~/.claude/skills/pipeline/scripts/pipeline` — Python 3, standard library only, no project
+`~/.claude/skills/europa/scripts/europa` — Python 3, standard library only, no project
 knowledge. It resolves its own directory, so it works wherever the skill is installed.
 
 ## Contracts
@@ -28,7 +28,7 @@ Read-only. Prints the id `new` would allocate and how each part was derived; `--
 the parts of an existing build's name. A build id is `<INITIALS><YYMMDD>.<BRANCH>.<NN>`, for
 example `ST261019.master.01`, and the folder adds the slug: `ST261019.master.01.save-management`.
 
-- **Initials** — `git config pipeline.initials` if set, else the first letter of each word of
+- **Initials** — `git config europa.initials` if set, else the first letter of each word of
   `user.name`. Set the override when two people share initials.
 - **Date** — the day `new` runs.
 - **Branch** — the branch checked out, lowercased, with anything outside `a-z 0-9 -` turned into
@@ -54,12 +54,14 @@ a teammate's build merged in from their branch does not make every command ask w
 ### `phase <name> [build] [--force]`
 
 Creates the phase document from its template with a navigation header, sets `phase` and `gate`,
-resets `status` to `in-progress`, regenerates the index.
+resets `status` to `in-progress`, regenerates the index. Entering `3-code`, or reopening it, sets
+`step: write`; staying in it keeps the step; leaving it removes the line. `status` shows the step
+as `3-code/verify`. `3-development` is accepted as the old name for `3-code`.
 
 Refuses while `status: blocked`. Refuses to enter a phase whose predecessors are unsigned.
 Refuses to go back to an earlier phase unless `--reopen` is given; with it, that phase and every
-later one are unsigned, the accepted commit is cleared if development is reopened, and the phase
-is recorded in `reopened:`. This is how a defect found in review returns to development.
+later one are unsigned, the accepted commit is cleared if code is reopened, and the phase
+is recorded in `reopened:`. This is how a defect found in review returns to code.
 Refuses a retired phase name (`3-implementation`, `4-testing`, `5-review`) and says where its work
 now lives, and refuses any name containing `release` as out of scope. Prints the phase's recommended model.
 `--force` overrides and records the fact in `forced:` — a shortcut that leaves a trace.
@@ -80,8 +82,8 @@ Records who signed in `signed_off_by`, from `git config user.name`; a phase reop
 again keeps only its latest signer. The build's owner signs every gate of it: a sign-off by
 someone else is recorded, with a note saying so.
 
-Signing off `3-development`, `4-review` or `5-publish` requires a clean working tree — each is
-signed off against a commit. `3-development` records `HEAD` as `accepted:`. `5-publish` completes
+Signing off `3-code`, `4-review` or `5-publish` requires a clean working tree — each is
+signed off against a commit. `3-code` records `HEAD` as `accepted:`. `5-publish` completes
 the build and creates the tag `build/<id>.<slug>`, and `v<version>` when a version other than
 `none` is recorded — namespaced so build tags never collide with release versioning. When the
 brief records a `main` branch and this is not it, it says so: tags belong on the commit that went
@@ -111,8 +113,8 @@ to approve something that fails.
 | C13 | A complete build has its git tag |
 | C14 | The brief exists; `delivery` and `merge`, when recorded, are known words |
 | C15 | Every markdown link in the build resolves |
-| C16 | A test command is recorded once development starts |
-| C17 | In development, every Must has a row in the acceptance table with a real verdict — not blank, `pending` or `not yet run` |
+| C16 | A test command is recorded once code starts |
+| C17 | In code, every Must has a row in the acceptance table with a real verdict — not blank, `pending` or `not yet run` |
 | C18 | A recorded `accepted` commit exists — unless the brief records `merge: squash` or `rebase`, which replace a branch's commits by design |
 | C19 | Every signed-off phase document, and the current one, has an **Edit log** with a dated entry |
 | C20 | In review, the **Final acceptance** table has real verdicts and **Next steps** is written |
@@ -150,8 +152,8 @@ Output longer than 60 lines is truncated with a count.
 ### `index`
 
 Regenerates `docs/development/README.md`, `docs/development/VERSIONS.md` and every navigation
-header, from the state files. Only fenced generated regions (`<!-- pipeline:nav -->`,
-`<!-- pipeline:index -->`, `<!-- pipeline:versions -->`) are rewritten; prose is never touched.
+header, from the state files. Only fenced generated regions (`<!-- europa:nav -->`,
+`<!-- europa:index -->`, `<!-- europa:versions -->`) are rewritten; prose is never touched.
 `VERSIONS.md` is created once a build records a version or the brief records `publish`, with the
 default scheme from [versioning.md](versioning.md) below its fence for the project to own. Fences
 written as `gravity:` before the skill was renamed are renamed in place. `new`, `phase` and
@@ -191,7 +193,7 @@ conversation; it decides nothing.
 Brings documents to the current templates' layout: known sections in template order, renamed
 headings (`Slice plan` to `Feature plan`; `Distributable`, `Install test` and `Withdrawing it`
 to `What was delivered`, `Delivery test` and `Rolling back`) renamed, missing required sections
-added with `_Not recorded: added by pipeline format._`. Unknown sections stay after the one
+added with `_Not recorded: added by europa format._`. Unknown sections stay after the one
 they followed; optional ones are never added; text is never changed. `--upgrade` also sets
 `format:` to the current format. `--dry-run` prints and writes nothing. See
 [migration.md](migration.md).
@@ -249,7 +251,7 @@ Registers the sign-off gate as a `Stop` hook in `~/.claude/settings.json`. Once 
 
 The gate exits silently in any repository with no builds, enforces only the builds the current
 git user owns (and legacy builds with no owner), ignores completeness checks while a phase is
-still in progress, never blocks on C26, and is released by `PIPELINE_GATE=off`. Any internal
+still in progress, and never blocks on C26. It is intended behaviour, not something to switch off. Any internal
 error exits 0 — it must never trap a session.
 
 Also preserved here: [origins-spec.md](origins-spec.md), the October 2026 draft recording why the

@@ -13,7 +13,7 @@ def run(args, out):
         out.usage("phase <%s> [build] [--force | --reopen]" % "|".join(model.PHASES))
         return 2
 
-    target = wanted[0]
+    target = model.canonical(wanted[0])
     if target in model.RETIRED:
         out.fail("%s is a retired phase name; its work now lives in %s. Phases are: %s"
                  % (target, model.RETIRED[target], ", ".join(model.PHASES)))
@@ -33,7 +33,7 @@ def run(args, out):
 
     if fm.get("status") == "abandoned":
         out.fail("%s is abandoned and its code rolled back; start a new build instead "
-                 "(pipeline new <slug>)" % build)
+                 "(europa new <slug>)" % build)
         return 1
     if fm.get("status") == "blocked" and not force:
         out.fail("build is blocked on %s. Resolve it, or pass --force"
@@ -41,7 +41,7 @@ def run(args, out):
         return 1
 
     # Going back is a deliberate act: a defect found in review that is too big to fix there
-    # returns to development. It unsigns that phase and every later one, so the next sign-off is
+    # returns to code. It unsigns that phase and every later one, so the next sign-off is
     # real, and drops the accepted commit, which the re-acceptance records afresh.
     current = model.phase_index(fm.get("phase"))
     if model.phase_index(target) < current:
@@ -83,15 +83,27 @@ def run(args, out):
             fh.write(text)
         changed.append("created %s" % os.path.relpath(doc, root))
 
-    if fm.get("phase") != target:
+    entering = fm.get("phase") != target
+    if entering:
         changed.append("phase %s -> %s" % (fm.get("phase"), target))
         fm["phase"] = target
     if fm.get("status") != "in-progress":
         changed.append("status %s -> in-progress" % fm.get("status"))
         fm["status"] = "in-progress"
+    # code's steps are a note for a resumed session: every way into the phase starts at write,
+    # and leaving it drops the line. Staying put keeps whatever step the work had reached.
+    if target == model.ACCEPT_PHASE:
+        if entering or "step" not in fm:
+            fm["step"] = model.STEPS[0]
+    elif "step" in fm:
+        del fm["step"]
     fm["gate"] = model.GATES[target]
-    fm["next"] = "write the %s document" % model.PHASE_TITLES[target].lower() if not small \
-        else "work %s inside 0-build.md" % target
+    if small:
+        fm["next"] = "work %s inside 0-build.md" % target
+    elif target == model.ACCEPT_PHASE:
+        fm["next"] = "write: the tests for the first feature, then its code"
+    else:
+        fm["next"] = "write the %s document" % model.PHASE_TITLES[target].lower()
     state.touch(fm)
     state.write(path, fm, body)
 

@@ -1,6 +1,6 @@
 """suggest [--build <name>] [--all] -- the files to commit and a message in the repo's own style.
 
-Pipeline never makes a commit. This command only reads git (see gitread) and prints what the
+Europa never makes a commit. This command only reads git (see gitread) and prints what the
 developer could run: one suggested commit per concern, each with its files and a message that
 follows the project's convention. The words for what changed are left as <what changed> for the
 agent to write, because no script knows them.
@@ -43,7 +43,7 @@ def run(args, out):
     subjects = [s for s in subjects if s.strip()]
     style = message_style(root, subjects)
 
-    out.say("%d file%s pending. Suggested commits, for the developer to run; pipeline never "
+    out.say("%d file%s pending. Suggested commits, for the developer to run; europa never "
             "commits." % (len(files), "" if len(files) == 1 else "s"))
     out.say("")
     out.say("message style: %s" % style["describe"])

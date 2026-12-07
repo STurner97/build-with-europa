@@ -17,7 +17,7 @@ def run(args, out):
     build = wanted[0] if wanted else layout.current_build(root)
     path = layout.state_path(root, build)
     fm, body = state.read(path)
-    phase = named_phase or fm.get("phase")
+    phase = model.canonical(named_phase or fm.get("phase"))
 
     if phase not in model.PHASES:
         out.fail("%r is not a phase" % phase)
@@ -39,7 +39,7 @@ def run(args, out):
 
     signed = fm.get("signed_off", [])
     would_complete = all(p in set(signed) | {phase} for p in model.PHASES)
-    # Development is signed off against a commit, so there must be one: a dirty tree would sign
+    # Code is signed off against a commit, so there must be one: a dirty tree would sign
     # off code nobody can check out again.
     accepting = phase == model.ACCEPT_PHASE and phase not in signed
     needs_commit = phase in model.CLEAN_TREE_PHASES and phase not in signed
@@ -105,7 +105,7 @@ def run(args, out):
     else:
         remaining = [p for p in model.PHASES if p not in fm["signed_off"]]
         fm["next"] = "advance to %s" % remaining[0]
-        out.say("next: pipeline phase %s" % remaining[0])
+        out.say("next: europa phase %s" % remaining[0])
         # A phase boundary is a session boundary: the state file carries everything across, and a
         # fresh session is the only durable way onto the next phase's model.
         out.say("end this session; start %s in a fresh session: claude --model %s"
