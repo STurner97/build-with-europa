@@ -431,6 +431,9 @@ def adoption_problem(root, old):
     if "4-review" not in ofm.get("signed_off", []):
         return "%s has not signed off its review; an adopted build counts as an iteration that " \
                "passed review" % old
+    if model.finished(ofm) and not (ofm.get("published_by") or "").strip():
+        return "%s is complete: it signed off its own publish, so it is live already and " \
+               "goes live with no other build" % old
     return None
 
 

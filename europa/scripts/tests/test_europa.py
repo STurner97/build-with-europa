@@ -2361,6 +2361,17 @@ class TestAdopt(NestedFixtures):
         self.assertEqual(code, 1)
         self.assertIn("has not signed off its review", text)
 
+    def test_adopt_refuses_a_build_that_went_live_on_its_own(self):
+        self.adopting()
+        fm, body = state.read(STATE)
+        fm["signed_off"] = fm["signed_off"] + ["5-publish"]
+        state.write(STATE, fm, body)
+        code, text = self.adopt()
+        self.assertEqual(code, 1)
+        self.assertIn("%s is complete: it signed off its own publish" % BUILD, text)
+        self.patch(NESTED_STATE, "format: 3\n", "format: 3\nadopted: %s\n" % BUILD)
+        self.assertIn("C30  %s is complete" % BUILD, self.run_cmd("check", NESTED)[1])
+
     def test_adopt_refuses_what_is_not_an_old_build(self):
         self.adopting()
         for name, says in (("nothing.here", "no build named"), (NESTED, "name one build")):

@@ -243,6 +243,13 @@ the same way.
    the new build. **This is the one change made to old builds' files.** It is new progress, not a
    rewrite: those builds really do go live at that moment.
 
+**Found in stage 8 (2026-12-07):** seven of the eight builds went live on their own on
+2026-12-01 and signed off their own publish; so did No More Marking. Only `ST261124` (review
+signed off) and `ST261201` (a ninth build, in publish) are still open. A build that signed off its
+own publish is now refused by `iteration adopt` and C30: it is live already, and adopting it would
+ask its live checks again. Whether to adopt the two open builds or finish each on its own is
+Scott's decision.
+
 No More Marking (`ST261103`) is also parked at publish but is not teacher-dashboard work. It
 finishes on its own, as an old flat build.
 
@@ -363,3 +370,15 @@ Each stage ends with the full test suite passing and Scott's agreement before th
   `/europa docs project`. `state-file.md` documents the iteration keys; `migration.md` records
   the merge. Old flat builds identical on all three copies (apart from stage 4's
   `VERSIONS.md`); end-to-end nested run passes. 244 tests.
+- **2026-12-07** — Stage 8 done. Fresh copies of Jupiter (every branch), BIPS and SystemsWeb
+  (with its uncommitted documents), the dispatcher from before stage 1 (`09b33c2`) against
+  today's. Read-only commands -- `status`, `check`, each build's `status`, `check`, `format
+  --dry-run`, `abandon --dry-run`, `candidates`, `suggest`, `project`, the gate hook -- identical;
+  `id` and `id --parse` differ as D8 intends, and `index` no longer writes `VERSIONS.md` (D7).
+  Writing commands on five old builds (`next`, `evidence`, `signoff`, `phase`, `--reopen`)
+  identical apart from the publish gate line losing "with its version recorded" (D7) and stage
+  1's clearer "several builds in progress" message. Trial adoption on the real teacher-dashboard
+  branch found seven builds already live, so adoption now refuses a build whose own publish is
+  signed off (one test). Adopting the two open builds ran to publish sign-off: 7 owed live checks
+  restated, both closed and tagged; the only changes to their files were the state files and the
+  generated navigation fence. 245 tests.
