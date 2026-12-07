@@ -1696,6 +1696,8 @@ class TestIterations(Base):
             "ITERATION": name, "BUILD": build, "TITLE": name, "GATE": model.GATES[phase],
             "NEXT": "design it", "DATE": ISO_TODAY})
         self.write(folder + "/0-iteration.md", text.replace("phase: 2-design", "phase: " + phase))
+        from europa_lib import nested
+        nested.create_doc(layout.repo_root(), build, phase, name)
         if current:
             self.patch("docs/development/%s/0-build.md" % build, "iteration: \n",
                        "iteration: %s\n" % name)
@@ -1757,7 +1759,7 @@ class TestIterations(Base):
         detail = self.run_cmd("status", NESTED)[1]
         self.assertIn("iteration:  01-first", detail)
         self.assertIn("01-first/ (in progress)", detail)
-        self.assertIn("[ ] 3-code.md", detail)
+        self.assertIn("[x] 3-code.md", detail)
         self.assertIn("[ ] 5-publish.md", detail)
 
     def test_iterations_are_listed_in_number_order(self):
@@ -1771,8 +1773,11 @@ class TestIterations(Base):
     def test_check_reads_each_iteration_state_file(self):
         self.run_cmd("new", "thing")
         self.iteration("01-first")
-        code, text = self.run_cmd("check")
-        self.assertEqual(code, 0, text)
+        text = self.run_cmd("check")[1]
+        self.assertNotIn("C1 ", text)
+        self.assertNotIn("C2 ", text)
+        from europa_lib import cmd_check
+        self.assertEqual(cmd_check.gate(layout.repo_root(), "t"), [])  # design under way
         self.patch(NESTED_DIR + "/01-first/0-iteration.md", "iteration: 01-first", "iteration: 01-wrong")
         self.patch(NESTED_DIR + "/01-first/0-iteration.md", "phase: 2-design", "phase: 1-scope")
         text = self.run_cmd("check")[1]
@@ -1871,17 +1876,64 @@ ITER1 = NESTED_DIR + "/01-first"
 ITER2 = NESTED_DIR + "/02-second"
 
 
-class TestIterationPhases(Base):
-    """Plan stage 2: phase and signoff at both levels, iteration new, one iteration at a time,
-    and --reopen inside an iteration."""
+class NestedFixtures(Base):
+    """Builds made of iterations, brought to a given point with their documents filled in."""
 
     def scoped(self):
         self.run_cmd("new", "thing")
         self.good_brief()
         code, text = self.run_cmd("phase", "1-scope")
         self.assertEqual(code, 0, text)
+        self.good_scope()
         code, text = self.run_cmd("signoff")
         self.assertEqual(code, 0, text)
+
+    def good_scope(self, extra=()):
+        """A scope that passes sign-off: agreed Musts, a Won't-have, an edit-log entry. extra adds
+        rows like ("S1", "Should have")."""
+        scope = NESTED_DIR + "/1-scope.md"
+        self.patch(scope, "| M1 |  |  | proposed |",
+                   "| M1 | Do the thing | `make demo` | 2026-12-07 |")
+        for rid, section in extra:
+            header = "### %s\n\n| # | Requirement | Accepted by | Agreed |\n|---|---|---|---|" % section
+            self.patch(scope, header, header + "\n| %s | Do %s | `make demo` | 2026-12-07 |"
+                       % (rid, rid))
+        self.patch(scope, "| # | Deferred | Where it goes |\n|---|---|---|",
+                   "| # | Deferred | Where it goes |\n|---|---|---|\n| W1 | Other thing | Later |")
+        self.log(scope)
+
+    def set_takes(self, folder, takes):
+        path = folder + "/0-iteration.md"
+        fm, body = state.read(path)
+        fm["takes"] = list(takes)
+        state.write(path, fm, body)
+
+    def design_iteration(self, folder=ITER1, takes=("M1",)):
+        """The design work of an iteration: what it takes, how each is met, evidence, edit log."""
+        self.set_takes(folder, takes)
+        rows = "".join("\n| %s | The thing doer |" % rid for rid in takes)
+        self.patch(folder + "/2-design.md", "| # | Satisfied by |\n|---|---|",
+                   "| # | Satisfied by |\n|---|---|" + rows)
+        self.run_cmd("evidence", "echo proof")
+        self.log(folder + "/2-design.md")
+
+    def code_iteration(self, folder=ITER1, takes=("M1",)):
+        rows = "".join("\n| %s | Do it | `make demo` | Pass |" % rid for rid in takes)
+        header = "| # | Requirement | Demonstrated by | Verdict |\n|---|---|---|---|"
+        self.patch(folder + "/3-code.md", header, header + rows)
+        self.log(folder + "/3-code.md")
+
+    def review_iteration(self, folder=ITER1, takes=("M1",), now="Pass", owed="—"):
+        review = folder + "/4-review.md"
+        header = ("| # | Requirement | After code | Now | Owed to publish |\n"
+                  "|---|---|---|---|---|")
+        rows = "".join("\n| %s | Do it | Pass | %s | %s |" % (rid, now, owed) for rid in takes)
+        self.patch(review, header, header + rows)
+        self.patch(review, "| # | Check | How | Result |\n|---|---|---|---|",
+                   "| # | Check | How | Result |\n|---|---|---|---|\n"
+                   "| F1 | It still starts | `make demo` | Pass |")
+        self.patch(review, "## Next steps\n", "## Next steps\n\n- The next iteration.\n")
+        self.log(review)
 
     def build_fm(self):
         return state.read(NESTED_STATE)[0]
@@ -1889,17 +1941,25 @@ class TestIterationPhases(Base):
     def iter_fm(self, folder=ITER1):
         return state.read(folder + "/0-iteration.md")[0]
 
-    def through_iteration(self, slug="first", folder=ITER1):
+    def through_iteration(self, slug="first", folder=ITER1, takes=("M1",)):
         """An iteration from new to its review signed off."""
         code, text = self.run_cmd("iteration", "new", slug)
         self.assertEqual(code, 0, text)
+        work = {"2-design": self.design_iteration, "3-code": self.code_iteration,
+                "4-review": self.review_iteration}
         for phase in ("2-design", "3-code", "4-review"):
             if phase != "2-design":
                 code, text = self.run_cmd("phase", phase)
                 self.assertEqual(code, 0, text)
+            work[phase](folder, takes)
             self.commit()
             code, text = self.run_cmd("signoff")
             self.assertEqual(code, 0, text)
+
+
+class TestIterationPhases(NestedFixtures):
+    """Plan stage 2: phase and signoff at both levels, iteration new, one iteration at a time,
+    and --reopen inside an iteration."""
 
     def test_scope_is_the_first_phase_and_its_signoff_points_at_an_iteration(self):
         self.run_cmd("new", "thing")
@@ -1908,6 +1968,12 @@ class TestIterationPhases(Base):
         self.assertIn("Phase 1: Scope", self.read(NESTED_DIR + "/1-scope.md"))
         self.assertIn("## Outcomes", self.read(NESTED_DIR + "/1-scope.md"))
         self.assertIn("model: opus", text)
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 1)  # the template's empty scope is not a scope
+        for problem in ("C7  M1 has no requirement text", "C8  the Won't-have section is empty",
+                        "C22  M1 is not agreed", "C19  1-scope.md has no dated entry"):
+            self.assertIn(problem, text)
+        self.good_scope()
         code, text = self.run_cmd("signoff")
         self.assertEqual(code, 0, text)
         fm = self.build_fm()
@@ -1953,6 +2019,11 @@ class TestIterationPhases(Base):
         self.assertIn("2-design not signed off in 01-first", text)
         self.commit()
         code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 1)
+        self.assertIn("C9  01-first: takes: lists no requirements", text)
+        self.design_iteration()
+        self.commit()
+        code, text = self.run_cmd("signoff")
         self.assertEqual(self.iter_fm()["signed_off"], ["2-design"])
         self.assertIn("signed off 2-design in 01-first", text)
         self.assertIn("next: europa phase 3-code", text)
@@ -1960,6 +2031,7 @@ class TestIterationPhases(Base):
         self.run_cmd("phase", "3-code")
         self.assertEqual(self.iter_fm()["step"], "write")
         self.assertIn("01-first 3-code/write", self.run_cmd("status")[1])
+        self.code_iteration()
         self.write(ITER1 + "/scratch.txt", "uncommitted")
         code, text = self.run_cmd("signoff")
         self.assertEqual(code, 1)
@@ -1970,6 +2042,7 @@ class TestIterationPhases(Base):
         self.assertEqual(self.iter_fm()["accepted"], self.head())
         self.run_cmd("phase", "4-review")
         self.assertNotIn("step", self.iter_fm())
+        self.review_iteration()
         self.commit()
         code, text = self.run_cmd("signoff")
         self.assertEqual(code, 0, text)
@@ -2014,12 +2087,20 @@ class TestIterationPhases(Base):
         self.run_cmd("phase", "3-code", "--force")  # reach review quickly; forced is recorded
         self.assertIn("3-code", self.iter_fm()["forced"])
         self.run_cmd("phase", "4-review", "--force")
+        self.review_iteration(takes=())
         self.commit()
-        self.run_cmd("signoff")
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 0, text)
+        # the forced iteration met nothing, so the scope is not covered (C27)
+        code, text = self.run_cmd("phase", "5-publish")
+        self.assertEqual(code, 1)
+        self.assertIn("M1 is in the scope but no iteration that passed review meets it", text)
+        self.through_iteration("second", ITER2)
         code, text = self.run_cmd("phase", "5-publish")
         self.assertEqual(code, 0, text)
         self.assertTrue(os.path.exists(NESTED_DIR + "/5-publish.md"))
         self.assertIn("model: sonnet", text)
+        self.log(NESTED_DIR + "/5-publish.md")
         self.commit()
         code, text = self.run_cmd("signoff")
         self.assertEqual(code, 0, text)
@@ -2093,6 +2174,182 @@ class TestIterationPhases(Base):
         # before the fix the flag's value was read as the build, and its state file was missing
         self.assertNotIn("missing file", text)
         self.assertIn("C9  design never mentions M1", text)
+
+
+class TestNestedChecks(NestedFixtures):
+    """Plan stage 3: the checks split between the build and its iterations, and the new C27
+    (coverage), C28 (one iteration in progress) and C29 (takes come from the scope)."""
+
+    def codes(self):
+        return self.run_cmd("check")[1]
+
+    def two_musts(self):
+        self.run_cmd("new", "thing")
+        self.good_brief()
+        self.run_cmd("phase", "1-scope")
+        self.good_scope(extra=(("M2", "Must have"), ("S1", "Should have")))
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 0, text)
+
+    def test_a_build_through_two_iterations_checks_clean(self):
+        self.two_musts()
+        self.through_iteration("first", ITER1, takes=("M1",))
+        self.through_iteration("second", ITER2, takes=("M2", "S1"))
+        code, text = self.run_cmd("check")
+        self.assertEqual(code, 0, text)
+
+    def test_c29_takes_must_come_from_the_scope(self):
+        self.scoped()
+        self.run_cmd("iteration", "new", "first")
+        self.set_takes(ITER1, ["M1", "M9"])
+        self.assertIn("C29  01-first: takes M9, which is not a Must, Should or Could in "
+                      "1-scope.md", self.codes())
+
+    def test_c29_holds_mid_phase(self):
+        self.scoped()
+        self.run_cmd("iteration", "new", "first")
+        self.set_takes(ITER1, ["W1"])  # a Won't-have is not something to build
+        from europa_lib import cmd_check
+        self.assertIn("C29", [c for _, c, _ in cmd_check.gate(layout.repo_root(), "t")])
+
+    def test_c9_the_design_names_what_it_takes(self):
+        self.scoped()
+        self.run_cmd("iteration", "new", "first")
+        self.set_takes(ITER1, ["M1"])
+        self.assertIn("C9  01-first: design never mentions M1", self.codes())
+        self.design_iteration()
+        self.assertNotIn("C9", self.codes())
+
+    def test_c28_one_iteration_in_progress(self):
+        self.scoped()
+        self.run_cmd("iteration", "new", "first")
+        os.makedirs(ITER2)
+        self.write(ITER2 + "/0-iteration.md",
+                   self.read(ITER1 + "/0-iteration.md").replace("01-first", "02-second"))
+        text = self.codes()
+        self.assertIn("C28  01-first, 02-second are all in progress", text)
+        self.assertIn("C28  02-second is in progress but the build's iteration: does not name it",
+                      text)
+
+    def test_c28_the_pointer_names_a_real_unfinished_iteration(self):
+        self.scoped()
+        self.through_iteration()
+        self.patch(NESTED_STATE, "iteration: \n", "iteration: 01-first\n")
+        self.assertIn("C28  iteration: names 01-first, which is finished", self.codes())
+        self.patch(NESTED_STATE, "iteration: 01-first\n", "iteration: 07-gone\n")
+        self.assertIn("C28  iteration: names 07-gone, which is not an iteration folder", self.codes())
+
+    def test_c17_an_iteration_accepts_the_musts_it_takes(self):
+        self.two_musts()
+        self.run_cmd("iteration", "new", "first")
+        self.design_iteration(takes=("M1", "S1"))
+        self.commit()
+        self.run_cmd("signoff")
+        self.run_cmd("phase", "3-code")
+        text = self.codes()
+        self.assertIn("C17  01-first: M1 has no row in the acceptance table", text)
+        self.assertNotIn("M2", text)  # another iteration's Must is not this one's to accept
+
+    def test_c24_review_covers_what_the_iteration_takes(self):
+        self.scoped()
+        self.run_cmd("iteration", "new", "first")
+        self.design_iteration()
+        self.run_cmd("phase", "3-code", "--force")
+        self.run_cmd("phase", "4-review", "--force")
+        self.review_iteration(takes=())
+        self.assertIn("C24  01-first: M1 has no row in Requirements met", self.codes())
+
+    def test_c27_publish_needs_every_requirement_met(self):
+        self.two_musts()
+        self.through_iteration("first", ITER1, takes=("M1",))
+        code, text = self.run_cmd("phase", "5-publish")
+        self.assertEqual(code, 1)
+        self.assertIn("M2 is in the scope but no iteration that passed review meets it", text)
+        self.assertIn("S1 is in the scope", text)
+        code, text = self.run_cmd("phase", "5-publish", "--force")
+        self.assertEqual(code, 0, text)
+        self.assertIn("5-publish", self.build_fm()["forced"])
+        self.log(NESTED_DIR + "/5-publish.md")
+        self.commit()
+        code, text = self.run_cmd("signoff")  # forced in, but sign-off still wants coverage
+        self.assertEqual(code, 1)
+        self.assertIn("C27", text)
+
+    def test_c27_a_failed_verdict_does_not_meet_a_requirement(self):
+        self.scoped()
+        self.run_cmd("iteration", "new", "first")
+        self.design_iteration()
+        self.run_cmd("phase", "3-code", "--force")
+        self.run_cmd("phase", "4-review", "--force")
+        self.code_iteration()
+        self.review_iteration(now="Fail -- crashes on save")
+        self.commit()
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 0, text)
+        code, text = self.run_cmd("phase", "5-publish")
+        self.assertEqual(code, 1)
+        self.assertIn("M1 is in the scope but no iteration that passed review meets it", text)
+
+    def test_c27_is_not_checked_before_publish(self):
+        self.two_musts()
+        self.through_iteration("first", ITER1, takes=("M1",))
+        self.assertNotIn("C27", self.codes())
+
+    def test_c25_what_a_review_owes_publish_is_tested_there(self):
+        self.scoped()
+        code, text = self.run_cmd("iteration", "new", "first")
+        for phase in ("2-design", "3-code", "4-review"):
+            if phase != "2-design":
+                self.run_cmd("phase", phase)
+            {"2-design": self.design_iteration, "3-code": self.code_iteration,
+             "4-review": lambda: self.review_iteration(owed="Check the live email")}[phase]()
+            self.commit()
+            code, text = self.run_cmd("signoff")
+            self.assertEqual(code, 0, text)
+        self.run_cmd("phase", "5-publish")
+        text = self.codes()
+        self.assertIn("C25  the review of 01-first owes M1 to publish", text)
+        self.patch(NESTED_DIR + "/5-publish.md", "| # | Check | Result |\n|---|---|---|",
+                   "| # | Check | Result |\n|---|---|---|\n| M1 | The live email arrives | Pass |")
+        self.assertNotIn("C25", self.codes())
+
+    def test_c11_an_iteration_may_use_the_builds_questions_and_its_own(self):
+        self.scoped()
+        self.run_cmd("iteration", "new", "first")
+        self.patch(ITER1 + "/2-design.md", "## Part 1 — Research\n",
+                   "## Part 1 — Research\n\nSee O1 and O2.\n")
+        text = self.codes()
+        self.assertIn("C11  01-first: O1 is referenced", text)
+        table = "| # | Question | Status |\n|---|---|---|"
+        self.patch(NESTED_STATE, table, table + "\n| O1 | The build's | Open |")
+        self.patch(ITER1 + "/0-iteration.md", table, table + "\n| O2 | The iteration's | Open |")
+        self.assertNotIn("C11", self.codes())
+
+    def test_an_abandoned_iteration_is_held_to_bookkeeping_only(self):
+        self.scoped()
+        self.run_cmd("iteration", "new", "first")
+        self.set_takes(ITER1, ["M1"])
+        self.patch(ITER1 + "/0-iteration.md", "status: in-progress", "status: abandoned")
+        text = self.codes()
+        self.assertNotIn("C9", text)
+        self.assertNotIn("C10", text)
+
+    def test_the_hook_reads_the_iterations_status(self):
+        self.scoped()
+        self.run_cmd("iteration", "new", "first")
+        from europa_lib import cmd_check
+        root = layout.repo_root()
+        self.assertEqual(cmd_check.gate(root, "t"), [])  # design under way: not a gate crossed
+        self.patch(ITER1 + "/0-iteration.md", "status: in-progress", "status: awaiting-signoff")
+        self.assertIn("C9", [c for _, c, _ in cmd_check.gate(root, "t")])
+
+    def test_c16_a_test_command_once_an_iteration_is_coding(self):
+        self.scoped()
+        self.patch("docs/project.md", "| test | python3 |", "| test | — |")
+        self.run_cmd("iteration", "new", "first")
+        self.assertNotIn("C16", self.codes())
+        self.run_cmd("phase", "3-code", "--force")
+        self.assertIn("C16", self.codes())
 
 if __name__ == "__main__":
     unittest.main()

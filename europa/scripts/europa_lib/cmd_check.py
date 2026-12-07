@@ -11,7 +11,7 @@ import re
 import shutil
 import subprocess
 
-from . import layout, model, state
+from . import layout, model, nested, state
 
 MOSCOW_HEADINGS = [
     (re.compile(r"^#{2,4}\s+Must\s+have", re.I), "M"),
@@ -29,7 +29,7 @@ EVIDENCE = re.compile(r"^```console\s*$", re.M)
 # progress is SUPPOSED to fail these, so the Stop hook ignores them until the phase claims to be
 # done. signoff always enforces every code.
 GATE_ONLY = {"C7", "C8", "C9", "C10", "C16", "C17", "C19", "C20", "C21", "C22", "C23", "C24",
-             "C25"}
+             "C25", "C27"}
 # Codes true of this machine, not of the work: a teammate without the tool is not adrift. check
 # and signoff report them; the Stop hook does not block on them.
 MACHINE_ONLY = {"C26"}
@@ -124,35 +124,260 @@ def validate(root, build):
 
 
 def _validate_nested(root, build, fm):
-    """A build made of iterations. For now its state files are checked -- the build's and each
-    iteration's -- along with its links and the brief; the checks of its documents follow as the
-    phases that write them are built."""
+    """A build made of iterations: the build's own state, scope and publish, then each iteration.
+    Which checks apply where is set out in plans/builds-and-iterations.md (Checks)."""
+    _, body = state.read(layout.state_path(root, build))
     problems = _state_keys(fm, model.BUILD_REQUIRED_KEYS, model.BUILD_PHASES, "build", build,
                            "0-build.md")
     problems += _dates(fm)
-    current = (fm.get("iteration") or "").strip()
-    names = layout.iterations(root, build)
-    if current and current not in names:
-        problems.append(("C1", "iteration names %r, which is not an iteration folder of this "
-                               "build" % current))
-    for name in names:
-        ipath = layout.iteration_state_path(root, build, name)
-        where = "%s/0-iteration.md" % name
-        if not os.path.exists(ipath):
-            problems.append(("C1", "%s does not exist" % where))
+    problems += _nested_signoffs(fm)
+    phase = fm.get("phase")
+    signed = fm.get("signed_off", [])
+    folder = layout.build_dir(root, build)
+    scope = os.path.join(folder, "1-scope.md")
+    publish = os.path.join(folder, "5-publish.md")
+
+    # C6, C19, C12: the build's own documents
+    for name, path, wanted in (("1-scope", scope, True),
+                               ("5-publish", publish, phase == "5-publish" or "5-publish" in signed)):
+        if not wanted:
             continue
-        try:
-            ifm, _ = state.read(ipath)
-        except state.StateError as exc:
-            problems.append(("C1", "%s front matter: %s" % (where, exc)))
+        if name == "1-scope" and phase == "1-scope" and not os.path.exists(path) \
+                and fm.get("status") == "in-progress" and "1-scope" not in signed:
+            continue  # a new build: phase 1-scope makes the document
+        if not os.path.exists(path):
+            problems.append(("C6", "%s.md does not exist" % name))
             continue
-        problems += _state_keys(ifm, model.ITERATION_REQUIRED_KEYS, model.ITERATION_PHASES,
-                                "iteration", name, where)
-        problems += [(code, "%s: %s" % (where, message)) for code, message in _dates(ifm)]
-    problems += _brief(root, fm)
+        problems += _edit_log_problems(path, "%s.md" % name)
+        if name in signed:
+            problems += _todo_problems(path, "%s.md" % name)
+
+    scope_text = _read(scope) if os.path.exists(scope) else None
+    if scope_text is not None:
+        problems += _moscow_problems(scope_text)  # C7, C8
+        problems += _agreed_problems(scope_text)  # C22
+    declared = state.open_questions(body)
+    problems += _questions_in(root, [p for p in (scope, publish, layout.state_path(root, build))
+                                     if os.path.exists(p)], declared, fm.get("blocked_on", []))
+
+    iterations = {}
+    for name in layout.iterations(root, build):
+        found = _iteration_state(root, build, name)
+        if isinstance(found, list):
+            problems += found
+            continue
+        iterations[name] = found
+        problems += _validate_iteration(root, build, name, found[0], found[1], scope_text, declared)
+
+    current = nested.current(fm)
+    if current and current not in layout.iterations(root, build):
+        problems.append(("C28", "iteration: names %s, which is not an iteration folder of this "
+                                "build" % current))
+    problems += _one_in_progress(fm, iterations)  # C28
+    if phase == "5-publish":
+        problems += coverage(root, build)  # C27
+        problems += _owed_to_live(root, build, iterations, publish)  # C25
+    building = phase == "5-publish" or any(
+        ifm.get("phase") in ("3-code", "4-review") for ifm, _ in iterations.values())
+    problems += _brief(root, fm, building)
     problems += _links(root, build)
+    if model.finished(fm):
+        problems += _tag(root, build, fm)  # C13
     if fm.get("status") == "abandoned":
         return bookkeeping_only(problems)
+    return problems
+
+
+def _nested_signoffs(fm):
+    """C5 for a build made of iterations: its own sign-offs agree with its phase."""
+    phase, signed, forced = fm.get("phase"), fm.get("signed_off", []), fm.get("forced", [])
+    problems = [("C5", "signed_off names %r, which is not a phase of the build itself" % bad)
+                for bad in signed if bad not in model.BUILD_SIGNED_PHASES]
+    if phase in ("iterating", "5-publish") and "1-scope" not in signed and phase not in forced:
+        problems.append(("C5", "%s but 1-scope never signed off" % phase))
+    if fm.get("status") == "signed-off" and phase not in signed:
+        problems.append(("C5", "status is signed-off but %s is not in signed_off" % phase))
+    return problems
+
+
+def _iteration_state(root, build, name):
+    """(front matter, body) of an iteration, or a list of the problems reading it."""
+    path = layout.iteration_state_path(root, build, name)
+    where = "%s/0-iteration.md" % name
+    if not os.path.exists(path):
+        return [("C1", "%s does not exist" % where)]
+    try:
+        return state.read(path)
+    except state.StateError as exc:
+        return [("C1", "%s front matter: %s" % (where, exc))]
+
+
+def _validate_iteration(root, build, name, ifm, ibody, scope_text, build_declared):
+    """One iteration: its state, its documents, and the requirements it takes."""
+    where = "%s/0-iteration.md" % name
+    folder = layout.iteration_dir(root, build, name)
+    problems = _state_keys(ifm, model.ITERATION_REQUIRED_KEYS, model.ITERATION_PHASES,
+                           "iteration", name, where)
+    problems += [(code, "%s: %s" % (where, message)) for code, message in _dates(ifm)]
+
+    order = model.ITERATION_PHASES
+    phase, signed, forced = ifm.get("phase"), ifm.get("signed_off", []), ifm.get("forced", [])
+    own = []  # problems about this iteration's work, prefixed with its name below
+    for bad in [p for p in signed if p not in order]:
+        own.append(("C5", "signed_off names %r, which is not an iteration phase" % bad))
+    if phase in order:
+        missing = [p for p in order[:order.index(phase)] if p not in signed]
+        if missing and phase not in forced:
+            own.append(("C5", "in %s but %s never signed off" % (phase, ", ".join(missing))))
+    if ifm.get("status") == "signed-off" and phase not in signed:
+        own.append(("C5", "status is signed-off but %s is not in signed_off" % phase))
+
+    def doc(p):
+        return os.path.join(folder, "%s.md" % p)
+
+    for p in sorted(set(signed + ([phase] if phase in order else [])), key=order.index):
+        if p not in order:
+            continue
+        if not os.path.exists(doc(p)):
+            own.append(("C6", "%s.md does not exist" % p))
+            continue
+        own += _edit_log_problems(doc(p), "%s.md" % p)
+        if p in signed:
+            own += _todo_problems(doc(p), "%s.md" % p)
+
+    takes = ifm.get("takes", [])
+    scope_ids = set(_requirement_rows(scope_text)) if scope_text is not None else None
+    if scope_ids is not None:
+        unknown = [rid for rid in takes if rid not in scope_ids]
+        if unknown:
+            own.append(("C29", "takes %s, which %s not a Must, Should or Could in 1-scope.md; a "
+                               "requirement must be in the agreed scope before it is built"
+                        % (", ".join(unknown), "is" if len(unknown) == 1 else "are")))
+    musts = [rid for rid in takes if rid.startswith("M")]
+    # design content is held to account at design's sign-off and once it is signed; an iteration
+    # forced past design is not (forced: records that)
+    if os.path.exists(doc("2-design")) and (phase == "2-design" or "2-design" in signed):
+        design = _read(doc("2-design"))
+        if not takes:
+            own.append(("C9", "takes: lists no requirements; the design says which requirements "
+                              "of the scope this iteration takes, and takes: records them"))
+        missing = [rid for rid in takes if not re.search(r"\b%s\b" % re.escape(rid), design)]
+        if missing:
+            own.append(("C9", "design never mentions %s" % ", ".join(missing)))
+        if not EVIDENCE.search(design):
+            own.append(("C10", "design holds no evidence block. Any claim about a system you do "
+                               "not control must quote the command and output that prove it -- "
+                               "use: europa evidence <command>"))
+    if phase in ("3-code", "4-review") and os.path.exists(doc("3-code")):
+        own += _acceptance_problems(_read(doc("3-code")), musts)  # C17
+    own += _accepted(root, ifm)  # C18
+    if phase == "4-review" and os.path.exists(doc("4-review")):
+        own += _review_problems(_read(doc("4-review")))  # C20
+        met = _met_rows_at(doc("4-review"))  # C24, for what this iteration takes
+        if met is None:
+            own.append(("C24", "4-review.md has no Requirements met table"))
+        else:
+            for rid in takes:
+                cells = met.get(rid)
+                if cells is None:
+                    own.append(("C24", "%s has no row in Requirements met" % rid))
+                elif len(cells) < 4 or not _real(cells[3]):
+                    own.append(("C24", "%s has no verdict for the iteration as reviewed" % rid))
+
+    declared = build_declared | state.open_questions(ibody)
+    docs = [layout.iteration_state_path(root, build, name)] + [
+        doc(p) for p in order if os.path.exists(doc(p))]
+    own += _questions_in(root, docs, declared, ifm.get("blocked_on", []))
+    problems += [(code, "%s: %s" % (name, message)) for code, message in own]
+    if ifm.get("status") == "abandoned":
+        return bookkeeping_only(problems)
+    return problems
+
+
+def _questions_in(root, paths, declared, blocked_on):
+    """C11: every O<n> these documents mention, and every blocked_on, is a declared question."""
+    referenced = set()
+    for path in paths:
+        referenced |= set(re.findall(r"\bO\d+\b", _read(path)))
+    problems = [("C11", "%s is referenced but not in the state file's open questions" % ref)
+                for ref in sorted(referenced - declared)]
+    problems += [("C11", "blocked_on names %s, which is not an open question" % ref)
+                 for ref in sorted(set(blocked_on) - declared)]
+    return problems
+
+
+def _one_in_progress(fm, iterations):
+    """C28: at most one iteration is unfinished, and the build's iteration: names it."""
+    unfinished = sorted(n for n, (ifm, _) in iterations.items() if not nested.done(ifm))
+    current = nested.current(fm)
+    problems = []
+    if len(unfinished) > 1:
+        problems.append(("C28", "%s are all in progress; one iteration at a time"
+                                % ", ".join(unfinished)))
+    if current and current in iterations and current not in unfinished:
+        problems.append(("C28", "iteration: names %s, which is finished; clear it" % current))
+    for name in unfinished:
+        if name != current:
+            problems.append(("C28", "%s is in progress but the build's iteration: does not name "
+                                    "it" % name))
+    return problems
+
+
+# A verdict that says a requirement is not met, although it is a real verdict.
+NOT_MET = re.compile(r"^(fail|not\b)", re.I)
+
+
+def coverage(root, build):
+    """C27: every Must, Should and Could in the scope is met by an iteration that passed review.
+
+    Run when the build goes to publish and at publish's sign-off. A requirement the build will not
+    deliver after all leaves the scope by amendment, into the Won't-have list with a destination;
+    it is never quietly left unmet.
+    """
+    path = os.path.join(layout.build_dir(root, build), "1-scope.md")
+    if not os.path.exists(path):
+        return [("C27", "1-scope.md does not exist, so nothing can be shown as met")]
+    wanted = list(_requirement_rows(_read(path)))
+    met = {}
+    for name in layout.iterations(root, build):
+        found = _iteration_state(root, build, name)
+        if isinstance(found, list) or not nested.done(found[0]) \
+                or found[0].get("status") == "abandoned":
+            continue
+        rows = _met_rows_at(os.path.join(layout.iteration_dir(root, build, name), "4-review.md"))
+        for rid in found[0].get("takes", []):
+            cells = (rows or {}).get(rid)
+            verdict = re.sub(r"[*_`]", "", cells[3]).strip() if cells and len(cells) > 3 else ""
+            if _real(verdict) and not NOT_MET.match(verdict):
+                met.setdefault(rid, name)
+    return [("C27", "%s is in the scope but no iteration that passed review meets it" % rid)
+            for rid in wanted if rid not in met]
+
+
+def _owed_to_live(root, build, iterations, publish):
+    """C25 for a build made of iterations: everything an iteration's review owes to publish has a
+    row in the build's delivery test, with a result."""
+    owed = []
+    for name, (ifm, _) in sorted(iterations.items()):
+        if not nested.done(ifm):
+            continue
+        rows = _met_rows_at(os.path.join(layout.iteration_dir(root, build, name), "4-review.md"))
+        for rid, cells in (rows or {}).items():
+            if len(cells) > 4 and _real(cells[4]) and not NOTHING_OWED.match(cells[4].strip()):
+                owed.append((name, rid))
+    if not owed:
+        return []
+    lines = _section(_read(publish), DELIVERY_TEST_HEADING) if os.path.exists(publish) else None
+    rows = _rows(lines or [])
+    test = "live check" if delivery(brief_facts(root)) == "deploy" else "install test"
+    problems = []
+    for name, rid in owed:
+        proving = [r for r in rows if re.search(r"\b%s\b" % rid, r)]
+        if not proving:
+            problems.append(("C25", "the review of %s owes %s to publish, but the %s has no row "
+                                    "for it" % (name, rid, test)))
+        elif not any(_real(_cells(r)[-1]) for r in proving):
+            problems.append(("C25", "%s's %s row has no result yet" % (rid, test)))
     return problems
 
 
@@ -282,7 +507,11 @@ def _requirements(root, build, fm):
     path = layout.phase_path(root, build, "1-requirements")
     if not os.path.exists(path):
         return []
-    text = _read(path)
+    return _moscow_problems(_read(path))
+
+
+def _moscow_problems(text):
+    """C7 and C8 for a requirements or scope document."""
     sections, stray, extra_rows = _moscow(text)
 
     problems = []
@@ -342,8 +571,13 @@ def _agreed(root, build, fm):
     path = layout.phase_path(root, build, "1-requirements")
     if not os.path.exists(path):
         return []
+    return _agreed_problems(_read(path))
+
+
+def _agreed_problems(text):
+    """C22 for a requirements or scope document."""
     problems = []
-    for rid, cells in _requirement_rows(_read(path)).items():
+    for rid, cells in _requirement_rows(text).items():
         if len(cells) < 4:
             problems.append(("C22", "%s has no Accepted by and Agreed columns" % rid))
             continue
@@ -412,10 +646,14 @@ def _acceptance(root, build, fm):
     if not (os.path.exists(dev) and os.path.exists(req)):
         return []
     musts = [rid for rid, _ in _moscow(_read(req))[0]["M"]]
+    return _acceptance_problems(_read(dev), musts)
 
+
+def _acceptance_problems(text, musts):
+    """C17: each of these Musts has a real verdict in the code document's acceptance table."""
     verdicts = {}
     inside = False
-    for line in _read(dev).split("\n"):
+    for line in text.split("\n"):
         if ACCEPTANCE_HEADING.match(line):
             inside = True
             continue
@@ -457,16 +695,21 @@ def _edit_logs(root, build, fm):
         wanted.append(fm["phase"])
     problems = []
     for phase in sorted(set(wanted), key=model.phase_index):
-        path = layout.phase_path(root, build, phase)
-        if not os.path.exists(path):
-            continue
-        lines = _section(_read(path), EDIT_LOG_HEADING)
-        if lines is None:
-            problems.append(("C19", "%s.md has no Edit log section" % phase))
-        elif not any(DATED_ENTRY.match(l) for l in lines):
-            problems.append(("C19", "%s.md has no dated entry in its Edit log "
-                                    "(- **YYYY-MM-DD** what changed)" % phase))
+        problems += _edit_log_problems(layout.phase_path(root, build, phase), "%s.md" % phase)
     return problems
+
+
+def _edit_log_problems(path, label):
+    """C19 for one document, named by label in the message."""
+    if not os.path.exists(path):
+        return []
+    lines = _section(_read(path), EDIT_LOG_HEADING)
+    if lines is None:
+        return [("C19", "%s has no Edit log section" % label)]
+    if not any(DATED_ENTRY.match(l) for l in lines):
+        return [("C19", "%s has no dated entry in its Edit log "
+                        "(- **YYYY-MM-DD** what changed)" % label)]
+    return []
 
 
 def _rows(lines):
@@ -482,24 +725,32 @@ def _review(root, build, fm):
     path = layout.phase_path(root, build, "4-review")
     if not os.path.exists(path):
         return []
-    text = _read(path)
+    return _review_problems(_read(path))
+
+
+def _review_problems(text, label="4-review.md"):
+    """C20 for one review document."""
     problems = []
     lines = _section(text, FINAL_ACCEPTANCE_HEADING)
     rows = _rows(lines) if lines is not None else []
     if not rows:
-        problems.append(("C20", "4-review.md has no final acceptance test recorded"))
+        problems.append(("C20", "%s has no final acceptance test recorded" % label))
     for row in rows:
         if not _real(_cells(row)[-1]):
             problems.append(("C20", "final acceptance row has no verdict yet: %s" % row.strip()[:60]))
     steps = _section(text, NEXT_STEPS_HEADING)
     if not steps or not "".join(steps).strip():
-        problems.append(("C20", "4-review.md has no Next steps: say what the next build should be"))
+        problems.append(("C20", "%s has no Next steps: say what the next build should be" % label))
     return problems
 
 
 def _met_rows(root, build):
     """The review's Requirements met table, as {id: cells}."""
-    path = layout.phase_path(root, build, "4-review")
+    return _met_rows_at(layout.phase_path(root, build, "4-review"))
+
+
+def _met_rows_at(path):
+    """A review document's Requirements met table, as {id: cells}; None if it has none."""
     if not os.path.exists(path):
         return None
     lines = _section(_read(path), REQUIREMENTS_MET_HEADING)
@@ -646,13 +897,17 @@ def _no_todos(root, build, fm, small):
     if small and fm.get("status") != "signed-off":
         return []
     for path in targets:
-        if not os.path.exists(path):
-            continue
-        for number, line in enumerate(_read(path).split("\n"), 1):
-            if TODO.search(line):
-                problems.append(("C12", "%s:%d still says %s in a signed-off phase"
-                                 % (os.path.basename(path), number, TODO.search(line).group(1))))
+        problems += _todo_problems(path, os.path.basename(path))
     return problems
+
+
+def _todo_problems(path, label):
+    """C12 for one signed-off document."""
+    if not os.path.exists(path):
+        return []
+    return [("C12", "%s:%d still says %s in a signed-off phase"
+             % (label, number, TODO.search(line).group(1)))
+            for number, line in enumerate(_read(path).split("\n"), 1) if TODO.search(line)]
 
 
 def _tag(root, build, fm):
@@ -668,15 +923,16 @@ def _tag(root, build, fm):
     return [] if found else [("C13", "every phase is signed off but the tag %s does not exist" % tag)]
 
 
-def _brief(root, fm=None):
+def _brief(root, fm=None, building=None):
     path = layout.brief_path(root)
     if not os.path.exists(path):
         return [("C14", "no project brief at docs/project.md. europa cannot learn this "
                         "project's commands -- run: europa-docs project")]
     problems = []
     facts = _facts(_read(path))
-    phase = (fm or {}).get("phase", "")
-    building = model.phase_index(phase) >= model.phase_index(model.ACCEPT_PHASE)
+    if building is None:
+        phase = (fm or {}).get("phase", "")
+        building = model.phase_index(phase) >= model.phase_index(model.ACCEPT_PHASE)
     if building and _blank(facts.get("test", "")):
         problems.append(("C16", "coding has started but the brief records no test "
                                 "command. Testable code is the point; record how to run it"))
@@ -755,6 +1011,13 @@ def gate(root, me):
         if fm.get("status") == "signed-off" and model.finished(fm):
             continue
         problems = [(c, m) for c, m in validate(root, build) if c not in MACHINE_ONLY]
+        if model.has_iterations(fm):
+            # the status that says whether work claims to be done is the working level's: the
+            # iteration's while the build is iterating
+            try:
+                fm = nested.working(root, build, fm)[1]
+            except (OSError, state.StateError):
+                pass
         if fm.get("status") in ("in-progress", "blocked"):
             # mid-phase: an unfinished document is not a gate crossed
             problems = bookkeeping_only(problems)

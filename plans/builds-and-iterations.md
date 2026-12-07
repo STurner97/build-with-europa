@@ -295,3 +295,13 @@ Each stage ends with the full test suite passing and Scott's agreement before th
   Won't-have, iteration plan); `iteration/2-design.md`, `3-code.md`, `4-review.md` and
   `build/5-publish.md` are copies of the flat ones until stages 4 and 7. Navigation for builds of
   iterations is skipped until stage 6. C16 still reads the build's phase (stage 3). 207 tests.
+- **2026-12-07** — Stage 3 done: checks split by level as in *Checks*, iteration messages
+  prefixed with the iteration's name. C27 (coverage) is checked in `5-publish` and is
+  gate-only; `phase 5-publish` also refuses while the scope is not all met (`--force` is
+  recorded, but publish's sign-off still needs coverage). A verdict starting "Fail" or "Not"
+  meets nothing. C28 and C29 always hold, mid-phase too. Choices made on the way: an iteration's
+  design is checked (C9, C10) only in design or once design is signed, so an iteration forced past
+  design is not; C16 counts as building once any iteration is in `3-code` or later; an iteration
+  may cite its own open questions and the build's (C11); the Stop hook reads the iteration's
+  status while the build is iterating. Old flat builds: `check`, `status`, every
+  `status <build>` and `index` identical on copies of Jupiter, BIPS and SystemsWeb. 223 tests.

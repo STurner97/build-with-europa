@@ -192,6 +192,17 @@ def _build_phase(root, build, path, fm, body, target, force, reopen, out):
         if missing:
             fm["forced"] = _add(fm.get("forced", []), target)
             out.say("forced past unsigned: %s (recorded in forced:)" % ", ".join(missing))
+        if not missing:
+            from .cmd_check import coverage
+            unmet = coverage(root, build)
+            if unmet and not force:
+                out.fail("cannot enter 5-publish: the scope is not all met yet --\n%s\nStart an "
+                         "iteration that takes what is left, or amend the scope to move it to "
+                         "Won't have; or pass --force" % "\n".join("  " + m for _, m in unmet))
+                return 1
+            if unmet:
+                fm["forced"] = _add(fm.get("forced", []), target)
+                out.say("forced past unmet requirements (recorded in forced:)")
         if not busy:
             fm["iteration"] = ""
 
