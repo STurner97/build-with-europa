@@ -2770,5 +2770,132 @@ class TestLiteLayout(Base):
         self.assertNotIn("Colours", text, "a dropped Won't-have is settled")
         self.assertIn("Nothing left in this build.", text)
 
+
+class TestLitePhases(Base):
+    """Lite builds, stage 2: every phase and gate (L1), signed off at the build's own level."""
+
+    def lite(self):
+        code, text = self.run_cmd("new", "thing", "--lite", "--title", "Thing")
+        self.assertEqual(code, 0, text)
+        self.good_brief()
+
+    def doc(self, phase):
+        return "%s/%s.md" % (LITE_DIR, phase)
+
+    def enter(self, phase):
+        code, text = self.run_cmd("phase", phase)
+        self.assertEqual(code, 0, text)
+        self.log(self.doc(phase))
+        return text
+
+    def sign(self):
+        self.commit()
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 0, text)
+        return text
+
+    def through(self, last):
+        self.lite()
+        for phase in ["1-scope", "2-design", "3-code", "4-review", "5-publish"]:
+            self.enter(phase)
+            if phase == last:
+                return
+            self.sign()
+
+    def test_a_lite_build_runs_every_phase_and_gate(self):
+        self.lite()
+        text = self.enter("1-scope")
+        self.assertIn("created %s" % self.doc("1-scope"), text)
+        self.assertIn("gate: developer agrees the scope as a whole", text)
+        self.assertIn("model: opus", text)
+        text = self.sign()
+        self.assertIn("next: europa phase 2-design", text)
+        self.assertIn("claude --model opus", text)
+        self.enter("2-design")
+        self.assertIn("and the rating of every check", state.read(LITE_STATE)[0]["gate"])
+        self.sign()
+        text = self.enter("3-code")
+        self.assertEqual(state.read(LITE_STATE)[0]["step"], "write")
+        text = self.sign()
+        self.assertIn("accepted:", text)
+        self.assertIn("accepted", state.read(LITE_STATE)[0])
+        self.enter("4-review")
+        self.sign()
+        self.enter("5-publish")
+        text = self.sign()
+        self.assertIn("tagged build/%s" % LITE, text)
+        fm = state.read(LITE_STATE)[0]
+        self.assertEqual(fm["signed_off"], ["1-scope", "2-design", "3-code", "4-review",
+                                            "5-publish"])
+        self.assertEqual(fm["next"], "build complete")
+        self.assertIn("1-scope=t", fm["signed_off_by"])
+        from europa_lib import model
+        self.assertTrue(model.finished(fm))
+        self.commit()
+        code, text = self.run_cmd("check")
+        self.assertEqual(code, 0, text)
+        self.assertIn("build complete", self.run_cmd("status")[1])
+
+    def test_each_phase_document_comes_from_the_lite_templates(self):
+        self.through("5-publish")
+        scope = self.read(self.doc("1-scope"))
+        self.assertIn("# Build %s — Phase 1: Scope" % LITE, scope)
+        self.assertIn("| # | Requirement | Accepted by |\n", scope, "no Agreed column (L3)")
+        self.assertNotIn("Iteration plan", scope)
+        self.assertNotIn("## Outcomes", scope)
+        self.assertIn("| # | Check | Likelihood | Impact | Who |", self.read(self.doc("2-design")))
+        for phase in ("3-code", "4-review", "5-publish"):
+            self.assertIn("| # | Check | Likelihood | Impact | Who | Result |",
+                          self.read(self.doc(phase)), phase)
+        self.assertNotIn("## Feature plan", self.read(self.doc("2-design")))
+        self.assertIn("Lite build · Phase 5 of 5: Publish", self.read(self.doc("5-publish")))
+
+    def test_a_gate_cannot_be_skipped(self):
+        self.lite()
+        self.enter("1-scope")
+        code, text = self.run_cmd("phase", "3-code")
+        self.assertEqual(code, 1)
+        self.assertIn("cannot enter 3-code: 1-scope, 2-design not signed off", text)
+        self.assertIn("gate for 1-scope: developer agrees the scope as a whole", text)
+
+    def test_a_lite_build_has_only_its_own_phases(self):
+        self.lite()
+        for name, says in (("1-requirements", "unknown phase '1-requirements'"),
+                           ("iterating", "unknown phase 'iterating'")):
+            code, text = self.run_cmd("phase", name)
+            self.assertEqual(code, 1, name)
+            self.assertIn(says, text)
+            self.assertIn("Phases are: 1-scope, 2-design, 3-code, 4-review, 5-publish", text)
+        code, text = self.run_cmd("phase", "2-design", "--iteration", "01")
+        self.assertEqual(code, 1)
+        self.assertIn("is a lite build: it has no iterations", text)
+
+    def test_reopen_goes_back_as_in_an_old_build(self):
+        self.through("4-review")
+        code, text = self.run_cmd("phase", "3-code")
+        self.assertEqual(code, 1)
+        self.assertIn("pass --reopen", text)
+        code, text = self.run_cmd("phase", "3-code", "--reopen")
+        self.assertEqual(code, 0, text)
+        self.assertIn("cleared accepted", text)
+        fm = state.read(LITE_STATE)[0]
+        self.assertEqual(fm["signed_off"], ["1-scope", "2-design"])
+        self.assertEqual(fm["reopened"], ["3-code"])
+        self.assertNotIn("accepted", fm)
+        self.assertEqual(fm["step"], "write")
+
+    def test_code_is_signed_off_against_a_clean_tree(self):
+        self.through("3-code")
+        self.commit()
+        self.write("stray.txt", "x")
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 1)
+        self.assertIn("working tree is not clean", text)
+
+    def test_evidence_goes_into_the_lite_phase_document(self):
+        self.through("2-design")
+        self.run_cmd("evidence", "echo proof")
+        self.assertIn("$ echo proof", self.read(self.doc("2-design")))
+
 if __name__ == "__main__":
     unittest.main()

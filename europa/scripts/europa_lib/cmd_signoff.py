@@ -23,8 +23,10 @@ def run(args, out):
     path = layout.state_path(root, build)
     fm, body = state.read(path)
     phase = model.canonical(named_phase or fm.get("phase"))
+    # an old flat build, or a lite build: every phase at the build's own level
+    order = model.phases(fm)
 
-    if phase not in model.PHASES:
+    if phase not in order:
         out.fail("%r is not a phase" % phase)
         return 1
     if fm.get("status") == "abandoned":
@@ -43,7 +45,7 @@ def run(args, out):
         return 1
 
     signed = fm.get("signed_off", [])
-    would_complete = all(p in set(signed) | {phase} for p in model.PHASES)
+    would_complete = all(p in set(signed) | {phase} for p in order)
     # Code is signed off against a commit, so there must be one: a dirty tree would sign
     # off code nobody can check out again.
     accepting = phase == model.ACCEPT_PHASE and phase not in signed
@@ -76,7 +78,7 @@ def run(args, out):
         out.say("%s was already signed off" % phase)
     else:
         signed.append(phase)
-        fm["signed_off"] = sorted(set(signed), key=model.phase_index)
+        fm["signed_off"] = sorted(set(signed), key=lambda p: model.phase_index(p, fm))
         # who, from git rather than prose: documents name roles, but a team needs to know which
         # developer approved. A phase reopened and signed again keeps only its latest signer.
         others = [e for e in fm.get("signed_off_by", []) if not e.startswith(phase + "=")]
@@ -101,7 +103,7 @@ def run(args, out):
         out.say("tags are not releases: making a GitHub Release from a tag is the developer's act")
         fm["next"] = "build complete"
     else:
-        remaining = [p for p in model.PHASES if p not in fm["signed_off"]]
+        remaining = [p for p in order if p not in fm["signed_off"]]
         fm["next"] = "advance to %s" % remaining[0]
         out.say("next: europa phase %s" % remaining[0])
         # A phase boundary is a session boundary: the state file carries everything across, and a

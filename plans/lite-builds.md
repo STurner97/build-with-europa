@@ -135,4 +135,12 @@ Each stage ends with the full test suite passing, old builds unchanged on the th
   tag; the content checks are stage 3's. `format` and `iteration adopt` refuse a lite build.
   `candidates` now reads finished lite builds and builds made of iterations too (it read only old
   flat builds). Old builds unchanged on the three copies. 255 tests.
+- **2026-12-07** — Stage 2 done (L1). `phase` and `signoff` take a lite build through all five
+  phases and gates at the build's own level, from the build's own phase list and gates: `1-scope`
+  to `5-publish`, the model printed at each, code signed off against a clean tree with its
+  accepted commit, `--reopen` as in an old build, the tag at publish. The lite phase templates
+  (L7's sections) were written in this stage, since `phase` makes the documents; stage 4 keeps
+  the phase files and the router. Every rated-check table has one shape:
+  `| # | Check | Likelihood | Impact | Who |`, plus `Result` from code on. Old builds unchanged on
+  the three copies. 262 tests.
 

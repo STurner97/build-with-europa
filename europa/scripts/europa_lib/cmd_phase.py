@@ -21,25 +21,28 @@ def run(args, out):
     if layout.is_nested(root, build):
         return _run_nested(root, build, model.canonical(wanted[0]), force, reopen,
                            named_iteration, out)
+    path = layout.state_path(root, build)
+    fm, body = state.read(path)
+    # an old flat build, or a lite build: every phase in the build's own folder
+    lite = model.is_lite(fm)
+    order, gates = model.phases(fm), model.gates(fm)
     if named_iteration:
-        out.fail("%s is an old flat build: it has no iterations" % build)
+        out.fail("%s is %s: it has no iterations" % (build, "a lite build" if lite else
+                                                     "an old flat build"))
         return 1
 
     target = model.canonical(wanted[0])
     if target in model.RETIRED:
         out.fail("%s is a retired phase name; its work now lives in %s. Phases are: %s"
-                 % (target, model.RETIRED[target], ", ".join(model.PHASES)))
+                 % (target, model.RETIRED[target], ", ".join(order)))
         return 1
     if model.is_reserved(target):
         out.fail("%s is out of scope: a release is the developer's act, not a phase. Phases are: "
-                 "%s" % (target, ", ".join(model.PHASES)))
+                 "%s" % (target, ", ".join(order)))
         return 1
-    if target not in model.PHASES:
-        out.fail("unknown phase %r. Phases are: %s" % (target, ", ".join(model.PHASES)))
+    if target not in order:
+        out.fail("unknown phase %r. Phases are: %s" % (target, ", ".join(order)))
         return 1
-
-    path = layout.state_path(root, build)
-    fm, body = state.read(path)
 
     if fm.get("status") == "abandoned":
         out.fail("%s is abandoned and its code rolled back; start a new build instead "
@@ -53,28 +56,31 @@ def run(args, out):
     # Going back is a deliberate act: a defect found in review that is too big to fix there
     # returns to code. It unsigns that phase and every later one, so the next sign-off is
     # real, and drops the accepted commit, which the re-acceptance records afresh.
-    current = model.phase_index(fm.get("phase"))
-    if model.phase_index(target) < current:
+    def index(phase):
+        return model.phase_index(phase, fm)
+
+    current = index(fm.get("phase"))
+    if index(target) < current:
         if not reopen:
             out.fail("%s is behind the current phase %s. Going back unsigns it and every later "
                      "phase; pass --reopen to do that deliberately" % (target, fm.get("phase")))
             return 1
-        later = model.PHASES[model.phase_index(target):]
+        later = order[index(target):]
         unsigned = [p for p in fm.get("signed_off", []) if p in later]
         fm["signed_off"] = [p for p in fm.get("signed_off", []) if p not in later]
-        if model.phase_index(target) <= model.phase_index(model.ACCEPT_PHASE) and "accepted" in fm:
+        if index(target) <= index(model.ACCEPT_PHASE) and "accepted" in fm:
             del fm["accepted"]
             out.say("cleared accepted: the re-acceptance records a new commit")
-        fm["reopened"] = sorted(set(fm.get("reopened", []) + [target]), key=model.phase_index)
+        fm["reopened"] = sorted(set(fm.get("reopened", []) + [target]), key=index)
         out.say("reopened %s; unsigned %s (recorded in reopened:)"
                 % (target, ", ".join(unsigned) or "nothing"))
 
     signed = fm.get("signed_off", [])
-    missing = [p for p in model.phases_before(target) if p not in signed]
+    missing = [p for p in model.phases_before(target, fm) if p not in signed]
     if missing and not force:
         out.fail("cannot enter %s: %s not signed off. Sign off first, or pass --force"
                  % (target, ", ".join(missing)))
-        out.say("gate for %s: %s" % (missing[0], model.GATES[missing[0]]))
+        out.say("gate for %s: %s" % (missing[0], gates[missing[0]]))
         return 1
     if missing and force:
         fm["forced"] = sorted(set(fm.get("forced", []) + [target]))
@@ -86,7 +92,10 @@ def run(args, out):
     if small:
         out.say("size is small: no phase document, everything stays in 0-build.md")
     elif not os.path.exists(doc):
-        text = docs.template("%s.md" % target, {"ID": build_id.parse(build)[0]})
+        if lite:
+            text = docs.template("lite/%s.md" % target, {"ID": build})
+        else:
+            text = docs.template("%s.md" % target, {"ID": build_id.parse(build)[0]})
         nav = docs.nav(root, build, target, fm, body)
         text, _ = docs.replace_region(text, docs.NAV_OPEN, docs.NAV_CLOSE, nav)
         with open(doc, "w", encoding="utf-8") as fh:
@@ -107,7 +116,7 @@ def run(args, out):
             fm["step"] = model.STEPS[0]
     elif "step" in fm:
         del fm["step"]
-    fm["gate"] = model.GATES[target]
+    fm["gate"] = gates[target]
     if small:
         fm["next"] = "work %s inside 0-build.md" % target
     elif target == model.ACCEPT_PHASE:
