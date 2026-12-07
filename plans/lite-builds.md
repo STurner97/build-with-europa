@@ -1,6 +1,7 @@
 # Plan — lite builds (stage 9 of builds-and-iterations)
 
-Status: **signed off 2026-12-07.** Stages 1–5 done; the trial and release (6) to come.
+Status: **signed off 2026-12-07.** Stages 1–5 done; stage 6's trial passed, release waits on
+the developer.
 
 ## Why
 
@@ -176,3 +177,15 @@ Each stage ends with the full test suite passing, old builds unchanged on the th
   a signed-off design is unsigned, to be approved again as the iteration's. Dated lines in each
   edit log and in the build's *what changed*. Documented in dispatcher.md, the router and
   lite.md. Old builds unchanged on the three copies. 279 tests.
+- **2026-12-07** — Stage 6 trial, on a copy of BIPS. A lite build (remove three stray debug
+  pages) ran every phase and gate. The developer was asked for 2 checks (login and a company,
+  in code and live); the agent checked 4 with quoted evidence; 1 live check was recorded as a
+  risk accepted, listed at the publish sign-off. Documents ran 48–78 lines each, prompts
+  included. The design's evidence caught a wrong first claim ("nothing references the pages":
+  the packager's self-test does, on a fixed older commit, so it is unaffected). Promotion
+  trialled in design (through the iteration's design sign-off into code) and in scope (rows
+  `proposed`, C22 until agreed, then `iteration new`); refused after code and for a build that
+  is not lite. Old builds unchanged on the three copies; 279 tests. Two frictions found, both
+  older than lite and in every kind of build: with several builds in progress, the bare
+  `next: europa phase …` that `new` and `signoff` print fails until the build is named; and
+  `evidence` takes no build argument, though the "several builds" error says to name one.
