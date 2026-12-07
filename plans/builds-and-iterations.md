@@ -1,0 +1,275 @@
+# Plan: builds made of iterations
+
+Agreed with Scott on 7 December 2026. Implement it by editing the skills directly, never through a
+Europa build (building versions through Pipeline itself is why the 26 October attempt was
+reverted). Agree each stage with Scott before starting it. **Do not release this change until
+lite builds are designed** (see *Not in this plan*). Release means giving it to other developers.
+Working on it in Scott's live `~/.claude/skills` is fine, as long as every stage starts from a
+commit that can be rolled back to.
+
+## Why
+
+- Several builds that go live together had no shared home. The 8 teacher-dashboard builds sat
+  at `5-publish` for weeks, each waiting for the same go-live. They also caused the "several
+  builds in progress" error, and signing them off needed a hand-written script.
+- Version numbers were never used: all 14 builds across Jupiter, BIPS and SystemsWeb record
+  `version: none`, and no project distributes a package.
+- A build had no scope above its own requirements, so nothing limited how far a body of work
+  could grow.
+
+## Decisions
+
+| # | Decision |
+|---|---|
+| D1 | A **build** is the body of work that goes live together. It holds one or more **iterations**. |
+| D2 | The build owns the **scope**: the problems it solves, the outcomes it must reach, and the MoSCoW requirements. The developer signs the scope off. |
+| D3 | Adding or changing a requirement after sign-off is a recorded decision. Use the existing rule: amend the row, set it back to `proposed`, and the developer agrees it again. Scope cannot grow through an iteration. |
+| D4 | Each iteration takes a set of the build's requirements and runs design, code and review. Which requirements an iteration takes can change freely while work goes on. Every scoped requirement must be met by some iteration before publish. |
+| D5 | **Publish happens once per build.** It is refused until every iteration has passed review and every Must is met by an iteration. |
+| D6 | Several builds can be in progress at once. Inside one build, **only one iteration is in progress** at a time. An iteration stops being in progress when its review is signed off. |
+| D7 | Version numbers, the word "version", `stage`, `VERSIONS.md` and `v<version>` tags are removed. |
+| D8 | Build folder: `<date>.<branch>.<slug>`, for example `2026-10-07.teacher-dashboard.deep-insights`. No initials and no counter. `new` refuses a name that already exists. The developer is recorded in `owner:`. |
+| D9 | Iteration folder: `<NN>-<slug>` inside the build, for example `01-slt-oversight`. |
+| D10 | Phases are numbered in the order the whole process runs. The build has `1-scope` and `5-publish`. Each iteration has `2-design`, `3-code` and `4-review`. |
+| D11 | **Single-iteration builds are not supported yet.** They will become **lite** builds, a smaller process with fewer hurdles, designed separately. |
+| D12 | Old flat builds (phases 1 to 5 in one folder) are never moved or rewritten. The dispatcher keeps reading them exactly as it does today. |
+| D13 | The 8 teacher-dashboard builds parked at publish are **adopted** by a new build as its iterations. Their folders stay where they are, and they go live through the new build's single publish. |
+| D14 | The 11 skills merge into **one `europa` skill**. Its `SKILL.md` is the router and the shared rules. Each phase and action is a file the router reads when it is needed. The developer calls it as `/europa`, or `/europa <phase or action>`, for example `/europa signoff`. |
+
+## Layout
+
+```
+docs/development/
+  2026-10-07.teacher-dashboard.deep-insights/   the build
+    0-build.md        state: phase, status, sign-offs, current iteration, next
+    1-scope.md        problems, outcomes, MoSCoW, Won't-have, iteration plan; signed off
+    5-publish.md      one go-live checklist, release notes, live checks; signed off
+    01-slt-oversight/                           an iteration
+      0-iteration.md  state: phase, status, step, requirements it takes, sign-offs, accepted
+      2-design.md
+      3-code.md
+      4-review.md
+    02-qi-data-layer/
+      ...
+  ST261021.teacher-dashboard.01.slt-oversight/  an old flat build: unchanged (D12)
+```
+
+## The flow
+
+| Level | Phase | Document | Gate — the developer passes it | Model |
+|---|---|---|---|---|
+| Build | `1-scope` | `1-scope.md` | Agrees the scope: problems, outcomes, MoSCoW, Won't-have | opus |
+| Iteration | `2-design` | `2-design.md` | Approves the design for the requirements this iteration takes | opus |
+| Iteration | `3-code` | `3-code.md` | Accepts the iteration: its requirements accepted, tests passing, clean tree | sonnet |
+| Iteration | `4-review` | `4-review.md` | Final acceptance passed, documents true, next steps written | opus |
+| Build | `5-publish` | `5-publish.md` | Confirms the build is live and works | sonnet |
+
+- After `1-scope` is signed off, the build is **iterating**. `europa iteration new <slug>` starts
+  the next iteration. That command is refused while another iteration in the same build is in
+  progress (D6).
+- `3-code` keeps its write, verify and accept steps and the `step:` line.
+- `--reopen` works inside an iteration as it does today. Reopening `1-scope` happens only to
+  change the scope's framing (problems, outcomes). A changed requirement uses D3 and needs no
+  reopen.
+- `5-publish` can start once every iteration has signed off `4-review` (or was abandoned) and the
+  coverage rule below holds.
+
+## Scope document (`1-scope.md`)
+
+The current `1-requirements.md`, refocused:
+
+1. **Problems** — what is wrong now, for whom, and the evidence for it.
+2. **Outcomes** — what is true for people when the build is live. Each outcome is tied to the
+   requirements that deliver it.
+3. **Requirements** — MoSCoW rows with *Accepted by* and *Agreed* columns, as today (C22).
+4. **Won't-have** — as today, with destinations.
+5. **Iteration plan** — which requirements each planned iteration takes. **Not part of the
+   sign-off**: it is edited freely as the work goes on (D4).
+6. **Research topics** for the first design.
+
+## State files
+
+`0-build.md` (build): `build`, `phase` (`1-scope`, `iterating` or `5-publish`), `status`,
+`owner`, `format`, `signed_off` (`1-scope`, `5-publish`), `signed_off_by`, `iteration` (the
+folder of the one in progress, or blank), `gate`, `next`, `blocked_on`, `adopted` (D13 only),
+`updated`.
+
+`0-iteration.md` (iteration): `iteration`, `phase` (`2-design`, `3-code`, `4-review`), `status`,
+`step` (in `3-code` only), `takes` (requirement ids, for example `M1, M2, S3`), `signed_off`,
+`signed_off_by`, `accepted`, `reopened`, `forced`, `gate`, `next`, `blocked_on`, `updated`.
+
+Open questions (`O<n>`) stay in the state file that raises them. An iteration may reference the
+build's open questions.
+
+## Coverage rule
+
+Run by `check`, and by `signoff` for `5-publish`:
+
+- Every Must in `1-scope.md` is in the `takes` of at least one iteration whose `4-review` is
+  signed off, and has a real verdict in that iteration's **Requirements met** table.
+- Every Should and Could is met the same way, or moved to the Won't-have list with a
+  destination. Nothing is left without an owner.
+- An iteration's `takes` lists only ids that exist in `1-scope.md`. A requirement that is not
+  in the scope cannot be built.
+
+## Dispatcher changes
+
+| Command | Change |
+|---|---|
+| `new <slug> [--title]` | Creates a build: `<date>.<branch>.<slug>/0-build.md` and the brief if missing. Refuses a name that exists |
+| `iteration new <slug> [build]` | **New.** Creates `<NN>-<slug>/0-iteration.md` and sets the build's `iteration:`. Refuses before `1-scope` is signed off, or while another iteration is in progress |
+| `iteration adopt <old-build>… [build]` | **New, for D13.** Records old flat builds in `adopted:`. They count as iterations whose review is signed off. Their folders are not moved |
+| `phase <name> [build] [--reopen]` | Build phases act on the build. Iteration phases act on the build's in-progress iteration |
+| `signoff [build]` | Signs off whichever level is current. `5-publish` runs the coverage rule and closes any adopted builds |
+| `status [build]` | One row per build, showing the in-progress iteration and its phase and step (`01-slt-oversight 3-code/verify`). Old flat builds as today |
+| `check [build]`, `evidence`, `next`, `suggest`, `index`, `candidates` | Iteration-aware: the phase document comes from the build, or from its in-progress iteration |
+| `abandon [build] [--iteration <NN>]` | Abandon a whole build, or one iteration. An abandoned iteration's `takes` must move to another iteration or to Won't-have |
+| `format` | Kept for old builds only |
+| `id` | Previews the new folder name |
+
+**Choosing the build.** The build is taken from the current directory, or from the only build in
+progress. When several are in progress, the error names them **and shows the syntax**
+(`europa status <build>`). This fixes the most common error from the session review.
+
+**Removed:** `version:`, `stage:`, `NO_VERSION`, `STAGES`, `VERSIONS.md` generation,
+`reference/versioning.md`, C21, C23 and `v<version>` tags. Old builds' `version: none` lines are
+read and ignored. Publish tags the build `build/<folder>`.
+
+### Checks
+
+| Code | Level |
+|---|---|
+| C1–C4, C11, C14, C15, C19, C26 | Both |
+| C5, C6, C12 | Both: each level against its own phases |
+| C7, C8, C22 | Build: `1-scope.md` |
+| C9, C10 | Iteration: its design mentions every id in `takes` and holds evidence |
+| C16, C17, C18 | Iteration, from `3-code` |
+| C20, C24 | Iteration, in `4-review`; C24 covers its `takes`, not the whole scope |
+| C25 | Build, in `5-publish`: every requirement any iteration's review owes to publish has a live-check row |
+| C13 | Build: a complete build has its tag |
+| **C27 (new)** | Build: the coverage rule |
+| **C28 (new)** | Build: at most one iteration in progress, and `iteration:` names it |
+| **C29 (new)** | Iteration: every id in `takes` exists in `1-scope.md` |
+
+## Skills (D14)
+
+One skill, `~/.claude/skills/europa/`:
+
+```
+europa/
+  SKILL.md          the router: terms, the flow, choosing the build, shared rules, the dispatcher
+  phases/
+    scope.md        was europa-requirements
+    design.md       was europa-design
+    code.md         was europa-code
+    review.md       was europa-review
+    publish.md      was europa-publish
+  actions/
+    signoff.md      was europa-signoff
+    abandon.md      was europa-abandon
+    docs.md         was europa-docs
+    init.md         was europa-init
+  reference/
+    research.md     was europa-research: a method used inside phases, not an action
+    ...             the existing reference files, as today
+  scripts/  templates/  hooks/    as today
+```
+
+**Why.** The 11 descriptions (about 6,200 characters) sit in the context of every session in
+every project, and each phase loaded two skills (the router, then the phase skill). One
+description of about 900 characters replaces them, and one load is enough.
+
+**How the router picks a file.** An argument names it: `/europa code` reads `phases/code.md`, and
+`/europa signoff` reads `actions/signoff.md`. With no argument, the router runs `europa status`
+and reads the file for the current phase of the build in question. The router tells the agent to
+read the file **before doing any work** in that phase. The router's description carries the
+trigger phrases the separate skills had ("sign it off", "looks good", "scrap this build", "where
+were we").
+
+There is no `/europa research`. The phase files send the agent to `reference/research.md`
+whenever a claim needs proof.
+
+**What is lost.** Per-phase `model:` pinning: one skill holds one `model:`, and the router sets
+none. The model is chosen when the developer starts each phase's session (one session per phase).
+`europa phase` and `europa signoff` already print the model to use, and the router repeats it.
+
+| File | Change, beyond the move |
+|---|---|
+| `SKILL.md` | New terms (build, iteration, phase, lite), the flow table, choosing the build, one iteration at a time, how to pick the file |
+| `phases/scope.md` | Problems and outcomes first, then MoSCoW. Suggests how to split the work into iterations. Records amendments under D3 |
+| `phases/design.md`, `phases/code.md`, `phases/review.md` | Work on the in-progress iteration and its `takes`. Review's *Requirements met* covers `takes`. Review lists what it owes to the build's publish |
+| `phases/publish.md` | Build-level. One go-live checklist drawn from every iteration's design and review, release notes, and live checks. Coverage rule first. No version numbers |
+| `actions/signoff.md` | Gates for both levels, and the coverage rule at publish |
+| `actions/abandon.md` | Abandon a build or one iteration |
+| `actions/docs.md`, `actions/init.md` | New layout, new templates, no versions |
+| `reference/research.md` | Moved, not invoked directly: nobody types `/europa research`. The router's shared rules and `phases/design.md`, `code.md` and `review.md` point to it whenever a claim about a system the developer does not control needs proof. Otherwise unchanged |
+
+Every "Load the `europa` skill first" line goes, and every reference to `europa-<name>` becomes
+`/europa <name>`. The dispatcher's printed hints (for example "run: europa-docs project") change
+the same way.
+
+**Templates:** `0-build.md`, `1-scope.md` and `5-publish.md` for the build; `0-iteration.md`,
+`2-design.md`, `3-code.md` and `4-review.md` for each iteration. The old templates stay for
+`format` on old builds.
+
+## Compatibility (D12)
+
+- A folder with `1-requirements.md` or a phase document at its top level and no iteration folders
+  is an **old flat build**. Every command treats it exactly as today, including the
+  `3-development` and `pipeline:` handling.
+- New flat builds cannot be created (D11): `new` always makes a build with iterations.
+- An old flat build is never converted. It is either finished as it is, or adopted.
+- Test on copies of Jupiter, BIPS and SystemsWeb, as for the rename: `check` and `status` must
+  give the same results for every old build, and `index` must not change any old build's
+  documents.
+
+## Adopting the teacher-dashboard builds (D13)
+
+1. `europa new teacher-dashboard` on the `teacher-dashboard` branch. Write `1-scope.md`: the
+   problems and outcomes of the whole dashboard work. Each requirement names the adopted build
+   and requirement that met it, for example `ST261021…/M3`. Sign it off.
+2. `europa iteration adopt` the 8 builds. They count as iterations whose review is signed off.
+   Their own review documents supply verdicts for the coverage rule.
+3. One `5-publish.md` for the whole build, with the combined go-live checklist that today lives
+   in ST261118's `5-publish.md`.
+4. Signing off publish also signs off `5-publish` in each adopted build's state file, pointing to
+   the new build. **This is the one change made to old builds' files.** It is new progress, not a
+   rewrite: those builds really do go live at that moment.
+
+No More Marking (`ST261103`) is also parked at publish but is not teacher-dashboard work. It
+finishes on its own, as an old flat build.
+
+## Order of work
+
+Each stage ends with the full test suite passing and Scott's agreement before the next starts.
+
+1. **Layout and state.** Build and iteration folders, `0-build.md`, `0-iteration.md`, ids
+   (D8, D9), old flat build detection, and choosing the build.
+2. **Phases and sign-off** at both levels: `phase`, `signoff`, `iteration new`, one iteration at
+   a time, `--reopen` inside an iteration.
+3. **Checks:** split C1–C26 by level, and add C27–C29.
+4. **Publish at the build level** and removal of versions (D7).
+5. **Abandon and adopt:** `abandon --iteration` and `iteration adopt`.
+6. **Status, index and navigation:** builds with their iterations; nav between a build and its
+   iterations.
+7. **Templates and skills:** merge the 11 skills into one (D14), then rewrite each phase and
+   action file, then the router. Remove the old skill folders in the same change, so no session
+   sees both.
+8. **Real-data check** on copies of the three repos (see *Compatibility*).
+9. **Lite builds**, designed and agreed separately. **Release only after this.**
+
+## Not in this plan
+
+- **Lite builds** (D11). Smaller in scope with fewer hurdles. To be designed separately, before
+  release.
+- The smaller improvements from the session review: plain-English questions, a Waived verdict,
+  less re-agreement churn, `test: manual:`, asd-ste100 for documents written for others, evidence
+  that names its environment, and committing when asked.
+
+## Edit log
+
+- **2026-12-07** — Written after agreeing D1–D13 with Scott.
+- **2026-12-07** — D14 added: merge the skills into one `europa` skill.
+- **2026-12-07** — Research moved from `actions/` to `reference/research.md`: it is a method used
+  inside phases, not an action the developer asks for.
+- **2026-12-07** — Signed off by Scott. Implementation starts at stage 1.
