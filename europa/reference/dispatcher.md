@@ -242,7 +242,7 @@ they followed; optional ones are never added; text is never changed. `--upgrade`
 ### `project [fact]`
 
 Prints a fact from `docs/project.md` — `stack`, `test`, `build`, `lint`, `delivery`, `deploy`,
-`publish`, `main`, `merge`, `commits`, `docs` — or all of them. This is the only way a skill
+`publish`, `main`, `merge`, `commits`, `docs` — or all of them. This is the only way europa
 learns a project command or a team convention. Any other two-column fact row is readable too.
 
 | Fact | Means | When it is a dash |
@@ -256,7 +256,7 @@ learns a project command or a team convention. Any other two-column fact row is 
 
 A command a person performs by hand is recorded as `manual: <who does what>` — for example
 `manual: the developer publishes to the live server`. No machine can run it, so C26 does not look
-for it, and the skills treat it as the developer's step: the agent prepares it and verifies it.
+for it, and europa treats it as the developer's step: the agent prepares it and verifies it.
 
 ### `suggest [--build <name>] [--all]`
 

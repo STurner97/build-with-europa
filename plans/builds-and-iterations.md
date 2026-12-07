@@ -351,3 +351,15 @@ Each stage ends with the full test suite passing and Scott's agreement before th
   progress when a command picks the build. `status` already showed the iteration in progress
   (stage 1). Old flat builds: `check`, `status`, every `status <build>` and `index` identical on
   all three copies (apart from stage 4's `VERSIONS.md`). 244 tests.
+- **2026-12-07** — Stage 7 done (D14, D15). The eleven skills are one: `europa/SKILL.md` is the
+  router and shared rules, with `phases/` (scope, design, code, review, publish), `actions/`
+  (signoff, abandon, docs, init) and `reference/research.md`, asked for as `/europa <name>`. Every
+  phase and action file rewritten for builds of iterations: scope plans iterations without signing
+  them, design chooses `takes`, code and review work over `takes`, publish starts from coverage
+  and closes adopted builds. D15 carried through: a Won't-have goes to a later iteration, someone
+  else's system or Dropped; review's issues and next steps stay inside the build; init splits a new
+  project into the first build's iterations and leaves the rest in the brief. Iteration templates
+  rewritten (scope, takes, iteration wording; checked headings kept). Dispatcher hints say
+  `/europa docs project`. `state-file.md` documents the iteration keys; `migration.md` records
+  the merge. Old flat builds identical on all three copies (apart from stage 4's
+  `VERSIONS.md`); end-to-end nested run passes. 244 tests.

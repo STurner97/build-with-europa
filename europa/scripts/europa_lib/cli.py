@@ -1,4 +1,4 @@
-"""The dispatcher. One path for the skills to name, subcommands behind it.
+"""The dispatcher. One path for the europa skill to name, subcommands behind it.
 
 Contracts every subcommand keeps: prints what it changed, one line per change; is idempotent;
 exits 0 success / 1 validation failure / 2 usage error; touches only front matter, never prose,

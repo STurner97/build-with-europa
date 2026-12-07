@@ -13,7 +13,7 @@ def run(args, out):
     path = layout.brief_path(root)
     if not os.path.exists(path):
         out.fail("no project brief at docs/project.md")
-        out.say("write one with the europa-docs skill: it reads the project's existing "
+        out.say("write one with /europa docs project: it reads the project's existing "
                 "documentation and links to it rather than duplicating it")
         return 1
 

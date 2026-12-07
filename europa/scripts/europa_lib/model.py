@@ -41,7 +41,7 @@ FORMAT_ITERATIONS = 3
 RESERVED = ["release"]
 
 # The model each phase is best done with. Judgement phases on Opus; building and packaging on
-# Sonnet. Advisory: the dispatcher prints it, the skills pin it for the turn they load in, and the
+# Sonnet. Advisory: the dispatcher prints it, the europa skill pins it for the turn it loads in, and the
 # developer switches the session with /model.
 PHASE_MODELS = {
     "1-requirements": "opus",

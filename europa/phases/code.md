@@ -1,14 +1,14 @@
----
-name: europa-code
-description: Phase 3 of the europa workflow — code the design in three steps the agent moves between at will, write (the tests, then the code to the design), verify (run the tests and fix what fails) and accept (the developer checks the working output and gives feedback), until the developer accepts the build. Use once a design is signed off, when a build's state file reads phase 3-code (3-development in builds from before the rename), or when asked to implement, build, code up, demo, test, walk through or get feedback on the work. Triages every piece of feedback into "do now", "defer with a destination" or "change a requirement".
-model: sonnet
----
-
 # Phase 3 — Code
 
-**Load the `europa` skill first if you have not.** The design must be signed off.
+Code the iteration's design in three steps you move between at will, until the developer accepts
+the iteration: **write** (the tests, then the code to the design), **verify** (run the tests and
+fix what fails) and **accept** (the developer checks the working output and gives feedback).
+Every piece of feedback is triaged: do now, defer with a destination, or change a requirement.
+Model: **sonnet**.
 
-Code has three steps:
+The iteration's design must be signed off. In an **old flat build** the phase covers the whole
+build, every Must in `1-requirements.md`, and builds from before the rename call it
+`3-development` with a `3-development.md`: they keep the name; never rename their documents.
 
 | Step | What happens | Who |
 |---|---|---|
@@ -20,18 +20,17 @@ The steps are not a sequence and have no sign-off between them. Move to any step
 feedback in accept sends you back to write, a fix in verify can show that a test was wrong, and a
 feature that passes verify goes to accept. Unit tests prove the code does what you meant; only the
 developer running the thing proves it does what they meant, and the second kind of finding keeps
-changing the first. The phase has one sign-off, at the end, on **the accepted commit**: the code the
-developer has accepted, requirement by requirement. (Releasing is out of scope here.)
+changing the first. The phase has one sign-off, at the end, on **the accepted commit**: the code
+the developer has accepted, requirement by requirement. (Releasing is out of scope here.)
 
-**Record the step.** The state file's `step:` line says which step the work is in: `write`,
-`verify` or `accept`. `europa phase 3-code` sets it to `write`. When you move to another step,
-edit the line. It is a note for a resumed session, not a gate: nothing checks it, and the
+**Record the step.** The iteration state file's `step:` line says which step the work is in:
+`write`, `verify` or `accept`. `europa phase 3-code` sets it to `write`. When you move to another
+step, edit the line. It is a note for a resumed session, not a gate: nothing checks it, and the
 developer can move the work to any step by saying so.
 
-A fresh session reads the state file (`step:` included), `2-design.md`'s feature plan and the parts
-of it the next feature touches, and the phase document if coding has begun: `3-code.md`, or
-`3-development.md` in a build from before the rename. A build keeps the name it was written under;
-never rename its documents.
+A fresh session reads the build's and the iteration's state files (`step:` included), the
+iteration's `2-design.md` feature plan and the parts of it the next feature touches, and its
+`3-code.md` if coding has begun.
 
 ## Who does what
 
@@ -40,9 +39,6 @@ never rename its documents.
 | Decides | Scope, priorities, design choices, what counts as accepted | Nothing that is theirs to decide |
 | Does | Only what needs a person: an action in the running app, a look at a screen, a judgement | Everything else: tests, code, builds, running every command, recording results |
 | Is asked | Choices with a recommendation, and what they saw | — |
-
-You are this phase's agent, on Sonnet: the skill pins it for the turn it loads, and the
-developer should switch the session with `/model sonnet` for the phase.
 
 Never hand the developer a script to run and paste back. Run it yourself and tell them the exact
 moment you need them: "submit the order form twice and tell me what the banner says", or
@@ -56,12 +52,14 @@ know. On a new stack, agree it with the developer, install a boilerplate with it
 and record both in the phase document and `docs/project.md`. On an existing stack, never
 scaffold over it; if it has no test tooling, stand up test tooling only.
 
-`docs/project.md` must record a working `test` command from now on — `check` fails without it.
+`docs/project.md` must record a working `test` command from now on — `check` fails without it
+(C16).
 
-**The feature plan.** Take it from `2-design.md`. A feature is a thin path through the whole system
-that the developer can run and judge, including the real external system. If the design planned in
-layers instead, raise it before building: a plan that reaches the real system last gives the
-developer nothing to accept until everything exists, and the integration bugs arrive all at once.
+**The feature plan.** Take it from the iteration's `2-design.md`. A feature is a thin path through
+the whole system that the developer can run and judge, including the real external system. If the
+design planned in layers instead, raise it before building: a plan that reaches the real system
+last gives the developer nothing to accept until everything exists, and the integration bugs
+arrive all at once.
 
 ## Write — the tests, then the code
 
@@ -86,6 +84,9 @@ the test, and the phase document says so; a wrong behaviour is fixed in the code
 again until the tests pass. A failure that shows the design or the feature plan is wrong goes back
 to write, or to the developer if it changes what they approved.
 
+A claim about a system you do not control, made while coding, needs its evidence like any other:
+[../reference/research.md](../reference/research.md).
+
 ## Accept — the developer checks the working output
 
 **Protect the developer's data.** Acceptance runs on a real system — the developer's own, or a
@@ -104,14 +105,16 @@ whether it is acceptable.
 
 **Triage every piece of feedback.** Into the feedback table, one of three ways:
 
-- **Do it now** — a defect, or a change inside the agreed scope. Back to write: test first, then
-  the fix.
-- **Defer it** — a new idea. It goes into the Won't-have list with a destination (`W<n>`, "a
-  future build"). It is not built because it was small and you were already in the file.
-- **Change a requirement** — the agreed scope was wrong. Amend the row in `1-requirements.md` in
-  place, set its Agreed cell back to `proposed`, put the old wording and why in the edit log, and
-  ask the developer to re-agree it; `check` refuses the next sign-off until they do. A new Must, a
-  narrowed Must or a promoted Could all go this way. Do not reopen phase 1 for it.
+- **Do it now** — a defect, or a change inside what the iteration takes. Back to write: test
+  first, then the fix.
+- **Defer it** — a new idea. It goes into the scope's Won't-have list with a destination: a later
+  iteration of this build (it comes back by amendment), someone else's system, or Dropped —
+  never a later build. It is not built because it was small and you were already in the file.
+- **Change a requirement** — the agreed scope was wrong. Amend the row in `1-scope.md` in place,
+  set its Agreed cell back to `proposed`, put the old wording and why in the edit log, and ask the
+  developer to re-agree it; `check` refuses the next sign-off until they do. A new Must, a
+  narrowed Must or a promoted Could all go this way. If the iteration is to deliver it, add it to
+  `takes:` too. Do not reopen the scope for it.
 
 Ask, with a recommendation; the developer chooses. If the answer is not available yet, record an
 `O<n>` and carry on with everything that does not depend on it.
@@ -124,12 +127,13 @@ run-time output belongs in `.gitignore`, not in a commit.
 
 ## Keep the documents true, not long
 
-Fill in the phase document as you go. It describes the build **as it is now**: when a section
+Fill in `3-code.md` as you go. It describes the iteration **as it is now**: when a section
 changes, rewrite it. Corrections stacked under the thing they correct, struck-through rows and
 renumbered issue lists turn a document into a log nobody can read. History belongs in one place,
-the dated **Edit log** at the end, and in the state file's *what changed during the build*.
+the dated **Edit log** at the end, and in the iteration state file's *what changed during the
+iteration*.
 
-The **How it works** section is the learning material: the shape of the build, the subtle parts,
+The **How it works** section is the learning material: the shape of the work, the subtle parts,
 the parts that look wrong but are deliberate, where to start reading. Write it for someone
 changing this code in six months.
 
@@ -143,10 +147,10 @@ A watcher that polls every second logs failures, not polls.
 
 ## The gate: an accepted commit
 
-Every Must has a real verdict in the acceptance table, the tests pass, the manual checks are
-recorded, and the developer has committed the build.
+Every Must in `takes:` has a real verdict in the acceptance table (C17), the tests pass, the
+manual checks are recorded, and the developer has committed the work.
 
-**Look at `git status` before asking.** Anything the build generates at run time — data stores,
+**Look at `git status` before asking.** Anything the work generates at run time — data stores,
 caches, test output, bytecode — must be ignored, not committed. If the pending file count is far
 larger than the work, something is not ignored.
 
@@ -156,7 +160,8 @@ The developer makes the commits; by the gate there should be nothing left to com
 ~/.claude/skills/europa/scripts/europa check
 ```
 
-Set `status: awaiting-signoff`, show the developer the test run and the acceptance table, name the
-decisions they might disagree with and anything recorded as not exercised, and stop. When they sign
-off, `europa signoff` records the commit as `accepted:` in the state file. It refuses on a dirty
-tree, because code nobody can check out again was not really accepted.
+Set `status: awaiting-signoff` in the iteration's state file, show the developer the test run and
+the acceptance table, name the decisions they might disagree with and anything recorded as not
+exercised, and stop. Then follow [../actions/signoff.md](../actions/signoff.md): the sign-off
+records the commit as the iteration's `accepted:`, and refuses on a dirty tree, because code
+nobody can check out again was not really accepted. Review runs in a fresh session on opus.

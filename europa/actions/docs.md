@@ -1,23 +1,18 @@
----
-name: europa-docs
-description: Maintain a project's documentation for the europa workflow — the project brief that europa reads its facts from, a build's state file, binding decisions, and the generated development index. Use when starting work in a repository europa has not seen, when asked to write up or update project docs, when a test/build/deploy command changes, when a decision needs recording so future work honours it, or when a state file has drifted from reality. Takes a target: project, build, decision, or index.
----
+# Docs — `/europa docs <target>`
 
-# europa-docs `<target>`
-
-The project's documentation is where europa learns the project's facts, so keeping it true is not
-housekeeping — it is what makes the next build cheaper than this one.
-
-**Load the `europa` skill first if you have not.**
+Maintain the project's documentation for europa: the project brief that europa reads its facts
+from, a build's or an iteration's state file, binding decisions, and the generated development
+index. The project's documentation is where europa learns the project's facts, so keeping it true
+is not housekeeping — it is what makes the next build cheaper than this one.
 
 | Target | Use it when |
 |---|---|
 | `project` | Starting in a new repository, or a command, how a change reaches users, or a team convention changed |
-| `build` | A state file has drifted from what is actually true |
+| `build` | A state file — the build's or an iteration's — has drifted from what is actually true |
 | `decision` | Something was decided that must bind future work |
 | `index` | The development index or navigation looks stale |
 
-## `europa-docs project`
+## `/europa docs project`
 
 Creates or refreshes `docs/project.md` — the brief. This is the seam between a workflow that knows
 no projects and a project that knows no workflow.
@@ -70,8 +65,8 @@ deploys by hand:
 | Fact | Records |
 |---|---|
 | `delivery` | How a change reaches users: `distribute` (a package people install), `deploy` (a service someone puts live), or `none` yet |
-| `deploy` | How a build reaches a test or staging environment, for review |
-| `publish` | How the build is packaged, or put live |
+| `deploy` | How work reaches a test or staging environment, for review |
+| `publish` | How a build is packaged, or put live |
 | `main` | The branch that goes live, so the agent never commits to it directly |
 | `merge` | `merge`, `squash` or `rebase` — how a build's branch reaches `main` |
 | `commits` | The team's commit convention, replacing caveman |
@@ -83,14 +78,15 @@ stale brief fails the build** — which is deliberate, because a stale brief is 
 brief. Ask who does each step, not just what it is: on a team, the answer to "can the agent
 deploy this?" is often no.
 
-Everything around the table is prose for people: what the project is, its ground rules, what must
-not be touched.
+Everything around the table is prose for people: what the project is and what it is meant to
+become, its ground rules, what must not be touched.
 
-## `europa-docs build`
+## `/europa docs build`
 
-Bring a state file back in line with reality. Read the build's documents and the code, then
-correct the front matter — `phase`, `status`, `signed_off`, `blocked_on` — and the body's *what
-changed during the build* and *open questions*.
+Bring a state file back in line with reality: the build's `0-build.md`, or an iteration's
+`0-iteration.md`. Read the documents and the code, then correct the front matter — `phase`,
+`status`, `signed_off`, `blocked_on`; for a build, `iteration:` (the one in progress, or blank);
+for an iteration, `takes:` — and the body's *what changed* and *open questions*.
 
 Make `next` a real next action, in one sentence, naming who does what.
 
@@ -99,7 +95,7 @@ Then `europa check`, and `europa index` to refresh navigation.
 Never improve a state file by deleting the awkward parts. An unresolved question recorded is worth
 more than a tidy document.
 
-## `europa-docs decision`
+## `/europa docs decision`
 
 Record a decision so later work honours it. It goes in the project's own documentation — not in a
 build document, which describes one build and will be read as history.
@@ -107,19 +103,20 @@ build document, which describes one build and will be read as history.
 Write what was decided, **why**, what was rejected, and the date. Then say in the build's state
 file that it was recorded and where.
 
-**A recorded decision is binding until the developer changes it.** When a later build contradicts
-one, that build must say so openly and the developer must change the decision — not work around
-it quietly.
+**A recorded decision is binding until the developer changes it.** When later work contradicts
+one, it must say so openly and the developer must change the decision — not work around it
+quietly.
 
-## `europa-docs index`
+## `/europa docs index`
 
 ```
 ~/.claude/skills/europa/scripts/europa index
 ```
 
-Regenerates `docs/development/README.md` and every navigation header from the state files. Only
-fenced generated regions are rewritten; prose is never touched. `new`, `phase` and `signoff`
-already run it, so reach for this when something looks stale or after editing a state file by hand.
+Regenerates `docs/development/README.md` — every build, with a row for each of its iterations —
+and every navigation header, from the state files. Only fenced generated regions are rewritten;
+prose is never touched. `new`, `iteration new`, `phase` and `signoff` already run it, so reach for
+this when something looks stale or after editing a state file by hand.
 
 ## Writing style, everywhere
 

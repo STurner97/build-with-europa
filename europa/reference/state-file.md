@@ -1,8 +1,10 @@
 # The state file
 
-`docs/development/<id>.<slug>/0-build.md`, where the id is `<INITIALS><YYMMDD>.<BRANCH>.<NN>`
-(see `europa id`; builds from before it are `<NN>-<slug>`). One per build, never one per
-project — a project has many builds in flight, often by several developers at once. Named `0-`
+`docs/development/<YYYY-MM-DD>.<branch>.<slug>/0-build.md` for a build made of iterations, and
+`docs/development/<id>.<slug>/0-build.md` for an old flat build, where the id is
+`<INITIALS><YYMMDD>.<BRANCH>.<NN>` (see `europa id`; builds from before it are `<NN>-<slug>`). Each
+iteration of a build has its own state file too, `<NN>-<slug>/0-iteration.md` (see *Builds made of
+iterations* below). One per build, never one per project — a project has many builds in flight, often by several developers at once. Named `0-`
 so it sorts above every phase document; the name is the instruction.
 
 **A build is resumable when this file alone answers: what phase, what is next, what is
@@ -78,9 +80,39 @@ demand instead.
 The general rule: *the state file records what cannot be derived. Everything derivable is
 derived.*
 
+## Builds made of iterations
+
+A build with `format: 3` is made of iterations. Its `0-build.md` records where the build stands;
+each iteration's `0-iteration.md` records where that iteration stands. The keys above apply, with
+these differences.
+
+In `0-build.md`:
+
+| Key | Required | Vocabulary | Notes |
+|---|---|---|---|
+| `phase` | yes | `1-scope`, `iterating`, `5-publish` | The build's level. `iterating` runs from the scope's sign-off until `phase 5-publish` |
+| `iteration` | no | an iteration's folder name | The iteration in progress, or blank between iterations. Written by `iteration new`; C28 holds it to the one iteration in progress |
+| `adopted` | no | comma-separated build folder names | Old flat builds this build takes as finished iterations (D13), written by `iteration adopt`. C30 checks each one |
+| `size`, `step`, `accepted` | — | — | Not used at this level |
+
+In `0-iteration.md`:
+
+| Key | Required | Vocabulary | Notes |
+|---|---|---|---|
+| `iteration` | yes | `<NN>-<slug>` | Must equal the folder name |
+| `phase` | yes | `2-design`, `3-code`, `4-review` | The iteration's phase in progress |
+| `takes` | no | comma-separated requirement ids | The requirements in `../1-scope.md` this iteration delivers. Chosen in design and may change while it goes on; every id must be an M, S or C in the scope (C29) |
+| `step`, `accepted` | no | as above | Kept here, because code is an iteration's phase |
+| `status`, `signed_off`, `signed_off_by`, `gate`, `next`, `blocked_on`, `reopened`, `rolled_back`, `updated` | | as above | Describe the iteration, not the build |
+
+Nothing checks that the iterations add up until publish: C27 requires every M, S and C in the
+scope to be taken by an iteration whose review is signed off, and `phase 5-publish` refuses until
+it holds.
+
 ## The size gate
 
-`size: small` means the build is one document — this file and nothing else. No phase documents,
+Old flat builds only: a build made of iterations has no `size`. `size: small` means the build is
+one document — this file and nothing else. No phase documents,
 no MoSCoW table, and `check` does not ask for them. Work the phases inside this file.
 
 This exists because the full ceremony is right for a subsystem and absurd for a null check, and a

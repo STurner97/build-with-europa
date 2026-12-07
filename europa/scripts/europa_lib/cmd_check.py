@@ -2,7 +2,7 @@
 
 Several checks are text matching, which is brittle. The price of mechanical checking is format
 discipline in the documents: requirement rows start `| M1 |`, open questions are `O<n>`. That is
-stated in the skills rather than discovered here.
+stated in the europa skill rather than discovered here.
 """
 
 import datetime
@@ -1029,7 +1029,7 @@ def _brief(root, fm=None, building=None):
     path = layout.brief_path(root)
     if not os.path.exists(path):
         return [("C14", "no project brief at docs/project.md. europa cannot learn this "
-                        "project's commands -- run: europa-docs project")]
+                        "project's commands -- run: /europa docs project")]
     problems = []
     facts = _facts(_read(path))
     if building is None:

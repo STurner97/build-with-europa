@@ -3,13 +3,13 @@
 <!-- europa:nav -->
 <!-- /europa:nav -->
 
-<!-- This document describes the build AS IT IS NOW. Rewrite sections when they change; do not
+<!-- This document describes the iteration AS IT IS NOW. Rewrite sections when they change; do not
      append corrections below them. History goes in one place: the edit log at the end. -->
 
 ## Stack and tooling
 
 <!-- Existing stack: read from docs/project.md and say so. New stack: what was agreed with the
-     developer and installed. Then the commands, so the next build does not rediscover them. -->
+     developer and installed. Then the commands, so the next iteration does not rediscover them. -->
 
 | Task | Command |
 |---|---|
@@ -26,9 +26,9 @@
 
 ## Acceptance — requirement by requirement
 
-<!-- The build is accepted against this table, so it grows during the cycles, not at the end.
-     Every Must needs a real verdict before sign-off; check fails on blanks and "not yet run".
-     Shoulds and Coulds belong here too when built. Demonstrated by: the command, screen or test
+<!-- The iteration is accepted against this table, so it grows during the cycles, not at the
+     end. Every Must it takes needs a real verdict before sign-off; check fails on blanks and
+     "not yet run". Shoulds and Coulds it takes belong here too when built. Demonstrated by: the command, screen or test
      that shows it. -->
 
 | # | Requirement | Demonstrated by | Verdict |
@@ -46,18 +46,20 @@
 ## Feedback and triage
 
 <!-- Every piece of feedback from acceptance testing, and where it went, in caveman rows.
-     Actioned now (and how), deferred to the Won't-have list with a destination (W<n>), or a
-     requirement changed (amended in 1-requirements.md, set back to proposed until the developer
-     re-agrees it). Nothing is built because it was small and you were already there. -->
+     Actioned now (and how); deferred to the Won't-have list (W<n>) with a destination -- a later
+     iteration of this build, someone else's system, or Dropped, never a later build; or a
+     requirement changed (amended in ../1-scope.md, set back to proposed until the developer
+     re-agrees it, and its id added to takes:). Nothing is built because it was small and you
+     were already there. -->
 
 | Feedback | Decision | Where |
 |---|---|---|
 
 ## How it works
 
-<!-- The learning material: the shape of the build, the subtle parts, the parts that look wrong
+<!-- The learning material: the shape of what this iteration built, the subtle parts, the parts that look wrong
      but are deliberate, and where to start reading. Link to 2-design.md rather than repeating
-     it; record here where the build departed from the design, and why. -->
+     it; record here where the code departed from the design, and why. -->
 
 ## Known issues
 

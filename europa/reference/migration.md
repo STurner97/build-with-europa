@@ -85,3 +85,22 @@ The suite was renamed from pipeline to Europa on the same day. Fences already wr
 `<!-- pipeline:nav -->` are kept as written, `git config pipeline.initials` is still read, and
 `index` no longer rewrites the navigation of an abandoned build.
 
+## Builds of iterations, and one skill
+
+Also on 7 December 2026, a build stopped being one pass through five phases with a planned
+version. A new build is scoped once (`1-scope.md`), delivered in iterations of design, code and
+review (`NN-slug/` folders, each with its own `0-iteration.md`), and published once. Versions were
+retired with it. The details are in [state-file.md](state-file.md) and the europa skill's
+`SKILL.md`.
+
+No migration here either. A build's `format:` decides which kind it is: 1 or 2 is an old flat
+build and is read, checked and indexed exactly as before; `europa new` makes only builds of
+iterations (`format: 3`). An unfinished old build carries on as it is, or a new build takes it as
+a finished iteration with `europa iteration adopt` once its review is signed off (D13).
+
+The eleven skills became one. `europa-requirements`, `europa-design`, `europa-code`,
+`europa-review`, `europa-publish`, `europa-signoff`, `europa-abandon`, `europa-docs`,
+`europa-init` and `europa-research` are now files of the `europa` skill — `phases/`, `actions/`
+and `reference/research.md` — read by its router. Ask for one with an argument: `/europa code`,
+`/europa signoff`, `/europa docs project`. Where an older build document names a skill such as
+`europa-code`, read it as `/europa code`.
