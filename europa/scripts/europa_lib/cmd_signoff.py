@@ -6,16 +6,20 @@ structural instead of aspirational.
 
 import subprocess
 
-from . import cmd_check, cmd_index, cmd_new, cmd_suggest, layout, model, state
+from . import cmd_check, cmd_index, cmd_new, cmd_suggest, layout, model, nested, state
 
 
 def run(args, out):
     root = layout.repo_root()
-    wanted = [a for a in args if not a.startswith("-")]
     named_phase = _flag(args, "--phase")
+    # the flag's value is a phase, not the build
+    positional = args[:args.index("--phase")] + args[args.index("--phase") + 2:] \
+        if "--phase" in args else args
+    wanted = [a for a in positional if not a.startswith("-")]
 
     build = wanted[0] if wanted else layout.current_build(root)
-    layout.flat_only(root, build, "signoff")
+    if layout.is_nested(root, build):
+        return _run_nested(root, build, named_phase and model.canonical(named_phase), out)
     path = layout.state_path(root, build)
     fm, body = state.read(path)
     phase = model.canonical(named_phase or fm.get("phase"))
@@ -116,6 +120,133 @@ def run(args, out):
     state.write(path, fm, body)
     cmd_index.run([], cmd_new._quiet(out))  # status changed, so navigation is now stale
     return 0
+
+
+def _run_nested(root, build, named_phase, out):
+    """signoff for a build made of iterations: the phase in progress, at whichever level it is --
+    the iteration's while the build is iterating, the build's own otherwise."""
+    path = layout.state_path(root, build)
+    fm, body = state.read(path)
+    if fm.get("status") == "abandoned":
+        out.fail("%s is abandoned; there is nothing left to sign off" % build)
+        return 1
+    if fm.get("status") == "blocked":
+        out.fail("build is blocked on %s; resolve it before signing off"
+                 % (", ".join(fm.get("blocked_on", [])) or "an unrecorded question"))
+        return 1
+
+    spath, sfm, sbody, phase, name = nested.working(root, build, fm)
+    if phase == "iterating":
+        out.fail("no iteration is in progress, so there is nothing to sign off. Start the next "
+                 "one (europa iteration new <slug>), or move to publish (europa phase 5-publish)")
+        return 1
+    if named_phase and named_phase != phase:
+        out.fail("%s is not the phase in progress; %s is%s"
+                 % (named_phase, phase, " (iteration %s)" % name if name else ""))
+        return 1
+    if name and sfm.get("status") == "blocked":
+        out.fail("iteration %s is blocked on %s; resolve it before signing off"
+                 % (name, ", ".join(sfm.get("blocked_on", [])) or "an unrecorded question"))
+        return 1
+
+    problems = cmd_check.validate(root, build)
+    if problems:
+        out.fail("cannot sign off: %d problem%s" % (len(problems), "" if len(problems) == 1 else "s"))
+        for code, message in problems:
+            out.fail("  %s  %s" % (code, message))
+        return 1
+
+    signed = sfm.get("signed_off", [])
+    completing = phase == "5-publish" and phase not in signed
+    accepting = phase == model.ACCEPT_PHASE and phase not in signed
+    if completing or (phase in model.CLEAN_TREE_PHASES and phase not in signed):
+        dirty = _dirty(root)
+        if dirty:
+            out.fail("this would %s, but the working tree is not clean:"
+                     % ("complete the build" if completing else "sign off %s" % phase))
+            for line in dirty.split("\n")[:10]:
+                out.fail("  %s" % line)
+            out.fail("nothing was recorded. The developer commits, then run signoff again:")
+            out.fail("")
+            cmd_suggest.run(["--build", build], out)
+            return 1
+
+    signer = _signer(root)
+    owner = fm.get("owner", "")
+    if owner and signer != owner:
+        out.say("note: %s is owned by %s but this sign-off is recorded as %s"
+                % (build, owner, signer))
+
+    where = "%s in %s" % (phase, name) if name else phase
+    if accepting:
+        sfm["accepted"] = _head(root)
+        out.say("accepted: %s (the commit signed off)" % sfm["accepted"][:12])
+    if phase in signed:
+        out.say("%s was already signed off" % where)
+    else:
+        sfm["signed_off"] = signed + [phase]
+        others = [e for e in sfm.get("signed_off_by", []) if not e.startswith(phase + "=")]
+        sfm["signed_off_by"] = others + ["%s=%s" % (phase, signer)]
+        out.say("signed off %s" % where)
+    sfm["status"] = "signed-off"
+
+    if name:
+        following = _following(phase)
+        if following:
+            sfm["next"] = "advance to %s" % following
+            out.say("next: europa phase %s" % following)
+            _session(out, following)
+        else:
+            # review signed off: the iteration is done, and the build is free for the next one
+            sfm["next"] = "iteration complete"
+            fm["iteration"] = ""
+            fm["status"] = "in-progress"
+            fm["next"] = "start the next iteration (europa iteration new <slug>), or move to " \
+                         "publish (europa phase 5-publish) once every requirement is met"
+            out.say("iteration %s complete" % name)
+            out.say("next: europa iteration new <slug>, or europa phase 5-publish")
+        state.touch(sfm)
+        state.write(spath, sfm, sbody)
+        state.touch(fm)
+        state.write(path, fm, body)
+    else:
+        if phase == "1-scope":
+            sfm["next"] = "start the first iteration: europa iteration new <slug>"
+            out.say("next: europa iteration new <slug>")
+            _session(out, "2-design")
+        else:
+            _tag_complete(root, build, out)
+            sfm["next"] = "build complete"
+        state.touch(sfm)
+        state.write(spath, sfm, sbody)
+    cmd_index.run([], cmd_new._quiet(out))
+    return 0
+
+
+def _following(phase):
+    order = model.ITERATION_PHASES
+    i = order.index(phase)
+    return order[i + 1] if i + 1 < len(order) else None
+
+
+def _session(out, phase):
+    # a phase boundary is a session boundary, as in a flat build
+    out.say("end this session; start %s in a fresh session: claude --model %s"
+            % (phase, model.PHASE_MODELS[phase]))
+
+
+def _tag_complete(root, build, out):
+    """The build is live: tag it where it went live from."""
+    main = cmd_check.brief_facts(root).get("main", "").strip()
+    here = _branch(root)
+    if main and not cmd_check._blank(main) and here != main:
+        out.say("note: the brief's main branch is %s but this is %s; the tag lands here"
+                % (main, here or "a detached HEAD"))
+    tag = "build/%s" % build
+    if not _tag_exists(root, tag):
+        subprocess.run(["git", "-C", root, "tag", tag], check=True)
+        out.say("tagged %s" % tag)
+    out.say("push the tag: git push %s %s" % (_remote(root, here), tag))
 
 
 def _flag(args, name):

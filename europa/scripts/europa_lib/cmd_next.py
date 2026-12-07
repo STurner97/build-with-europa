@@ -4,7 +4,7 @@ Exists because `phase` writes a placeholder and every later edit otherwise has t
 current value to patch it.
 """
 
-from . import cmd_index, cmd_new, layout, state
+from . import cmd_index, cmd_new, layout, nested, state
 
 
 def run(args, out):
@@ -22,6 +22,9 @@ def run(args, out):
 
     path = layout.state_path(root, build)
     fm, body = state.read(path)
+    if layout.is_nested(root, build):
+        # while an iteration is in progress, its next action is the one that matters
+        path, fm, body, _, _ = nested.working(root, build, fm)
     if fm.get("next") == text:
         out.say("next already reads that")
         return 0

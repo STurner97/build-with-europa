@@ -9,7 +9,7 @@ import os
 import shutil
 import subprocess
 
-from . import layout, state
+from . import layout, nested, state
 
 HEADING = "## Evidence"
 MAX_LINES = 60
@@ -22,13 +22,21 @@ def run(args, out):
 
     root = layout.repo_root()
     build = layout.current_build(root)
-    layout.flat_only(root, build, "evidence")
     path = layout.state_path(root, build)
     fm, _ = state.read(path)
 
-    target = path if fm.get("size") == "small" else layout.phase_path(root, build, fm["phase"])
+    if layout.is_nested(root, build):
+        _, _, _, phase, name = nested.working(root, build, fm)
+        if phase == "iterating":
+            out.fail("no iteration is in progress, so there is no phase document to quote into; "
+                     "start one with europa iteration new <slug>")
+            return 1
+        target = nested.doc_path(root, build, phase, name)
+    else:
+        phase = fm["phase"]
+        target = path if fm.get("size") == "small" else layout.phase_path(root, build, phase)
     if not os.path.exists(target):
-        out.fail("no document for %s yet; run: europa phase %s" % (fm["phase"], fm["phase"]))
+        out.fail("no document for %s yet; run: europa phase %s" % (phase, phase))
         return 1
 
     command = " ".join(args)

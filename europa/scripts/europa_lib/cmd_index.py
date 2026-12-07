@@ -201,8 +201,8 @@ def _by_phase(root, builds, states):
 def refresh_navs(root, build, fm, body):
     """Rewrite every navigation header in one build. Returns the paths changed."""
     changed = []
-    if fm.get("size") == "small":
-        return changed
+    if fm.get("size") == "small" or model.has_iterations(fm):
+        return changed  # navigation for builds made of iterations is not built yet (stage 6)
     for phase in model.PHASES:
         path = layout.phase_path(root, build, phase)
         if os.path.exists(path) and _refresh_nav(root, build, phase, fm, body, path):

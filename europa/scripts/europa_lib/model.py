@@ -18,6 +18,14 @@ BUILD_GATES = {
     "5-publish": "developer confirms the build is live and works",
 }
 
+# An iteration's gates: the same phases as a flat build's 2 to 4, judged for one iteration.
+ITERATION_GATES = {
+    "2-design": "developer approves the design for the requirements this iteration takes",
+    "3-code": "developer accepts the iteration: every requirement it takes accepted, tests "
+              "passing, clean tree",
+    "4-review": "documents true to the iteration, final acceptance passed, next steps written",
+}
+
 # A build's format: is the version of Europa's rules it was made under, and decides how it is read.
 #   1  an old flat build from before the key existed (absent means 1)
 #   2  an old flat build with agreed requirements, planned versions and the later checks; FORMAT,
@@ -42,6 +50,7 @@ STAGES = ["alpha", "beta", "full"]
 # developer switches the session with /model.
 PHASE_MODELS = {
     "1-requirements": "opus",
+    "1-scope": "opus",
     "2-design": "opus",
     "3-code": "sonnet",
     "4-review": "opus",

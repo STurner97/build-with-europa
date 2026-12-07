@@ -286,3 +286,12 @@ Each stage ends with the full test suite passing and Scott's agreement before th
   `index` identical on copies of Jupiter, BIPS and SystemsWeb. 190 tests.
 - **2026-12-07** — Stage 1 changed: a build's kind comes from its `format:`, not its folder
   name (see *Compatibility*). 192 tests.
+- **2026-12-07** — Stage 2 done: `phase` and `signoff` at both levels, `iteration new`, one
+  iteration at a time (also when reopening), `--reopen` inside an iteration (from publish too,
+  which sends the build back to iterating), `phase 1-scope --reopen` pausing the iteration, and
+  `phase --iteration <name>`. Beyond the stage's list: `evidence` and `next` follow the iteration
+  in progress, and `signoff --phase <name>` no longer reads the phase as the build (an old bug).
+  Interim templates: `build/1-scope.md` written for real (problems, outcomes, requirements,
+  Won't-have, iteration plan); `iteration/2-design.md`, `3-code.md`, `4-review.md` and
+  `build/5-publish.md` are copies of the flat ones until stages 4 and 7. Navigation for builds of
+  iterations is skipped until stage 6. C16 still reads the build's phase (stage 3). 207 tests.

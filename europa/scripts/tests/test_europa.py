@@ -1809,8 +1809,7 @@ class TestIterations(Base):
 
     def test_commands_not_built_yet_refuse_cleanly(self):
         self.run_cmd("new", "thing")
-        for argv in (("phase", "1-scope"), ("signoff",), ("evidence", "true"), ("abandon",),
-                     ("format", NESTED)):
+        for argv in (("abandon",), ("format", NESTED)):
             code, text = self.run_cmd(*argv)
             self.assertEqual(code, 1, argv)
             self.assertIn("does not handle builds made of iterations yet", text, argv)
@@ -1866,6 +1865,234 @@ class TestIterations(Base):
         self.assertIn("C1", self.run_cmd("check", NESTED)[1])
         self.assertEqual(model.build_format({}), 1)
         self.assertEqual(model.build_format({"format": "x"}), 1)
+
+
+ITER1 = NESTED_DIR + "/01-first"
+ITER2 = NESTED_DIR + "/02-second"
+
+
+class TestIterationPhases(Base):
+    """Plan stage 2: phase and signoff at both levels, iteration new, one iteration at a time,
+    and --reopen inside an iteration."""
+
+    def scoped(self):
+        self.run_cmd("new", "thing")
+        self.good_brief()
+        code, text = self.run_cmd("phase", "1-scope")
+        self.assertEqual(code, 0, text)
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 0, text)
+
+    def build_fm(self):
+        return state.read(NESTED_STATE)[0]
+
+    def iter_fm(self, folder=ITER1):
+        return state.read(folder + "/0-iteration.md")[0]
+
+    def through_iteration(self, slug="first", folder=ITER1):
+        """An iteration from new to its review signed off."""
+        code, text = self.run_cmd("iteration", "new", slug)
+        self.assertEqual(code, 0, text)
+        for phase in ("2-design", "3-code", "4-review"):
+            if phase != "2-design":
+                code, text = self.run_cmd("phase", phase)
+                self.assertEqual(code, 0, text)
+            self.commit()
+            code, text = self.run_cmd("signoff")
+            self.assertEqual(code, 0, text)
+
+    def test_scope_is_the_first_phase_and_its_signoff_points_at_an_iteration(self):
+        self.run_cmd("new", "thing")
+        code, text = self.run_cmd("phase", "1-scope")
+        self.assertEqual(code, 0, text)
+        self.assertIn("Phase 1: Scope", self.read(NESTED_DIR + "/1-scope.md"))
+        self.assertIn("## Outcomes", self.read(NESTED_DIR + "/1-scope.md"))
+        self.assertIn("model: opus", text)
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 0, text)
+        fm = self.build_fm()
+        self.assertEqual(fm["signed_off"], ["1-scope"])
+        self.assertEqual(fm["status"], "signed-off")
+        self.assertIn("europa iteration new", text)
+        self.assertIn("claude --model opus", text)
+
+    def test_an_iteration_needs_a_signed_off_scope(self):
+        self.run_cmd("new", "thing")
+        code, text = self.run_cmd("iteration", "new", "first")
+        self.assertEqual(code, 1)
+        self.assertIn("scope is not signed off", text)
+        self.assertFalse(os.path.exists(ITER1))
+
+    def test_iteration_new_starts_design_and_moves_the_build_to_iterating(self):
+        self.scoped()
+        code, text = self.run_cmd("iteration", "new", "first", "--title", "First part")
+        self.assertEqual(code, 0, text)
+        ifm = self.iter_fm()
+        self.assertEqual(ifm["iteration"], "01-first")
+        self.assertEqual(ifm["phase"], "2-design")
+        self.assertIn("Iteration 01-first of build %s" % NESTED, self.read(ITER1 + "/2-design.md"))
+        self.assertIn("# Iteration 01-first — First part", self.read(ITER1 + "/0-iteration.md"))
+        fm = self.build_fm()
+        self.assertEqual((fm["iteration"], fm["phase"], fm["status"]),
+                         ("01-first", "iterating", "in-progress"))
+        self.assertIn("01-first 2-design", self.run_cmd("status")[1])
+
+    def test_one_iteration_at_a_time(self):
+        self.scoped()
+        self.run_cmd("iteration", "new", "first")
+        code, text = self.run_cmd("iteration", "new", "second")
+        self.assertEqual(code, 1)
+        self.assertIn("01-first is still in progress", text)
+        self.assertFalse(os.path.exists(ITER2))
+
+    def test_an_iteration_runs_design_code_and_review_then_frees_the_build(self):
+        self.scoped()
+        self.run_cmd("iteration", "new", "first")
+        code, text = self.run_cmd("phase", "3-code")
+        self.assertEqual(code, 1)
+        self.assertIn("2-design not signed off in 01-first", text)
+        self.commit()
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(self.iter_fm()["signed_off"], ["2-design"])
+        self.assertIn("signed off 2-design in 01-first", text)
+        self.assertIn("next: europa phase 3-code", text)
+        self.assertIn("claude --model sonnet", text)
+        self.run_cmd("phase", "3-code")
+        self.assertEqual(self.iter_fm()["step"], "write")
+        self.assertIn("01-first 3-code/write", self.run_cmd("status")[1])
+        self.write(ITER1 + "/scratch.txt", "uncommitted")
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 1)
+        self.assertIn("working tree is not clean", text)
+        os.remove(ITER1 + "/scratch.txt")
+        self.commit()
+        self.run_cmd("signoff")
+        self.assertEqual(self.iter_fm()["accepted"], self.head())
+        self.run_cmd("phase", "4-review")
+        self.assertNotIn("step", self.iter_fm())
+        self.commit()
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 0, text)
+        self.assertIn("iteration 01-first complete", text)
+        fm = self.build_fm()
+        self.assertEqual((fm["iteration"], fm["phase"], fm["status"]), ("", "iterating", "in-progress"))
+        code, text = self.run_cmd("iteration", "new", "second")
+        self.assertEqual(code, 0, text)
+        self.assertTrue(os.path.exists(ITER2 + "/0-iteration.md"))
+
+    def test_signoff_with_no_iteration_in_progress_says_what_to_do(self):
+        self.scoped()
+        self.through_iteration()
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 1)
+        self.assertIn("europa iteration new <slug>", text)
+        self.assertIn("europa phase 5-publish", text)
+
+    def test_signoff_names_the_phase_in_progress(self):
+        self.scoped()
+        self.run_cmd("iteration", "new", "first")
+        code, text = self.run_cmd("signoff", "--phase", "3-code")
+        self.assertEqual(code, 1)
+        self.assertIn("2-design is (iteration 01-first)", text)
+
+    def test_evidence_and_next_follow_the_iteration_in_progress(self):
+        self.scoped()
+        self.run_cmd("iteration", "new", "first")
+        code, text = self.run_cmd("evidence", "echo proof")
+        self.assertEqual(code, 0, text)
+        self.assertIn("$ echo proof", self.read(ITER1 + "/2-design.md"))
+        self.run_cmd("next", "ask about the API")
+        self.assertEqual(self.iter_fm()["next"], "ask about the API")
+        self.assertNotEqual(self.build_fm()["next"], "ask about the API")
+
+    def test_publish_waits_for_every_iteration_then_completes_the_build(self):
+        self.scoped()
+        self.run_cmd("iteration", "new", "first")
+        code, text = self.run_cmd("phase", "5-publish")
+        self.assertEqual(code, 1)
+        self.assertIn("the review of 01-first", text)
+        self.run_cmd("phase", "3-code", "--force")  # reach review quickly; forced is recorded
+        self.assertIn("3-code", self.iter_fm()["forced"])
+        self.run_cmd("phase", "4-review", "--force")
+        self.commit()
+        self.run_cmd("signoff")
+        code, text = self.run_cmd("phase", "5-publish")
+        self.assertEqual(code, 0, text)
+        self.assertTrue(os.path.exists(NESTED_DIR + "/5-publish.md"))
+        self.assertIn("model: sonnet", text)
+        self.commit()
+        code, text = self.run_cmd("signoff")
+        self.assertEqual(code, 0, text)
+        self.assertIn("tagged build/%s" % NESTED, text)
+        fm = self.build_fm()
+        self.assertEqual(fm["signed_off"], ["1-scope", "5-publish"])
+        from europa_lib import model
+        self.assertTrue(model.finished(fm))
+        with self.assertRaises(layout.LayoutError):
+            layout.current_build(layout.repo_root())
+
+    def test_publish_needs_an_iteration(self):
+        self.scoped()
+        code, text = self.run_cmd("phase", "5-publish")
+        self.assertEqual(code, 1)
+        self.assertIn("an iteration", text)
+
+    def test_reopening_a_finished_iteration_from_publish(self):
+        self.scoped()
+        self.through_iteration()
+        self.run_cmd("phase", "5-publish")
+        code, text = self.run_cmd("phase", "3-code", "--iteration", "01-first")
+        self.assertEqual(code, 1)
+        self.assertIn("--reopen", text)
+        code, text = self.run_cmd("phase", "3-code", "--reopen", "--iteration", "01-first")
+        self.assertEqual(code, 0, text)
+        ifm = self.iter_fm()
+        self.assertEqual(ifm["signed_off"], ["2-design"])
+        self.assertEqual(ifm["reopened"], ["3-code"])
+        self.assertNotIn("accepted", ifm)
+        self.assertEqual(ifm["step"], "write")
+        fm = self.build_fm()
+        self.assertEqual((fm["phase"], fm["iteration"]), ("iterating", "01-first"))
+        self.assertNotIn("5-publish", fm["signed_off"])
+
+    def test_only_one_iteration_even_when_reopening(self):
+        self.scoped()
+        self.through_iteration()
+        self.run_cmd("iteration", "new", "second")
+        code, text = self.run_cmd("phase", "4-review", "--reopen", "--iteration", "01-first")
+        self.assertEqual(code, 1)
+        self.assertIn("02-second is in progress", text)
+
+    def test_reopening_the_scope_pauses_the_iteration(self):
+        self.scoped()
+        self.run_cmd("iteration", "new", "first")
+        code, text = self.run_cmd("phase", "1-scope")
+        self.assertEqual(code, 1)
+        self.assertIn("--reopen", text)
+        code, text = self.run_cmd("phase", "1-scope", "--reopen")
+        self.assertEqual(code, 0, text)
+        fm = self.build_fm()
+        self.assertEqual((fm["phase"], fm["signed_off"]), ("1-scope", []))
+        code, text = self.run_cmd("phase", "3-code", "--force")
+        self.assertEqual(code, 1)
+        self.assertIn("sign it off again", text)
+
+    def test_phase_names_for_a_build_of_iterations(self):
+        self.run_cmd("new", "thing")
+        code, text = self.run_cmd("phase", "iterating")
+        self.assertEqual(code, 1)
+        self.assertIn("europa iteration new", text)
+        code, text = self.run_cmd("phase", "1-requirements")
+        self.assertEqual(code, 1)
+        self.assertIn("1-scope, 2-design, 3-code, 4-review, 5-publish", text)
+
+    def test_signoff_phase_flag_no_longer_reads_as_the_build(self):
+        self.through_requirements()
+        self.run_cmd("phase", "2-design")
+        code, text = self.run_cmd("signoff", "--phase", "1-requirements")
+        # before the fix the flag's value was read as the build, and its state file was missing
+        self.assertNotIn("missing file", text)
+        self.assertIn("C9  design never mentions M1", text)
 
 if __name__ == "__main__":
     unittest.main()
