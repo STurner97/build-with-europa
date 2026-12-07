@@ -3093,5 +3093,94 @@ class TestLiteChecks(Base):
         self.assertNotIn("C31", self.check())
 
 
+class TestPromote(Base):
+    """Lite builds, stage 5: promotion to a build made of iterations (L4), during scope or design
+    only, never back."""
+
+    lite, doc, enter, sign, through, fill = (
+        TestLitePhases.lite, TestLitePhases.doc, TestLitePhases.enter, TestLitePhases.sign,
+        TestLitePhases.through, TestLitePhases.fill)
+    ITER = LITE_DIR + "/01-thing"
+
+    def promote(self, *args):
+        code, text = self.run_cmd("promote", *args)
+        self.assertEqual(code, 0, text)
+        return text
+
+    def test_promoting_in_design_moves_the_design_into_the_first_iteration(self):
+        self.through("2-design")
+        text = self.promote()
+        self.assertIn("promoted %s to a build made of iterations (format 3)" % LITE, text)
+        self.assertIn("moved 2-design.md to 01-thing/", text)
+        self.assertFalse(os.path.exists(LITE_DIR + "/2-design.md"))
+        self.assertTrue(os.path.exists(self.ITER + "/2-design.md"))
+        fm = state.read(LITE_STATE)[0]
+        self.assertEqual((fm["format"], fm["phase"], fm["iteration"], fm["signed_off"]),
+                         ("3", "iterating", "01-thing", ["1-scope"]))
+        self.assertNotIn("step", fm)
+        ifm = state.read(self.ITER + "/0-iteration.md")[0]
+        self.assertEqual((ifm["phase"], ifm["status"], ifm.get("takes", [])),
+                         ("2-design", "in-progress", []))
+        scope = self.read(LITE_DIR + "/1-scope.md")
+        self.assertIn("| # | Requirement | Accepted by | Agreed |\n|---|---|---|---|\n"
+                      "| M1 | Do the thing | demo | with the scope |", scope)
+        self.assertIn("## Iteration plan", scope)
+        self.assertIn("promoted to a build made of iterations", scope)
+        for lite_prompt in ("agrees this scope as a whole", "A lite build", "no later iteration"):
+            self.assertNotIn(lite_prompt, scope, "the lite template's prompts are untrue now")
+        self.assertIn("Agreed: the date the developer agreed the row", scope)
+        self.assertIn("moved here when the build was promoted", self.read(self.ITER + "/2-design.md"))
+        self.assertIn("promoted from a lite build", self.read(LITE_STATE))
+        self.assertNotIn("(lite)", self.run_cmd("status")[1])
+        # what is left is the design's own work: what the iteration takes
+        text = self.run_cmd("check")[1]
+        self.assertIn("takes: lists no requirements", text)
+        self.assertNotIn("C22", text, "the lite scope was agreed as a whole at its sign-off")
+        fm, body = state.read(self.ITER + "/0-iteration.md")
+        fm["takes"] = ["M1"]
+        state.write(self.ITER + "/0-iteration.md", fm, body)
+        self.assertEqual(self.run_cmd("check")[0], 0, self.run_cmd("check")[1])
+        self.sign()
+        code, text = self.run_cmd("phase", "3-code")
+        self.assertEqual(code, 0, text)
+        self.assertEqual(state.read(self.ITER + "/0-iteration.md")[0]["phase"], "3-code")
+
+    def test_promoting_in_scope_asks_for_row_by_row_agreement(self):
+        self.lite()
+        self.enter("1-scope")
+        text = self.promote()
+        self.assertIn("Agreed column (proposed", text)
+        self.assertEqual(os.listdir(LITE_DIR).count("01-thing"), 0, "no design to move yet")
+        fm = state.read(LITE_STATE)[0]
+        self.assertEqual((fm["format"], fm["phase"], fm["iteration"]), ("3", "1-scope", ""))
+        self.assertIn("| M1 | Do the thing | demo | proposed |", self.read(LITE_DIR + "/1-scope.md"))
+        self.assertIn("C22  M1 is not agreed by the developer yet", self.run_cmd("check")[1])
+
+    def test_a_signed_off_design_is_approved_again_as_the_iteration_s(self):
+        self.through("2-design")
+        self.sign()
+        text = self.promote("--slug", "first")
+        self.assertIn("cleared the design's sign-off", text)
+        self.assertTrue(os.path.exists(LITE_DIR + "/01-first/2-design.md"))
+        self.assertEqual(state.read(LITE_DIR + "/01-first/0-iteration.md")[0]["signed_off"], [])
+
+    def test_once_code_starts_the_build_stays_lite(self):
+        self.through("3-code")
+        code, text = self.run_cmd("promote")
+        self.assertEqual(code, 1)
+        self.assertIn("stays a lite build: promotion is only during scope and design", text)
+        self.commit()
+        self.run_cmd("phase", "2-design", "--reopen")
+        code, text = self.run_cmd("promote")
+        self.assertEqual(code, 1, "code started before the design was reopened")
+        self.assertEqual(state.read(LITE_STATE)[0]["format"], "4")
+
+    def test_only_a_lite_build_is_promoted(self):
+        self.run_cmd("new", "other")
+        code, text = self.run_cmd("promote")
+        self.assertEqual(code, 1)
+        self.assertIn("is not a lite build", text)
+
+
 if __name__ == "__main__":
     unittest.main()

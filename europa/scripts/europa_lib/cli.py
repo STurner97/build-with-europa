@@ -9,14 +9,15 @@ a worse agent, not a better script.
 import sys
 
 from . import (cmd_abandon, cmd_candidates, cmd_check, cmd_evidence, cmd_format, cmd_hook, cmd_id,
-               cmd_index, cmd_iteration, cmd_new, cmd_next, cmd_phase, cmd_project, cmd_signoff,
-               cmd_status, cmd_suggest, layout, state)
+               cmd_index, cmd_iteration, cmd_new, cmd_next, cmd_phase, cmd_project, cmd_promote,
+               cmd_signoff, cmd_status, cmd_suggest, layout, state)
 
 COMMANDS = {
     "new": (cmd_new, "scaffold a build, before anything else happens"),
     "id": (cmd_id, "preview the id the next build would get, or parse an existing one"),
     "status": (cmd_status, "where every build stands, and what is next"),
     "iteration": (cmd_iteration, "start the next iteration of a build: iteration new <slug>"),
+    "promote": (cmd_promote, "make a lite build one made of iterations, during scope or design"),
     "phase": (cmd_phase, "advance to a phase, refusing unsigned shortcuts"),
     "next": (cmd_next, "set the immediate next action"),
     "signoff": (cmd_signoff, "record the developer's sign-off of the current phase"),

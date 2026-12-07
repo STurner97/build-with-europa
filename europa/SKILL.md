@@ -315,6 +315,7 @@ Full reference: [reference/dispatcher.md](reference/dispatcher.md).
 |---|---|
 | `status [build]` | Where everything stands. Run first, always |
 | `new <slug> [--lite] [--title "…"]` | Start a build: its folder, state file and owner. `--lite` makes a lite build; the developer chooses |
+| `promote [build] [--slug <slug>]` | Make a lite build one made of iterations, during scope or design only. The developer decides |
 | `iteration new <slug> [build] [--title "…"]` | Start the next iteration, once the scope is signed off and no other is in progress |
 | `iteration adopt <old build>... [build]` | Take old flat builds that passed review in as iterations |
 | `phase <name> [build] [--reopen] [--iteration <name>]` | Advance, and print the phase's model. Refuses unsigned predecessors; `--reopen` goes back |

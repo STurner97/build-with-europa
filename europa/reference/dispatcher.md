@@ -200,6 +200,25 @@ The generated regions are a pure function of the state files, so two branches th
 builds conflict there on merge. Resolve such a conflict by taking either side, running `index`,
 and committing the result.
 
+### `promote [build] [--slug <slug>]`
+
+Turns a lite build into a build made of iterations (`format: 3`), when scope or design shows the
+work has parts the developer would want to run and judge separately. **The developer decides;
+recommend it, then ask.** Only during scope and design: it refuses once code has started — the
+build's phase is past design, or its `3-code.md` exists, which a reopen does not remove — and
+refuses a build that is not lite. Nothing turns a build back into a lite one.
+
+- `1-scope.md` stays. Its requirement tables gain an *Agreed* column: `with the scope` when the
+  scope was signed off (it was agreed as a whole), else `proposed`, so the developer agrees each
+  row as in any build made of iterations (C22). It gains an empty *Iteration plan*, and the lite
+  template's prompts, where still present word for word, become the full template's.
+- In design, `2-design.md` moves into the first iteration, `01-<slug>/` (the build's own slug
+  unless `--slug` names one), with a new `0-iteration.md` in phase `2-design` and an empty
+  `takes:`. A design already signed off is unsigned: the iteration's design is approved again,
+  for what it takes. The build moves to `iterating`.
+- Each document changed gets a dated edit-log line, and the build's state file a line under
+  *what changed during the build*. Files are moved, never committed: run `suggest` after.
+
 ### `iteration new <slug> [build] [--title "Human title"]`
 
 Starts the next iteration of a build made of iterations: `<NN>-<slug>/` with `0-iteration.md` and

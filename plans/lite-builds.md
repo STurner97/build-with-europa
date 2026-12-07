@@ -1,7 +1,6 @@
 # Plan — lite builds (stage 9 of builds-and-iterations)
 
-Status: **signed off 2026-12-07.** Stages 1–4 done; promotion (5) and the trial and release
-(6) to come.
+Status: **signed off 2026-12-07.** Stages 1–5 done; the trial and release (6) to come.
 
 ## Why
 
@@ -167,3 +166,13 @@ Each stage ends with the full test suite passing, old builds unchanged on the th
   signoff names the three gates that differ, including the risks accepted. The dispatcher
   reference documents C31, the lite checks and the stricter result test. The lite templates
   were written in stage 2. The status line above was stale since the plan's sign-off; fixed.
+- **2026-12-07** — Stage 5 done (L4). `europa promote [build] [--slug <slug>]` makes a lite
+  build one made of iterations, during scope or design only. "Code has started" is read from
+  the phase, the sign-offs, `accepted:`, and whether `3-code.md` exists, since a reopen to
+  design leaves no other trace. `1-scope.md` stays and gains an Agreed column — `with the scope`
+  when it was signed off (agreed as a whole, no per-row date), else `proposed` — and an empty
+  Iteration plan; lite prompts still present word for word become the full template's. In
+  design, `2-design.md` moves to `01-<slug>/` with a new `0-iteration.md` and an empty `takes:`;
+  a signed-off design is unsigned, to be approved again as the iteration's. Dated lines in each
+  edit log and in the build's *what changed*. Documented in dispatcher.md, the router and
+  lite.md. Old builds unchanged on the three copies. 279 tests.

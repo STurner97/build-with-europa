@@ -21,7 +21,10 @@ could each go wrong on their own. Give the recommendation and the reason, then a
 
 A lite build can become a build made of iterations with `europa promote`, during scope or
 design only: `1-scope.md` stays, and the design moves into the first iteration's folder. Once
-code starts, the build stays lite. A build is never demoted.
+code starts, the build stays lite. A build is never demoted. After promoting, the build follows
+the rules of a build made of iterations: the scope's rows carry an *Agreed* cell, and the moved
+design chooses what the first iteration `takes:` and gains a feature plan in place of its rated
+Checks. What the command changes: [dispatcher.md](dispatcher.md#promote-build---slug-slug).
 
 ## What is different
 
