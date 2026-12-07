@@ -121,7 +121,11 @@ GATES = {
                  "or that there is nothing to publish",
 }
 
+# The five phases of a build made of iterations, in the order the whole process runs (D10).
+NESTED_ORDER = ["1-scope", "2-design", "3-code", "4-review", "5-publish"]
+
 PHASE_TITLES = {
+    "1-scope": "Scope",
     "1-requirements": "Requirements",
     "2-design": "Design",
     "3-code": "Code",

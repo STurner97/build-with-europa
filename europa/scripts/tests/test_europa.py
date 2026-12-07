@@ -2454,6 +2454,23 @@ class TestAdopt(NestedFixtures):
                       self.run_cmd("check", NESTED)[1])
 
 
+    def test_an_adopted_build_waits_on_its_adopter(self):
+        self.adopting()
+        self.adopt()
+        root = layout.repo_root()
+        self.assertEqual(layout.current_build(root), NESTED, "the adopted build is not in progress")
+        row = [l for l in self.run_cmd("status")[1].split("\n") if l.startswith(BUILD)][0]
+        self.assertIn("adopted", row)
+        self.assertIn("goes live with %s" % NESTED, row)
+        self.assertIn("adopted %s (review signed off)" % BUILD, self.run_cmd("status", NESTED)[1])
+        readme = self.read("docs/development/README.md")
+        self.assertIn("| adopted | — | goes live with [%s](%s/0-build.md) |" % (NESTED, NESTED),
+                      readme)
+        self.assertIn("Adopted: [%s](../%s/0-build.md)" % (ID, BUILD),
+                      self.read(NESTED_DIR + "/1-scope.md"))
+        self.assertNotIn("C15", self.run_cmd("check", NESTED)[1])
+
+
 class TestAbandonIterations(NestedFixtures):
     """Plan stage 5: abandon a build made of iterations, or one of its iterations."""
 
@@ -2520,6 +2537,82 @@ class TestAbandonIterations(NestedFixtures):
         self.commit()
         code, text = self.run_cmd("check")
         self.assertEqual(code, 0, text)
+
+
+class TestNestedNavigation(NestedFixtures):
+    """Plan stage 6: status, index and navigation for builds made of iterations."""
+
+    def coding(self):
+        self.scoped()
+        self.run_cmd("iteration", "new", "first")
+        self.design_iteration()
+        self.commit()
+        self.run_cmd("signoff")
+        self.run_cmd("phase", "3-code")
+
+    def nav(self, path):
+        text = self.read(path)
+        return text[text.index("<!-- europa:nav -->"):text.index("<!-- /europa:nav -->")]
+
+    def test_the_scope_links_to_the_build_and_its_iterations(self):
+        self.coding()
+        nav = self.nav(NESTED_DIR + "/1-scope.md")
+        self.assertIn("Phase 1 of 5: Scope · signed off", nav)
+        self.assertIn("[State](0-build.md)", nav)
+        self.assertIn("Iterations: [01-first](01-first/0-iteration.md)", nav)
+        self.assertIn("Publish →", nav)
+        self.assertNotIn("[Publish →]", nav, "no link to a document that is not there")
+        self.assertIn("[All builds](../README.md)", nav)
+
+    def test_an_iteration_document_says_where_it_is(self):
+        self.coding()
+        design = self.nav(ITER1 + "/2-design.md")
+        self.assertIn("Iteration 01-first — First · Phase 2 of 5: Design · signed off", design)
+        self.assertIn("[← Scope](../1-scope.md)", design)
+        self.assertIn("[Iteration](0-iteration.md) · [Build](../0-build.md)", design)
+        self.assertIn("[Code →](3-code.md)", design)
+        self.assertIn("[All builds](../../README.md)", design)
+        code = self.nav(ITER1 + "/3-code.md")
+        self.assertIn("Phase 3 of 5: Code · in progress", code)
+        self.assertIn("[← Design](2-design.md)", code)
+        self.assertIn("Review →", code)
+        self.assertNotIn("C15", self.run_cmd("check")[1])
+
+    def test_review_leads_to_publish_once_it_exists(self):
+        self.scoped()
+        self.through_iteration()
+        self.assertNotIn("[Publish →]", self.nav(ITER1 + "/4-review.md"))
+        self.run_cmd("phase", "5-publish")
+        self.assertIn("[Publish →](../5-publish.md)", self.nav(ITER1 + "/4-review.md"))
+        publish = self.nav(NESTED_DIR + "/5-publish.md")
+        self.assertIn("Phase 5 of 5: Publish · in progress", publish)
+        self.assertIn("[← Scope](1-scope.md)", publish)
+
+    def test_the_index_lists_iterations_under_their_build(self):
+        self.coding()
+        readme = self.read("docs/development/README.md")
+        self.assertIn("| ↳ [Iteration 01-first — First](%s/01-first/0-iteration.md) | 3-code |"
+                      % NESTED, readme)
+        self.assertIn("- Scope — [%s](%s/1-scope.md) ✓" % (NESTED, NESTED), readme)
+        self.assertNotIn("Requirements —", readme, "no old builds, so no requirements phase")
+        self.assertIn("[%s/01-first](%s/01-first/2-design.md) ✓" % (NESTED, NESTED), readme)
+        self.assertIn("[%s/01-first](%s/01-first/3-code.md)" % (NESTED, NESTED), readme)
+        self.assertNotIn("C15", self.run_cmd("check")[1])
+
+    def test_index_twice_changes_nothing(self):
+        self.coding()
+        self.run_cmd("index")
+        self.assertIn("already current", self.run_cmd("index")[1])
+
+    def test_an_abandoned_iteration_keeps_its_last_navigation(self):
+        self.coding()
+        self.commit()
+        self.run_cmd("abandon", "--iteration", "01")
+        nav = self.nav(ITER1 + "/3-code.md")
+        self.assertIn("abandoned", nav)
+        self.commit()
+        self.run_cmd("iteration", "new", "second")
+        self.assertEqual(self.nav(ITER1 + "/3-code.md"), nav)
 
 if __name__ == "__main__":
     unittest.main()

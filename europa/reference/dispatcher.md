@@ -47,6 +47,11 @@ Read-only. With no argument, a table across every build, oldest first (by the id
 initials; legacy numbered builds first). With a build named, its full front matter, which
 documents exist, which phases are signed off, and its open questions.
 
+A build made of iterations shows its iteration in progress, with the phase and step
+(`01-first 3-code/verify`); named, it lists the scope, each iteration's documents, any adopted
+builds and publish. An old build adopted by an unfinished build shows as `adopted`, going live
+with that build, and is not counted as in progress when a command picks the build.
+
 Commands that take an optional build fall back to the one the working directory sits in, then
 the only unfinished build, then the only unfinished build **owned by the current git user** — so
 a teammate's build merged in from their branch does not make every command ask which you mean.
@@ -166,6 +171,12 @@ never touched. A `VERSIONS.md` from before versions were removed is left as it i
 documents link to it. Fences
 written as `gravity:` before the skill was renamed are renamed in place. `new`, `phase` and
 `signoff` run it for you.
+
+For a build made of iterations, the index gives a row to each iteration under its build, and
+*By phase* lists the scope, each iteration's design, code and review, and the build's publish.
+Every document's navigation header says where it is -- build, iteration, phase of five -- and
+links to the scope, the neighbouring phases, the iteration and build state files, publish, and
+the adopted builds. An abandoned iteration keeps the navigation it had when it stopped.
 
 The generated regions are a pure function of the state files, so two branches that both changed
 builds conflict there on merge. Resolve such a conflict by taking either side, running `index`,

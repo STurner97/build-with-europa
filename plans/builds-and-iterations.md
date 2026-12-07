@@ -339,3 +339,15 @@ Each stage ends with the full test suite passing and Scott's agreement before th
   freeing the build. Trial on a copy of Jupiter: all 8 teacher-dashboard builds adopt cleanly,
   and in publish their reviews owe 42 live checks to cite. Old flat builds: `check` and `status`
   identical on all three copies. 237 tests.
+- **2026-12-07** — Stage 6 done. Navigation in every document of a build made of iterations:
+  build, iteration and "Phase n of 5", status at that level, and links to the scope, the
+  neighbouring phases (design back to the scope, review on to publish), the iteration and build
+  state files, the iterations, the adopted builds and the index; a link appears only once its
+  document exists. An abandoned iteration's navigation is written a last time by `abandon` and
+  then left. The index puts a row for each iteration under its build, a *Scope* line and the
+  iterations' documents in *By phase*, and drops the *Requirements* line when no old build is
+  left. An old build adopted by an unfinished build shows as `adopted`, going live with it, in
+  the index and `status`, lists under the adopter's `status <build>`, and no longer counts as in
+  progress when a command picks the build. `status` already showed the iteration in progress
+  (stage 1). Old flat builds: `check`, `status`, every `status <build>` and `index` identical on
+  all three copies (apart from stage 4's `VERSIONS.md`). 244 tests.

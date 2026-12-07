@@ -29,6 +29,22 @@ def read_iteration(root, build, name):
     return state.read(layout.iteration_state_path(root, build, name))
 
 
+def adopters(root):
+    """{old flat build: the build of iterations adopting it}, for adoptions still waiting to go
+    live: an adopting build that finished has closed its adopted builds."""
+    found = {}
+    for build in layout.builds(root):
+        try:
+            fm, _ = state.read(layout.state_path(root, build))
+        except (OSError, state.StateError):
+            continue
+        if model.has_iterations(fm) and not model.finished(fm) \
+                and fm.get("status") != "abandoned":
+            for old in fm.get("adopted", []):
+                found.setdefault(old, build)
+    return found
+
+
 def done(ifm):
     return "4-review" in ifm.get("signed_off", []) or ifm.get("status") == "abandoned"
 
@@ -60,8 +76,7 @@ def doc_path(root, build, phase, iteration=None):
 
 def create_doc(root, build, phase, iteration=None):
     """The phase's document from its template, unless it exists. Returns its path if created.
-    Navigation for builds made of iterations is not built yet (stage 6), so its fence is left
-    empty."""
+    Its navigation fence is filled by the index run that follows."""
     path = doc_path(root, build, phase, iteration)
     if os.path.exists(path):
         return None

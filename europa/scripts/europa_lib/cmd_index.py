@@ -6,7 +6,7 @@ Only fenced generated regions are rewritten, so nothing anyone wrote is touched.
 
 import os
 
-from . import build_id, cmd_check, docs, layout, model, state
+from . import build_id, cmd_check, docs, layout, model, nested, state
 
 SKELETON = """# Development
 
@@ -68,7 +68,7 @@ def _write_index(root, builds, states):
         else:
             existing = SKELETON
 
-    region = "\n".join([docs.INDEX_OPEN, ""] + _by_build(builds, states) + [""]
+    region = "\n".join([docs.INDEX_OPEN, ""] + _by_build(root, builds, states) + [""]
                        + _by_phase(root, builds, states) + ["", docs.INDEX_CLOSE])
     new, _ = docs.replace_region(existing, docs.INDEX_OPEN, docs.INDEX_CLOSE, region)
     new = docs.write_fences(new, kept)
@@ -79,27 +79,61 @@ def _write_index(root, builds, states):
     return True
 
 
-def _by_build(builds, states):
+def _by_build(root, builds, states):
+    """One row per build; a build made of iterations is followed by a row for each iteration, and
+    an old build adopted by one (D13) says so until it goes live with it."""
     rows = ["| Build | Phase | Status | Blocked | Next |", "|---|---|---|---|---|"]
+    adopters = nested.adopters(root)
+
+    def row(label, fm, status=None, nxt=None):
+        rows.append("| %s | %s | %s | %s | %s |" % (
+            label, state.phase_as_written(fm),
+            status or docs.STATUS_WORDS.get(fm.get("status"), fm.get("status", "?")),
+            ", ".join(fm.get("blocked_on", [])) or "—", nxt or fm.get("next", "")))
+
     for build in builds:
         fm, body = states[build]
         title = state.title_of(body) or build
-        rows.append("| [%s](%s/0-build.md) | %s | %s | %s | %s |" % (
-            title, build,
-            state.phase_as_written(fm),
-            docs.STATUS_WORDS.get(fm.get("status"), fm.get("status", "?")),
-            ", ".join(fm.get("blocked_on", [])) or "—",
-            fm.get("next", "")))
+        by = adopters.get(build)
+        if by:
+            row("[%s](%s/0-build.md)" % (title, build), fm, "adopted",
+                "goes live with [%s](%s/0-build.md)" % (by, by))
+            continue
+        row("[%s](%s/0-build.md)" % (title, build), fm)
+        if not model.has_iterations(fm):
+            continue
+        for name in layout.iterations(root, build):
+            try:
+                ifm, ibody = state.read(layout.iteration_state_path(root, build, name))
+            except (OSError, state.StateError):
+                continue
+            row("↳ [%s](%s/%s/0-iteration.md)" % (state.title_of(ibody) or name, build, name), ifm)
     return rows
 
 
 def _by_phase(root, builds, states):
     """The cross-build view, without needing folders to express it."""
     lines = ["**By phase**", ""]
+    of_iterations = [b for b in builds if model.has_iterations(states[b][0])]
+    if of_iterations:
+        links = [_link(root, b, "", "1-scope", states[b][0]) for b in of_iterations]
+        lines.append("- %s — %s" % (model.PHASE_TITLES["1-scope"],
+                                    " · ".join(l for l in links if l) or "none yet"))
+    flat = len(of_iterations) < len(builds)
     for phase in model.PHASES:
+        if phase == "1-requirements" and not flat:
+            continue  # requirements are an old build's phase; scope took its place
         links = []
         for build in builds:
             fm, _ = states[build]
+            if model.has_iterations(fm):
+                if phase == "5-publish":
+                    links.append(_link(root, build, "", phase, fm))
+                elif phase in model.ITERATION_PHASES:
+                    links += [_link(root, build, name, phase) for name in
+                              layout.iterations(root, build)]
+                links = [l for l in links if l]
+                continue
             if fm.get("size") == "small":
                 continue
             path = layout.phase_path(root, build, phase)
@@ -112,11 +146,30 @@ def _by_phase(root, builds, states):
     return lines
 
 
+def _link(root, build, iteration, phase, fm=None):
+    """A by-phase link to one document of a build made of iterations, or "" if it is not there.
+    fm is the build's, for its own phases; an iteration's sign-off is read from its state file."""
+    folder = layout.build_dir(root, build)
+    rel = "%s/%s.md" % (iteration, phase) if iteration else "%s.md" % phase
+    if not os.path.exists(os.path.join(folder, rel)):
+        return ""
+    if iteration:
+        try:
+            fm = state.read(layout.iteration_state_path(root, build, iteration))[0]
+        except (OSError, state.StateError):
+            fm = {}
+    mark = " ✓" if phase in (fm or {}).get("signed_off", []) else ""
+    label = "%s/%s" % (build, iteration) if iteration else build
+    return "[%s](%s/%s)%s" % (label, build, rel, mark)
+
+
 def refresh_navs(root, build, fm, body):
     """Rewrite every navigation header in one build. Returns the paths changed."""
     changed = []
-    if fm.get("size") == "small" or model.has_iterations(fm):
-        return changed  # navigation for builds made of iterations is not built yet (stage 6)
+    if fm.get("size") == "small":
+        return changed
+    if model.has_iterations(fm):
+        return refresh_nested(root, build, fm, body)
     for phase in model.PHASES:
         path = layout.phase_path(root, build, phase)
         if os.path.exists(path) and _refresh_nav(root, build, phase, fm, body, path):
@@ -124,10 +177,36 @@ def refresh_navs(root, build, fm, body):
     return changed
 
 
-def _refresh_nav(root, build, phase, fm, body, path):
+def refresh_nested(root, build, fm, body, closing=()):
+    """Navigation in a build made of iterations: the build's own documents, then each iteration's.
+    An abandoned iteration is a closed record, like an abandoned build: abandon writes its
+    navigation the last time (closing names it) and index leaves it after that."""
+    changed = []
+    folder = layout.build_dir(root, build)
+    for phase in ("1-scope", "5-publish"):
+        path = os.path.join(folder, "%s.md" % phase)
+        if os.path.exists(path) and _refresh_nav(root, build, phase, fm, body, path,
+                                                 docs.nested_nav(root, build, phase, fm, body)):
+            changed.append(os.path.relpath(path, root))
+    for name in layout.iterations(root, build):
+        try:
+            ifm, ibody = state.read(layout.iteration_state_path(root, build, name))
+        except (OSError, state.StateError):
+            continue
+        if ifm.get("status") == "abandoned" and name not in closing:
+            continue
+        for phase in model.ITERATION_PHASES:
+            path = os.path.join(folder, name, "%s.md" % phase)
+            nav = docs.nested_nav(root, build, phase, fm, body, name, ifm, ibody)
+            if os.path.exists(path) and _refresh_nav(root, build, phase, fm, body, path, nav):
+                changed.append(os.path.relpath(path, root))
+    return changed
+
+
+def _refresh_nav(root, build, phase, fm, body, path, nav=None):
     with open(path, encoding="utf-8") as fh:
         text = fh.read()
-    nav = docs.nav(root, build, phase, fm, body)
+    nav = nav or docs.nav(root, build, phase, fm, body)
     existing, kept = docs.read_fences(docs.upgrade_legacy(text))
     new, found = docs.replace_region(existing, docs.NAV_OPEN, docs.NAV_CLOSE, nav)
     if not found:

@@ -164,10 +164,14 @@ def current_build(root, start=None):
         if build_id.is_build(name):
             return name
 
-    from . import model, state
+    from . import model, nested, state
     live, mine = [], []
     me = current_user(root)
+    # an adopted build's work is done: it waits to go live with the build that adopted it
+    waiting = nested.adopters(root)
     for build in builds(root):
+        if build in waiting:
+            continue
         try:
             fm, _ = state.read(state_path(root, build))
         except (OSError, state.StateError):

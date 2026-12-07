@@ -85,6 +85,64 @@ def nav(root, build, phase, fm, body):
     return "%s\n%s\n%s\n%s" % (NAV_OPEN, line1, "> " + " · ".join(parts), NAV_CLOSE)
 
 
+def nested_nav(root, build, phase, fm, body, iteration=None, ifm=None, ibody=""):
+    """The navigation header of a document in a build made of iterations: where you are -- the
+    build, the iteration, the phase -- and one hop to the build's other documents."""
+    title = state.title_of(body) or "Build %s" % build
+    number = model.NESTED_ORDER.index(phase) + 1
+    where = "Phase %d of %d: %s" % (number, len(model.NESTED_ORDER), model.PHASE_TITLES[phase])
+    folder = layout.build_dir(root, build)
+
+    def link(label, rel, base):
+        return "[%s](%s)" % (label, rel) if os.path.exists(os.path.join(base, rel)) else label
+
+    if iteration:
+        here = os.path.join(folder, iteration)
+        line1 = "> **%s** · %s · %s · %s" % (
+            title, state.title_of(ibody) or "Iteration %s" % iteration, where,
+            _nested_status(ifm or {}, phase, ["iterating"] + model.ITERATION_PHASES))
+        order = model.ITERATION_PHASES
+        i = order.index(phase)
+        parts = [link("← Scope", "../1-scope.md", here) if i == 0 else
+                 link("← %s" % model.PHASE_TITLES[order[i - 1]], "%s.md" % order[i - 1], here)]
+        parts += ["[Iteration](0-iteration.md)", "[Build](../0-build.md)"]
+        parts.append(link("Publish →", "../5-publish.md", here) if i == len(order) - 1 else
+                     link("%s →" % model.PHASE_TITLES[order[i + 1]], "%s.md" % order[i + 1], here))
+        parts.append("[All builds](../../README.md)")
+    else:
+        line1 = "> **%s** · %s · %s" % (title, where,
+                                        _nested_status(fm, phase, model.BUILD_PHASES))
+        parts = ["[State](0-build.md)"]
+        if phase == "5-publish":
+            parts.insert(0, link("← Scope", "1-scope.md", folder))
+        names = layout.iterations(root, build)
+        if names:
+            parts.append("Iterations: " + ", ".join(
+                "[%s](%s/0-iteration.md)" % (n, n) for n in names))
+        adopted = fm.get("adopted", [])
+        if adopted:
+            from . import build_id
+            parts.append("Adopted: " + ", ".join(
+                "[%s](../%s/0-build.md)" % ((build_id.parse(a) or (a,))[0], a) for a in adopted))
+        if phase == "1-scope":
+            parts.append(link("Publish →", "5-publish.md", folder))
+        parts.append("[All builds](../README.md)")
+    return "%s\n%s\n%s\n%s" % (NAV_OPEN, line1, "> " + " · ".join(parts), NAV_CLOSE)
+
+
+def _nested_status(fm, phase, order):
+    """How a phase stands at one level of a build made of iterations."""
+    if phase in fm.get("signed_off", []):
+        return "signed off"
+    if fm.get("status") == "abandoned":
+        return "abandoned"
+    if phase == fm.get("phase"):
+        return STATUS_WORDS.get(fm.get("status"), fm.get("status", ""))
+    if phase in order and fm.get("phase") in order and order.index(phase) < order.index(fm["phase"]):
+        return "unsigned"
+    return "not started"
+
+
 def _link(label, root, build, phase):
     """Link a phase only if its document exists, so nav never points at nothing."""
     path = layout.phase_path(root, build, phase)

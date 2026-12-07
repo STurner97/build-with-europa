@@ -61,9 +61,10 @@ def run(args, out):
     fm["status"] = "abandoned"
     fm["next"] = "none: abandoned; the reason is under What changed during the build"
     fm["rolled_back"] = "%s..%s" % (base, head)
+    closing = nested.unfinished(root, build) if of_iterations else []
     if of_iterations:
         # the iteration in progress stops with its build
-        for name in nested.unfinished(root, build):
+        for name in closing:
             ipath = layout.iteration_state_path(root, build, name)
             ifm, ibody = state.read(ipath)
             ifm["status"] = "abandoned"
@@ -73,7 +74,11 @@ def run(args, out):
         fm["iteration"] = ""
     state.touch(fm)
     state.write(path, fm, body)
-    cmd_index.refresh_navs(root, build, fm, body)  # the last time: index skips abandoned builds
+    # the last time: index skips abandoned builds and iterations
+    if of_iterations:
+        cmd_index.refresh_nested(root, build, fm, body, closing)
+    else:
+        cmd_index.refresh_navs(root, build, fm, body)
     cmd_index.run([], cmd_new._quiet(out))
 
     _report(out, build, base, head, rolled, kept)
@@ -124,6 +129,7 @@ def _iteration(root, build, fm, body, given, keep, include_shared, dry_run, out)
         if takes else "")
     state.touch(fm)
     state.write(layout.state_path(root, build), fm, body)
+    cmd_index.refresh_nested(root, build, fm, body, [name])  # the last time for this iteration
     cmd_index.run([], cmd_new._quiet(out))
 
     _report(out, name, base, head, rolled, kept)

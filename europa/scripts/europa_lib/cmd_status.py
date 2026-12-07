@@ -2,7 +2,7 @@
 
 import os
 
-from . import layout, model, state
+from . import layout, model, nested, state
 
 
 def run(args, out):
@@ -17,23 +17,27 @@ def run(args, out):
         return _detail(root, wanted[0], out)
 
     rows, behind = [], []
+    adopters = nested.adopters(root)
     for build in all_builds:
         fm, _ = _safe_read(root, build)
-        nested = model.has_iterations(fm)
+        of_iterations = model.has_iterations(fm)
         finished = model.finished(fm)
         # format only tracks the flat templates; a build made of iterations has its own
-        if not nested and not finished and fm.get("status") not in ("abandoned", "unreadable") \
+        if not of_iterations and not finished and fm.get("status") not in ("abandoned", "unreadable") \
                 and str(fm.get("format", "1")) != str(model.FORMAT):
             behind.append(build)
         where, status, blocked, nxt = _phase(fm), fm.get("status", "?"), fm.get("blocked_on", []), \
             fm.get("next", "")
-        it = _iteration(root, build, fm) if nested else None
+        it = _iteration(root, build, fm) if of_iterations else None
         if it:
             # the iteration in progress is where the work is: its phase, status and next action
             name, ifm = it
             where = "%s %s" % (name, _phase(ifm))
             status, blocked, nxt = ifm.get("status", "?"), blocked + ifm.get("blocked_on", []), \
                 ifm.get("next", "")
+        if build in adopters:
+            # waiting to go live with the build that adopted it (D13)
+            status, nxt = "adopted", "goes live with %s" % adopters[build]
         rows.append((build, where, status, ", ".join(blocked) or "-", nxt))
 
     widths = [max(len(r[i]) for r in rows + [("BUILD", "PHASE", "STATUS", "BLOCKED", "NEXT")])
@@ -77,10 +81,10 @@ def _detail(root, build, out):
 
     out.say("")
     out.say("documents:")
-    nested = model.has_iterations(fm)
-    if nested:
+    of_iterations = model.has_iterations(fm)
+    if of_iterations:
         _nested_documents(root, build, fm, out)
-    for phase in [] if nested else model.PHASES:
+    for phase in [] if of_iterations else model.PHASES:
         path = layout.phase_path(root, build, phase)
         mark = "x" if os.path.exists(path) else " "
         signed = " (signed off)" if phase in fm.get("signed_off", []) else ""
@@ -121,6 +125,16 @@ def _nested_documents(root, build, fm, out):
         for phase in model.ITERATION_PHASES:
             line(os.path.join(folder, name, "%s.md" % phase), phase in ifm.get("signed_off", []),
                  "    ")
+    for old in fm.get("adopted", []):
+        try:
+            ofm, _ = state.read(layout.state_path(root, old))
+            how = "review signed off" if "4-review" in ofm.get("signed_off", []) else \
+                "review NOT signed off"
+            if ofm.get("published_by"):
+                how = "went live with this build"
+        except (OSError, state.StateError):
+            how = "not found"
+        out.say("  adopted %s (%s)" % (old, how))
     line(os.path.join(folder, "5-publish.md"), "5-publish" in fm.get("signed_off", []))
 
 
