@@ -208,7 +208,10 @@ def _run_nested(root, build, named_phase, out):
             out.say("next: europa iteration new <slug>")
             _session(out, "2-design")
         else:
-            _tag_complete(root, build, out)
+            _branch_note(root, out)
+            tags = [_tag(root, build, out)]
+            tags += _close_adopted(root, build, fm, signer, out)
+            _push_hint(root, tags, out)
             sfm["next"] = "build complete"
         state.touch(sfm)
         state.write(spath, sfm, sbody)
@@ -228,18 +231,54 @@ def _session(out, phase):
             % (phase, model.PHASE_MODELS[phase]))
 
 
-def _tag_complete(root, build, out):
-    """The build is live: tag it where it went live from."""
+def _branch_note(root, out):
     main = cmd_check.brief_facts(root).get("main", "").strip()
     here = _branch(root)
     if main and not cmd_check._blank(main) and here != main:
-        out.say("note: the brief's main branch is %s but this is %s; the tag lands here"
+        out.say("note: the brief's main branch is %s but this is %s; the tags land here"
                 % (main, here or "a detached HEAD"))
+
+
+def _tag(root, build, out):
+    """The build is live: tag it where it went live from. Returns the tag."""
     tag = "build/%s" % build
     if not _tag_exists(root, tag):
         subprocess.run(["git", "-C", root, "tag", tag], check=True)
         out.say("tagged %s" % tag)
-    out.say("push the tag: git push %s %s" % (_remote(root, here), tag))
+    return tag
+
+
+def _push_hint(root, tags, out):
+    # git push sends no tags
+    out.say("push the tag%s: git push %s %s" % ("" if len(tags) == 1 else "s",
+                                                _remote(root, _branch(root)), " ".join(tags)))
+
+
+def _close_adopted(root, build, fm, signer, out):
+    """Each adopted build went live just now, with this one (D13): sign off its publish, point it
+    here, and tag it. The one change ever made to an old build's files -- new progress, not a
+    rewrite. Returns the tags made."""
+    tags = []
+    for old in fm.get("adopted", []):
+        path = layout.state_path(root, old)
+        ofm, obody = state.read(path)
+        if model.finished(ofm):
+            out.say("%s was already complete; left as it is" % old)
+            continue
+        if "5-publish" not in ofm.get("signed_off", []):
+            ofm["signed_off"] = ofm.get("signed_off", []) + ["5-publish"]
+        others = [e for e in ofm.get("signed_off_by", []) if not e.startswith("5-publish=")]
+        ofm["signed_off_by"] = others + ["5-publish=%s" % signer]
+        ofm["phase"] = "5-publish"
+        ofm["status"] = "signed-off"
+        ofm["gate"] = model.GATES["5-publish"]
+        ofm["published_by"] = build
+        ofm["next"] = "build complete: went live with %s" % build
+        state.touch(ofm)
+        state.write(path, ofm, obody)
+        tags.append(_tag(root, old, out))
+        out.say("closed %s: it went live with this build" % old)
+    return tags
 
 
 def _flag(args, name):

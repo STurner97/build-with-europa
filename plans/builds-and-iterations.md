@@ -151,6 +151,7 @@ read and ignored. Publish tags the build `build/<folder>`.
 | **C27 (new)** | Build: the coverage rule |
 | **C28 (new)** | Build: at most one iteration in progress, and `iteration:` names it |
 | **C29 (new)** | Iteration: every id in `takes` exists in `1-scope.md` |
+| **C30 (new, stage 5)** | Build: every adopted build is an old flat build, review signed off, not abandoned, adopted once; an old build's `published_by` names the build that adopted it |
 
 ## Skills (D14)
 
@@ -325,3 +326,16 @@ Each stage ends with the full test suite passing and Scott's agreement before th
   C27–C29. Old flat builds: `check`, `status` and every `status <build>` identical on copies of
   Jupiter, BIPS and SystemsWeb, `format` unchanged; `index` differs only in no longer rewriting
   Jupiter's `VERSIONS.md`. 218 tests (versions' tests replaced by tests that they are gone).
+- **2026-12-07** — Stage 5 done. `iteration adopt <old build>... [build]` (folder name or id)
+  records old flat builds in `adopted:`; refused before scope sign-off, in publish, and for a
+  build already adopted elsewhere. How adopted builds count, settled here: the scope cites what
+  each met as `<id>/<requirement>`, and C27 accepts the citation when that build's own review
+  gives a passing *Now* verdict; what an adopted review owes to publish needs a delivery-test row
+  citing `<id>/<requirement>` (C25), since ids repeat across builds. Publish's sign-off signs off
+  each adopted build's `5-publish`, records `published_by:` and tags it; such a build is not held
+  to its own `5-publish.md` (it may have none, like ST261124). New C30 checks adoption from both
+  sides. `abandon` handles builds of iterations: the whole build (its iteration in progress is
+  abandoned with it), or `--iteration <name|NN>`, rolling back from when the iteration began and
+  freeing the build. Trial on a copy of Jupiter: all 8 teacher-dashboard builds adopt cleanly,
+  and in publish their reviews owe 42 live checks to cite. Old flat builds: `check` and `status`
+  identical on all three copies. 237 tests.

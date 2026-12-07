@@ -127,6 +127,7 @@ to approve something that fails.
 | C27 | Builds made of iterations, in publish: every M, S and C in `1-scope.md` is in the `takes` of an iteration whose review is signed off, with a real verdict now that is not a fail. `phase 5-publish` refuses until it holds |
 | C28 | Builds made of iterations: at most one iteration is in progress, and the build's `iteration:` names it |
 | C29 | Builds made of iterations: every id in an iteration's `takes` is an M, S or C in `1-scope.md` |
+| C30 | Adoption (D13): every `adopted:` build is an old flat build in this repository, not abandoned, with its review signed off, adopted by one build only; an old build's `published_by:` names the build that adopted it |
 
 In a build made of iterations the checks split by level: the scope's checks (C7, C8, C22) run on
 `1-scope.md`, and each iteration is held to its own sign-offs, design (C9, C10, over its
@@ -170,7 +171,24 @@ The generated regions are a pure function of the state files, so two branches th
 builds conflict there on merge. Resolve such a conflict by taking either side, running `index`,
 and committing the result.
 
-### `abandon [build] [--dry-run] [--keep <path>]... [--include-shared]`
+### `iteration new <slug> [build] [--title "Human title"]`
+
+Starts the next iteration of a build made of iterations: `<NN>-<slug>/` with `0-iteration.md` and
+`2-design.md`, named in the build's `iteration:`. Refuses before `1-scope` is signed off, in
+publish, and while another iteration is in progress.
+
+### `iteration adopt <old build>... [build]`
+
+Takes old flat builds whose review is signed off into a build made of iterations (D13), recorded
+in its `adopted:`. Name each by its folder or its id. Each counts as an iteration that passed
+review; its folder stays where it is. The scope cites what each met as `<id>/<requirement>`
+(`ST261021.teacher-dashboard.01/M3`) for coverage (C27), and the delivery test cites what each
+review owes the same way (C25). Refuses before `1-scope` is signed off, in publish, and a build
+another build already adopts. Signing off the adopting build's publish signs off each adopted
+build's `5-publish` too, records `published_by:`, and tags it: the one change ever made to an old
+build's files.
+
+### `abandon [build] [--iteration <name>] [--dry-run] [--keep <path>]... [--include-shared]`
 
 Stops a build for good. Finds the commit before the build began (the parent of the commit that
 added its state file; git's empty tree if that was the repository's first) and lists every file
@@ -186,6 +204,12 @@ of why goes into the same commit. Sets `status: abandoned` and `next`, and recor
 `--dry-run` lists and changes nothing. Refuses a dirty tree and a complete build; abandoning an
 abandoned build says so and does nothing. Afterwards `phase` and `signoff` refuse the build,
 `check` holds it to bookkeeping only (C1–C6, C11–C15, C18), and it leaves `candidates`.
+
+In a build made of iterations, `--iteration <name>` (or its number, `01`) abandons one unfinished
+iteration instead: the rollback starts from the commit before its `0-iteration.md` was added, the
+iteration is marked abandoned, and the build is free for the next one. What it took is met by
+nothing now (C27) until another iteration takes it or the scope moves it to Won't-have. Abandoning
+the whole build also marks its iteration in progress abandoned.
 
 ### `candidates [build] [--all]`
 

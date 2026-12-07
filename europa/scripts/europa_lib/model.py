@@ -97,7 +97,8 @@ REQUIRED_KEYS = ["build", "phase", "status", "size", "gate", "next", "updated"]
 BUILD_REQUIRED_KEYS = ["build", "phase", "status", "gate", "next", "updated"]
 ITERATION_REQUIRED_KEYS = ["iteration", "phase", "status", "gate", "next", "updated"]
 OPTIONAL_KEYS = ["owner", "format", "signed_off", "signed_off_by", "blocked_on", "forced", "accepted",
-                 "reopened", "version", "stage", "rolled_back", "step", "takes", "adopted"]
+                 "reopened", "version", "stage", "rolled_back", "step", "takes", "adopted",
+                 "published_by"]
 # Versions are gone (D7). An old flat build's version: and stage: lines are read and ignored; a
 # build made of iterations has none.
 RETIRED_KEYS = ["version", "stage"]

@@ -11,7 +11,7 @@ import re
 import shutil
 import subprocess
 
-from . import layout, model, nested, state
+from . import build_id, layout, model, nested, state
 
 MOSCOW_HEADINGS = [
     (re.compile(r"^#{2,4}\s+Must\s+have", re.I), "M"),
@@ -97,18 +97,20 @@ def validate(root, build):
     problems += _dates(fm)
     problems += _signoff_consistency(fm)
     small = fm.get("size") == "small"
+    own = _own_work(fm)
+    problems += _published_by(root, build, fm)  # C30
     if not small:
-        problems += _documents_exist(root, build, fm)
+        problems += _documents_exist(root, build, own)
         problems += _requirements(root, build, fm)
         problems += _agreed(root, build, fm)
         problems += _design(root, build, fm)
         problems += _acceptance(root, build, fm)
-        problems += _edit_logs(root, build, fm)
+        problems += _edit_logs(root, build, own)
         problems += _review(root, build, fm)
         problems += _requirements_met(root, build, fm)
-        problems += _owed_to_publish(root, build, fm)
+        problems += _owed_to_publish(root, build, own)
     problems += _questions(root, build, fm, body)
-    problems += _no_todos(root, build, fm, small)
+    problems += _no_todos(root, build, own, small)
     problems += _tag(root, build, fm)
     problems += _accepted(root, fm)
     problems += _brief(root, fm)
@@ -172,9 +174,10 @@ def _validate_nested(root, build, fm):
         problems.append(("C28", "iteration: names %s, which is not an iteration folder of this "
                                 "build" % current))
     problems += _one_in_progress(fm, iterations)  # C28
+    problems += _adopted_problems(root, build, fm)  # C30
     if phase == "5-publish":
         problems += coverage(root, build)  # C27
-        problems += _owed_to_live(root, build, iterations, publish)  # C25
+        problems += _owed_to_live(root, build, fm, iterations, publish)  # C25
     building = phase == "5-publish" or any(
         ifm.get("phase") in ("3-code", "4-review") for ifm, _ in iterations.values())
     problems += _brief(root, fm, building)
@@ -335,8 +338,9 @@ def coverage(root, build):
     path = os.path.join(layout.build_dir(root, build), "1-scope.md")
     if not os.path.exists(path):
         return [("C27", "1-scope.md does not exist, so nothing can be shown as met")]
-    wanted = list(_requirement_rows(_read(path)))
-    met = {}
+    rows = _requirement_rows(_read(path))
+    wanted = list(rows)
+    met, why = {}, {}
     for name in layout.iterations(root, build):
         found = _iteration_state(root, build, name)
         if isinstance(found, list) or not nested.done(found[0]) \
@@ -348,29 +352,155 @@ def coverage(root, build):
             verdict = re.sub(r"[*_`]", "", cells[3]).strip() if cells and len(cells) > 3 else ""
             if _real(verdict) and not NOT_MET.match(verdict):
                 met.setdefault(rid, name)
-    return [("C27", "%s is in the scope but no iteration that passed review meets it" % rid)
+    # an adopted build (D13) meets the scope rows that cite one of its requirements, <id>/<M3>,
+    # with the verdict its own review gave
+    fm = state.read(layout.state_path(root, build))[0]
+    for old in adoptable(root, fm):
+        verdicts = _met_rows(root, old) or {}
+        for rid, cells in rows.items():
+            for cited in _cites(old).findall(" | ".join(cells)):
+                found = verdicts.get(cited)
+                verdict = re.sub(r"[*_`]", "", found[3]).strip() if found and len(found) > 3 else ""
+                if _real(verdict) and not NOT_MET.match(verdict):
+                    met.setdefault(rid, old)
+                else:
+                    why.setdefault(rid, []).append(
+                        "%s/%s %s" % (_short(old), cited, "has no row in that build's Requirements "
+                                      "met" if not found else "is not a pass there (%s)" % verdict))
+    return [("C27", "%s is in the scope but nothing that passed review meets it%s"
+             % (rid, ": " + "; ".join(why[rid]) if rid in why else ""))
             for rid in wanted if rid not in met]
 
 
-def _owed_to_live(root, build, iterations, publish):
+def _short(build):
+    """The id documents cite a build by: the folder name without its slug, for an old build."""
+    found = build_id.parse(build)
+    return found[0] if found else build
+
+
+def _cites(build, rid=None):
+    """<id>/<requirement> or <folder>/<requirement>, citing a requirement of an adopted build:
+    any of them, captured, or the one named."""
+    names = sorted({build, _short(build)}, key=len, reverse=True)
+    wanted = re.escape(rid) if rid else r"([MSC]\d+)"
+    return re.compile(r"(?<![\w.-])(?:%s)/%s\b" % ("|".join(re.escape(n) for n in names), wanted))
+
+
+def adoptable(root, fm):
+    """The adopted builds that can stand as iterations: old flat builds, review signed off, not
+    abandoned. C30 reports the rest."""
+    found = []
+    for old in fm.get("adopted", []):
+        try:
+            ofm = state.read(layout.state_path(root, old))[0]
+        except (OSError, state.StateError):
+            continue
+        if not model.has_iterations(ofm) and ofm.get("status") != "abandoned" \
+                and "4-review" in ofm.get("signed_off", []):
+            found.append(old)
+    return found
+
+
+def adopted_elsewhere(root, old, besides):
+    """The builds of iterations, other than besides, that adopt old."""
+    found = []
+    for other in layout.builds(root):
+        if other == besides or not layout.is_nested(root, other):
+            continue
+        try:
+            ofm = state.read(layout.state_path(root, other))[0]
+        except (OSError, state.StateError):
+            continue
+        if old in ofm.get("adopted", []):
+            found.append(other)
+    return found
+
+
+def adoption_problem(root, old):
+    """Why old cannot be adopted, or None."""
+    if old not in layout.builds(root):
+        return "%s is not a build in this repository" % old
+    try:
+        ofm = state.read(layout.state_path(root, old))[0]
+    except (OSError, state.StateError):
+        return "%s's state file cannot be read" % old
+    if model.has_iterations(ofm):
+        return "%s is a build made of iterations; only old flat builds are adopted" % old
+    if ofm.get("status") == "abandoned":
+        return "%s is abandoned" % old
+    if "4-review" not in ofm.get("signed_off", []):
+        return "%s has not signed off its review; an adopted build counts as an iteration that " \
+               "passed review" % old
+    return None
+
+
+def _adopted_problems(root, build, fm):
+    """C30: every adopted build is an old flat build whose review is signed off, adopted once."""
+    problems, seen = [], set()
+    finished = model.finished(fm)
+    for old in fm.get("adopted", []):
+        if old in seen:
+            problems.append(("C30", "%s is adopted twice" % old))
+        seen.add(old)
+        reason = adoption_problem(root, old)
+        if reason and not (finished and old in layout.builds(root)):
+            problems.append(("C30", reason))
+        for other in adopted_elsewhere(root, old, build):
+            problems.append(("C30", "%s is adopted by %s too; a build goes live once" % (old, other)))
+    return problems
+
+
+def _published_by(root, build, fm):
+    """C30 from the old build's side: published_by names the build that adopted it."""
+    by = (fm.get("published_by") or "").strip()
+    if not by:
+        return []
+    try:
+        bfm = state.read(layout.state_path(root, by))[0]
+    except (OSError, state.StateError):
+        return [("C30", "published_by names %s, which is not a build here" % by)]
+    if build not in bfm.get("adopted", []):
+        return [("C30", "published_by names %s, which does not adopt this build" % by)]
+    return []
+
+
+def _own_work(fm):
+    """The build as far as its own documents go. An adopted build went live with the build that
+    adopted it (published_by), so its publish -- the document and what review owed to it -- is
+    that build's, not its own."""
+    if not (fm.get("published_by") or "").strip():
+        return fm
+    view = dict(fm)
+    view["signed_off"] = [p for p in fm.get("signed_off", []) if p != "5-publish"]
+    view["phase"] = "4-review"
+    return view
+
+
+def _owed_to_live(root, build, fm, iterations, publish):
     """C25 for a build made of iterations: everything an iteration's review owes to publish has a
-    row in the build's delivery test, with a result."""
-    owed = []
+    row in the build's delivery test, with a result. An adopted build's owed rows are cited as
+    <id>/<requirement>, since its ids repeat other builds'."""
+    def owing(rows):
+        return [rid for rid, cells in (rows or {}).items()
+                if len(cells) > 4 and _real(cells[4]) and not NOTHING_OWED.match(cells[4].strip())]
+
+    owed = []  # (whose review, the id as the delivery test cites it, a pattern finding it)
     for name, (ifm, _) in sorted(iterations.items()):
-        if not nested.done(ifm):
+        if not nested.done(ifm) or ifm.get("status") == "abandoned":
             continue
         rows = _met_rows_at(os.path.join(layout.iteration_dir(root, build, name), "4-review.md"))
-        for rid, cells in (rows or {}).items():
-            if len(cells) > 4 and _real(cells[4]) and not NOTHING_OWED.match(cells[4].strip()):
-                owed.append((name, rid))
+        owed += [(name, rid, re.compile(r"\b%s\b" % rid)) for rid in owing(rows)]
+    for old in adoptable(root, fm):
+        owed += [(_short(old), "%s/%s" % (_short(old), rid), _cites(old, rid))
+                 for rid in owing(_met_rows(root, old))]
     if not owed:
         return []
     lines = _section(_read(publish), DELIVERY_TEST_HEADING) if os.path.exists(publish) else None
     rows = _rows(lines or [])
     test = "live check" if delivery(brief_facts(root)) == "deploy" else "install test"
     problems = []
-    for name, rid in owed:
-        proving = [r for r in rows if re.search(r"\b%s\b" % rid, r)]
+    for name, rid, pattern in owed:
+        proving = [r for r in rows if pattern.search(r)]
         if not proving:
             problems.append(("C25", "the review of %s owes %s to publish, but the %s has no row "
                                     "for it" % (name, rid, test)))

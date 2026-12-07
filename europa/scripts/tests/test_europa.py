@@ -1746,7 +1746,7 @@ class TestIterations(Base):
 
     def test_commands_not_built_yet_refuse_cleanly(self):
         self.run_cmd("new", "thing")
-        for argv in (("abandon",), ("format", NESTED)):
+        for argv in (("format", NESTED),):
             code, text = self.run_cmd(*argv)
             self.assertEqual(code, 1, argv)
             self.assertIn("does not handle builds made of iterations yet", text, argv)
@@ -2026,7 +2026,7 @@ class TestIterationPhases(NestedFixtures):
         # the forced iteration met nothing, so the scope is not covered (C27)
         code, text = self.run_cmd("phase", "5-publish")
         self.assertEqual(code, 1)
-        self.assertIn("M1 is in the scope but no iteration that passed review meets it", text)
+        self.assertIn("M1 is in the scope but nothing that passed review meets it", text)
         self.through_iteration("second", ITER2)
         code, text = self.run_cmd("phase", "5-publish")
         self.assertEqual(code, 0, text)
@@ -2212,7 +2212,7 @@ class TestNestedChecks(NestedFixtures):
         self.through_iteration("first", ITER1, takes=("M1",))
         code, text = self.run_cmd("phase", "5-publish")
         self.assertEqual(code, 1)
-        self.assertIn("M2 is in the scope but no iteration that passed review meets it", text)
+        self.assertIn("M2 is in the scope but nothing that passed review meets it", text)
         self.assertIn("S1 is in the scope", text)
         code, text = self.run_cmd("phase", "5-publish", "--force")
         self.assertEqual(code, 0, text)
@@ -2236,7 +2236,7 @@ class TestNestedChecks(NestedFixtures):
         self.assertEqual(code, 0, text)
         code, text = self.run_cmd("phase", "5-publish")
         self.assertEqual(code, 1)
-        self.assertIn("M1 is in the scope but no iteration that passed review meets it", text)
+        self.assertIn("M1 is in the scope but nothing that passed review meets it", text)
 
     def test_c27_is_not_checked_before_publish(self):
         self.two_musts()
@@ -2298,6 +2298,228 @@ class TestNestedChecks(NestedFixtures):
         self.assertNotIn("C16", self.codes())
         self.run_cmd("phase", "3-code", "--force")
         self.assertIn("C16", self.codes())
+
+
+class TestAdopt(NestedFixtures):
+    """Plan stage 5, D13: old flat builds adopted as iterations, going live with the build."""
+
+    def old_reviewed(self, owed="—"):
+        """An old flat build, its review signed off, waiting at publish's door."""
+        self.through_development()
+        self.review(owed=owed)
+        self.commit()
+        code, text = self.run_cmd("signoff", BUILD)
+        self.assertEqual(code, 0, text)
+
+    def adopting(self, cite=ID + "/M1", owed="—"):
+        """The old build, and a new build whose signed-off scope cites what it met."""
+        self.old_reviewed(owed)
+        self.run_cmd("new", "thing")
+        self.run_cmd("phase", "1-scope", NESTED)
+        self.good_scope()
+        self.patch(NESTED_DIR + "/1-scope.md", "| M1 | Do the thing |", "| M1 | Do the thing, as %s |"
+                   % cite)
+        self.commit()
+        code, text = self.run_cmd("signoff", NESTED)
+        self.assertEqual(code, 0, text)
+
+    def adopt(self, *names):
+        return self.run_cmd("iteration", "adopt", *(names or (BUILD,)), NESTED)
+
+    def test_adopt_records_the_old_build_and_starts_iterating(self):
+        self.adopting()
+        code, text = self.adopt()
+        self.assertEqual(code, 0, text)
+        fm = self.build_fm()
+        self.assertEqual(fm["adopted"], [BUILD])
+        self.assertEqual(fm["phase"], "iterating")
+        self.assertIn("%s/M1" % ID, text)
+        self.assertEqual(self.adopt()[0], 0)  # again: already adopted, nothing changes
+        self.assertEqual(self.build_fm()["adopted"], [BUILD])
+        self.assertEqual(self.run_cmd("check", NESTED)[0], 0)
+
+    def test_an_old_build_can_be_named_by_its_id(self):
+        self.adopting()
+        code, text = self.adopt(ID)
+        self.assertEqual(code, 0, text)
+        self.assertEqual(self.build_fm()["adopted"], [BUILD])
+
+    def test_adopt_needs_a_signed_off_scope(self):
+        self.old_reviewed()
+        self.run_cmd("new", "thing")
+        code, text = self.adopt()
+        self.assertEqual(code, 1)
+        self.assertIn("scope is not signed off", text)
+
+    def test_adopt_needs_the_old_review_signed_off(self):
+        self.through_development()
+        self.run_cmd("new", "thing")
+        self.run_cmd("phase", "1-scope", NESTED)
+        self.good_scope()
+        self.run_cmd("signoff", NESTED)
+        code, text = self.adopt()
+        self.assertEqual(code, 1)
+        self.assertIn("has not signed off its review", text)
+
+    def test_adopt_refuses_what_is_not_an_old_build(self):
+        self.adopting()
+        for name, says in (("nothing.here", "no build named"), (NESTED, "name one build")):
+            code, text = self.run_cmd("iteration", "adopt", name, NESTED)
+            self.assertEqual(code, 1, name)
+            self.assertIn(says, text, name)
+
+    def test_a_build_goes_live_once(self):
+        self.adopting()
+        self.adopt()
+        code, text = self.run_cmd("new", "other")
+        other = "%s.main.other" % ISO_TODAY
+        scope = "docs/development/%s/1-scope.md" % other
+        self.run_cmd("phase", "1-scope", other)
+        self.patch(scope, "| M1 |  |  | proposed |", "| M1 | Do it | demo | 2026-12-07 |")
+        self.patch(scope, "| # | Deferred | Where it goes |\n|---|---|---|",
+                   "| # | Deferred | Where it goes |\n|---|---|---|\n| W1 | X | Dropped |")
+        self.log(scope)
+        self.run_cmd("signoff", other)
+        code, text = self.run_cmd("iteration", "adopt", BUILD, other)
+        self.assertEqual(code, 1)
+        self.assertIn("already adopted by %s" % NESTED, text)
+
+    def test_c27_an_adopted_build_meets_what_the_scope_cites(self):
+        self.adopting()
+        self.adopt()
+        code, text = self.run_cmd("phase", "5-publish", NESTED)
+        self.assertEqual(code, 0, text)
+
+    def test_c27_an_uncited_requirement_is_not_met(self):
+        self.adopting(cite="nothing in particular")
+        self.adopt()
+        code, text = self.run_cmd("phase", "5-publish", NESTED)
+        self.assertEqual(code, 1)
+        self.assertIn("M1 is in the scope but nothing that passed review meets it", text)
+
+    def test_c27_says_why_a_citation_does_not_count(self):
+        self.adopting(cite=ID + "/M7")
+        self.adopt()
+        text = self.run_cmd("phase", "5-publish", NESTED)[1]
+        self.assertIn("%s/M7 has no row in that build's Requirements met" % ID, text)
+
+    def test_c25_what_an_adopted_review_owes_is_cited_in_the_delivery_test(self):
+        self.adopting(owed="Check it on live")
+        self.adopt()
+        self.run_cmd("phase", "5-publish", NESTED)
+        publish = NESTED_DIR + "/5-publish.md"
+        self.assertIn("C25  the review of %s owes %s/M1 to publish" % (ID, ID),
+                      self.run_cmd("check", NESTED)[1])
+        self.patch(publish, "| # | Check | Result |\n|---|---|---|",
+                   "| # | Check | Result |\n|---|---|---|\n| 1 | M1 on live | Pass |")
+        self.assertIn("C25", self.run_cmd("check", NESTED)[1], "a bare M1 is ambiguous")
+        self.patch(publish, "| 1 | M1 on live | Pass |", "| 1 | %s/M1 on live | Pass |" % ID)
+        self.assertNotIn("C25", self.run_cmd("check", NESTED)[1])
+
+    def test_publish_closes_the_adopted_builds(self):
+        self.adopting()
+        self.adopt()
+        self.run_cmd("phase", "5-publish", NESTED)
+        self.log(NESTED_DIR + "/5-publish.md")
+        self.commit()
+        code, text = self.run_cmd("signoff", NESTED)
+        self.assertEqual(code, 0, text)
+        self.assertIn("closed %s" % BUILD, text)
+        self.assertIn("push the tags: git push", text)
+        old = state.read(STATE)[0]
+        from europa_lib import model, cmd_check
+        self.assertTrue(model.finished(old))
+        self.assertEqual(old["published_by"], NESTED)
+        self.assertEqual(old["status"], "signed-off")
+        tags = subprocess.run(["git", "tag", "--list"], capture_output=True, text=True).stdout
+        self.assertEqual(sorted(tags.split()), sorted(["build/" + BUILD, "build/" + NESTED]))
+        self.assertFalse(os.path.exists(PUBLISH), "the old build gets no publish document")
+        code, text = self.run_cmd("check")
+        self.assertEqual(code, 0, text)
+        self.assertEqual(cmd_check.gate(layout.repo_root(), "t"), [])
+
+    def test_c30_published_by_names_the_build_that_adopted_it(self):
+        self.old_reviewed()
+        self.run_cmd("new", "thing")
+        fm, body = state.read(STATE)
+        fm["published_by"] = NESTED
+        state.write(STATE, fm, body)
+        self.assertIn("C30  published_by names %s, which does not adopt this build" % NESTED,
+                      self.run_cmd("check", BUILD)[1])
+
+    def test_c30_adopted_names_a_real_reviewed_old_build(self):
+        self.run_cmd("new", "thing")
+        self.patch(NESTED_STATE, "format: 3\n", "format: 3\nadopted: gone.build\n")
+        self.assertIn("C30  gone.build is not a build in this repository",
+                      self.run_cmd("check", NESTED)[1])
+
+
+class TestAbandonIterations(NestedFixtures):
+    """Plan stage 5: abandon a build made of iterations, or one of its iterations."""
+
+    def started(self):
+        self.scoped()
+        self.commit()
+        self.run_cmd("iteration", "new", "first")
+        self.design_iteration()
+        self.write("code.py", "print('one')\n")
+        self.commit()
+
+    def test_abandon_an_iteration_rolls_back_its_code_and_frees_the_build(self):
+        self.started()
+        code, text = self.run_cmd("abandon", "--iteration", "01")
+        self.assertEqual(code, 0, text)
+        self.assertFalse(os.path.exists("code.py"))
+        self.assertTrue(os.path.exists(ITER1 + "/2-design.md"), "documents are the record")
+        self.assertEqual(self.iter_fm()["status"], "abandoned")
+        self.assertIn("rolled_back", self.iter_fm())
+        self.assertEqual(self.build_fm()["iteration"], "")
+        self.assertIn("M1 now met by nothing", text)
+        self.commit()
+        code, text = self.run_cmd("iteration", "new", "second")
+        self.assertEqual(code, 0, text)
+        self.assertNotIn("C9", self.run_cmd("check")[1].split("02-second")[0])
+
+    def test_an_abandoned_iteration_meets_nothing(self):
+        self.started()
+        self.run_cmd("abandon", "--iteration", "01-first")
+        self.commit()
+        code, text = self.run_cmd("phase", "5-publish")
+        self.assertEqual(code, 1)
+        self.assertIn("M1 is in the scope but nothing that passed review meets it", text)
+
+    def test_a_finished_iteration_is_not_abandoned(self):
+        self.scoped()
+        self.through_iteration()
+        code, text = self.run_cmd("abandon", "--iteration", "01")
+        self.assertEqual(code, 1)
+        self.assertIn("passed review", text)
+
+    def test_dry_run_changes_nothing(self):
+        self.started()
+        code, text = self.run_cmd("abandon", "--iteration", "01", "--dry-run")
+        self.assertEqual(code, 0, text)
+        self.assertIn("roll back A code.py", text)
+        self.assertTrue(os.path.exists("code.py"))
+        self.assertEqual(self.iter_fm()["status"], "in-progress")
+
+    def test_an_old_build_has_no_iterations_to_abandon(self):
+        self.start()
+        self.commit()
+        code, text = self.run_cmd("abandon", "--iteration", "01")
+        self.assertEqual(code, 1)
+        self.assertIn("no iterations", text)
+
+    def test_abandon_the_whole_build(self):
+        self.started()
+        code, text = self.run_cmd("abandon")
+        self.assertEqual(code, 0, text)
+        self.assertFalse(os.path.exists("code.py"))
+        self.assertEqual(self.build_fm()["status"], "abandoned")
+        self.assertEqual(self.iter_fm()["status"], "abandoned")
+        self.commit()
+        code, text = self.run_cmd("check")
+        self.assertEqual(code, 0, text)
 
 if __name__ == "__main__":
     unittest.main()

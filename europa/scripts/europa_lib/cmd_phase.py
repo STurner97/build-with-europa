@@ -181,7 +181,7 @@ def _build_phase(root, build, path, fm, body, target, force, reopen, out):
         missing = [] if "1-scope" in fm.get("signed_off", []) else ["1-scope"]
         names = layout.iterations(root, build)
         busy = nested.unfinished(root, build)
-        if not names:
+        if not names and not fm.get("adopted"):
             missing.append("an iteration")
         elif busy:
             missing.append("the review of %s" % ", ".join(busy))

@@ -95,6 +95,15 @@ to recover a file from it, and that the next build is started with `europa new` 
 a new id; an abandoned build keeps its own). If they want to restart the same idea
 differently, that is a new build, which can link to this one's documents.
 
+## One iteration
+
+In a build made of iterations, `abandon --iteration <name>` (or its number) stops just the
+iteration in progress: the same sequence, with the rollback counted from when the iteration began.
+The build carries on, free for the next iteration. Whatever the iteration took is now met by
+nothing: tell the developer that another iteration must take it, or the scope be amended to move
+it to Won't-have, before publish. Write why under the iteration's *What changed during the
+iteration*. An iteration that passed review is not abandoned: undo it with a new iteration.
+
 ## What abandoning is not
 
 - **Not going back a phase.** A defect found in review that needs coding again is
