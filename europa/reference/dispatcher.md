@@ -14,13 +14,16 @@ agent, not a better script.
 
 ## Subcommands
 
-### `new <slug> [--small] [--title "Human title"]`
+### `new <slug> [--lite] [--title "Human title"]`
 
-Allocates the build's id, creates the folder `<id>.<slug>` and its state file at
-`phase: 1-requirements` with `owner:` from `git config user.name`, scaffolds `docs/project.md`
-if the project has no brief, and regenerates the index.
+Creates the folder `<YYYY-MM-DD>.<branch>.<slug>` and its state file at `phase: 1-scope`, with
+`owner:` from `git config user.name`; scaffolds `docs/project.md` if the project has no brief,
+and regenerates the index. Refuses a name that already exists.
 
-**Ask the developer about size before running this.**
+Without `--lite` the build is made of iterations (`format: 3`). With `--lite` it is a **lite
+build** (`format: 4`): one piece of work, every phase in one folder, no iterations
+(plans/lite-builds.md). **The developer chooses; ask before running this.** `--small` is
+retired and says to use `--lite`. Old flat builds are no longer created.
 
 ### `id [--parse <build>]`
 

@@ -1,8 +1,9 @@
-"""new <slug> [--title ...] -- scaffold a build, before anything else happens.
+"""new <slug> [--lite] [--title ...] -- scaffold a build, before anything else happens.
 
-A new build is made of iterations (see layout). Old flat builds are no longer created from the
-command line (plan D11: single-iteration builds wait for lite builds to be designed); create_flat
-still makes one, for the tests that keep old flat builds working.
+A new build is made of iterations (see layout), or with --lite a lite build: one piece of work,
+every phase in one folder (plans/lite-builds.md). The developer chooses (L4). Old flat builds are
+no longer created from the command line; create_flat still makes one, for the tests that keep old
+flat builds working.
 """
 
 import os
@@ -15,12 +16,13 @@ SLUG_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 
 def run(args, out):
     if not args or args[0].startswith("-"):
-        out.usage("new <slug> [--title \"Human title\"]")
+        out.usage("new <slug> [--lite] [--title \"Human title\"]")
         return 2
     if "--small" in args:
-        out.fail("small and single-iteration builds are not available yet: they become lite "
-                 "builds, which are still to be designed. A build is made of iterations")
+        out.fail("small builds are retired. For one piece of work, make a lite build: "
+                 "europa new <slug> --lite")
         return 1
+    lite = "--lite" in args
 
     slug = args[0]
     title = _flag(args[1:], "--title") or slug.replace("-", " ").capitalize()
@@ -42,24 +44,26 @@ def run(args, out):
         return 1
     os.makedirs(layout.build_dir(root, build))
 
-    text = docs.template("build/0-build.md", {
+    gate = model.LITE_GATES["1-scope"] if lite else model.BUILD_GATES["1-scope"]
+    text = docs.template("lite/0-build.md" if lite else "build/0-build.md", {
         "BUILD": build,
         "ID": build,
         "TITLE": title,
-        "FORMAT": str(model.FORMAT_ITERATIONS),
-        "GATE": model.BUILD_GATES["1-scope"],
-        "NEXT": "scope the build with the developer: problems, outcomes, requirements",
+        "FORMAT": str(model.FORMAT_LITE if lite else model.FORMAT_ITERATIONS),
+        "GATE": gate,
+        "NEXT": "scope the build with the developer: %s" % (
+            "the problem and its requirements" if lite else "problems, outcomes, requirements"),
         "DATE": state.today(),
     })
     _write_with_owner(root, path, text)
 
-    out.say("created %s" % _rel(root, path))
+    out.say("created %s%s" % (_rel(root, path), " (a lite build)" if lite else ""))
     if _scaffold_brief(root):
         out.say("created %s -- the project's facts go here, and europa reads them from here"
                 % _rel(root, layout.brief_path(root)))
     cmd_index.run([], _quiet(out))
     out.say("next: europa phase 1-scope")
-    out.say("gate: %s" % model.BUILD_GATES["1-scope"])
+    out.say("gate: %s" % gate)
     return 0
 
 

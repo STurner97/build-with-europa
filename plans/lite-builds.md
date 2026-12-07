@@ -126,3 +126,13 @@ Each stage ends with the full test suite passing, old builds unchanged on the th
 - **2026-12-07** — L7 drafted: sections per lite template, 150-line aim per document.
 - **2026-12-07** — L2 agreed. L5 renamed: final acceptance covers only what review changed.
 - **2026-12-07** — L5, L7, L8 agreed. Order of work added; plan awaits sign-off.
+- **2026-12-07** — Stage 1 done (L2, L8). `format: 4` and `europa new <slug> --lite`: one
+  folder, phases `1-scope` to `5-publish`, the lite gates; `--small` points at `--lite`.
+  `model.phases(fm)` gives each one-folder build its own phase list; `has_iterations` excludes
+  format 4. `status` (row "(lite)", no format-upgrade note, the five documents), `index` (row,
+  *Scope* line, by-phase links) and navigation ("Lite build · Phase n of 5") show it. `check`
+  holds it to its own state, sign-off order, documents, edit logs, questions, links, brief and
+  tag; the content checks are stage 3's. `format` and `iteration adopt` refuse a lite build.
+  `candidates` now reads finished lite builds and builds made of iterations too (it read only old
+  flat builds). Old builds unchanged on the three copies. 255 tests.
+

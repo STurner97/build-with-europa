@@ -87,7 +87,7 @@ def _by_build(root, builds, states):
 
     def row(label, fm, status=None, nxt=None):
         rows.append("| %s | %s | %s | %s | %s |" % (
-            label, state.phase_as_written(fm),
+            label, state.phase_as_written(fm) + (" (lite)" if model.is_lite(fm) else ""),
             status or docs.STATUS_WORDS.get(fm.get("status"), fm.get("status", "?")),
             ", ".join(fm.get("blocked_on", [])) or "—", nxt or fm.get("next", "")))
 
@@ -115,11 +115,13 @@ def _by_phase(root, builds, states):
     """The cross-build view, without needing folders to express it."""
     lines = ["**By phase**", ""]
     of_iterations = [b for b in builds if model.has_iterations(states[b][0])]
-    if of_iterations:
-        links = [_link(root, b, "", "1-scope", states[b][0]) for b in of_iterations]
+    lite = [b for b in builds if model.is_lite(states[b][0])]
+    scoped = [b for b in builds if b in of_iterations or b in lite]
+    if scoped:
+        links = [_link(root, b, "", "1-scope", states[b][0]) for b in scoped]
         lines.append("- %s — %s" % (model.PHASE_TITLES["1-scope"],
                                     " · ".join(l for l in links if l) or "none yet"))
-    flat = len(of_iterations) < len(builds)
+    flat = len(scoped) < len(builds)
     for phase in model.PHASES:
         if phase == "1-requirements" and not flat:
             continue  # requirements are an old build's phase; scope took its place
@@ -132,6 +134,11 @@ def _by_phase(root, builds, states):
                 elif phase in model.ITERATION_PHASES:
                     links += [_link(root, build, name, phase) for name in
                               layout.iterations(root, build)]
+                links = [l for l in links if l]
+                continue
+            if model.is_lite(fm):
+                if phase != "1-requirements":
+                    links.append(_link(root, build, "", phase, fm))
                 links = [l for l in links if l]
                 continue
             if fm.get("size") == "small":
@@ -170,7 +177,7 @@ def refresh_navs(root, build, fm, body):
         return changed
     if model.has_iterations(fm):
         return refresh_nested(root, build, fm, body)
-    for phase in model.PHASES:
+    for phase in model.phases(fm):
         path = layout.phase_path(root, build, phase)
         if os.path.exists(path) and _refresh_nav(root, build, phase, fm, body, path):
             changed.append(os.path.relpath(path, root))

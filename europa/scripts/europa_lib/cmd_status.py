@@ -22,12 +22,16 @@ def run(args, out):
         fm, _ = _safe_read(root, build)
         of_iterations = model.has_iterations(fm)
         finished = model.finished(fm)
-        # format only tracks the flat templates; a build made of iterations has its own
-        if not of_iterations and not finished and fm.get("status") not in ("abandoned", "unreadable") \
-                and str(fm.get("format", "1")) != str(model.FORMAT):
+        # format only tracks the flat templates; a build made of iterations, or a lite build, has
+        # its own
+        if not of_iterations and not model.is_lite(fm) and not finished \
+                and fm.get("status") not in ("abandoned", "unreadable") \
+                and model.build_format(fm) < model.FORMAT:
             behind.append(build)
         where, status, blocked, nxt = _phase(fm), fm.get("status", "?"), fm.get("blocked_on", []), \
             fm.get("next", "")
+        if model.is_lite(fm):
+            where += " (lite)"
         it = _iteration(root, build, fm) if of_iterations else None
         if it:
             # the iteration in progress is where the work is: its phase, status and next action
@@ -80,11 +84,12 @@ def _detail(root, build, out):
     _keys(fm, out)
 
     out.say("")
-    out.say("documents:")
+    out.say("documents%s:" % (" (a lite build: every phase in one folder)"
+                              if model.is_lite(fm) else ""))
     of_iterations = model.has_iterations(fm)
     if of_iterations:
         _nested_documents(root, build, fm, out)
-    for phase in [] if of_iterations else model.PHASES:
+    for phase in [] if of_iterations else model.phases(fm):
         path = layout.phase_path(root, build, phase)
         mark = "x" if os.path.exists(path) else " "
         signed = " (signed off)" if phase in fm.get("signed_off", []) else ""

@@ -92,6 +92,8 @@ def validate(root, build):
         return [("C1", "state file front matter: %s" % exc)]
     if model.has_iterations(fm):
         return _validate_nested(root, build, fm)
+    if model.is_lite(fm):
+        return _validate_lite(root, build, fm, body)
 
     problems += _front_matter(fm, build)
     problems += _dates(fm)
@@ -184,6 +186,31 @@ def _validate_nested(root, build, fm):
     problems += _links(root, build)
     if model.finished(fm):
         problems += _tag(root, build, fm)  # C13
+    if fm.get("status") == "abandoned":
+        return bookkeeping_only(problems)
+    return problems
+
+
+def _validate_lite(root, build, fm, body):
+    """A lite build (plans/lite-builds.md): every phase in one folder, signed off in order, at
+    the build's own level. Stage 1 of that plan: the state file and the bookkeeping. The checks of
+    what the documents say -- the scope, the rated checks, acceptance -- come with stage 3."""
+    problems = _state_keys(fm, model.BUILD_REQUIRED_KEYS, model.LITE_PHASES, "build", build,
+                           "0-build.md")
+    problems += _dates(fm)
+    problems += _signoff_consistency(fm)
+    fresh = fm.get("phase") == "1-scope" and fm.get("status") == "in-progress" \
+        and not fm.get("signed_off")
+    if not fresh:  # a new build: phase 1-scope makes the document
+        problems += _documents_exist(root, build, fm)
+    problems += _edit_logs(root, build, fm)
+    problems += _questions(root, build, fm, body)
+    problems += _no_todos(root, build, fm, False)
+    problems += _accepted(root, fm)
+    building = model.phase_index(fm.get("phase"), fm) >= model.phase_index("3-code", fm)
+    problems += _brief(root, fm, building)
+    problems += _links(root, build)
+    problems += _tag(root, build, fm)
     if fm.get("status") == "abandoned":
         return bookkeeping_only(problems)
     return problems
@@ -426,6 +453,8 @@ def adoption_problem(root, old):
         return "%s's state file cannot be read" % old
     if model.has_iterations(ofm):
         return "%s is a build made of iterations; only old flat builds are adopted" % old
+    if model.is_lite(ofm):
+        return "%s is a lite build; only old flat builds are adopted" % old
     if ofm.get("status") == "abandoned":
         return "%s is abandoned" % old
     if "4-review" not in ofm.get("signed_off", []):
@@ -579,14 +608,15 @@ def _dates(fm):
 
 def _signoff_consistency(fm):
     phase = fm.get("phase")
-    if phase not in model.PHASES:
+    order = model.phases(fm)
+    if phase not in order:
         return []
     signed = fm.get("signed_off", [])
     forced = fm.get("forced", [])
     problems = []
-    for bad in [p for p in signed if p not in model.PHASES]:
+    for bad in [p for p in signed if p not in order]:
         problems.append(("C5", "signed_off names %r, which is not a phase" % bad))
-    missing = [p for p in model.phases_before(phase) if p not in signed]
+    missing = [p for p in model.phases_before(phase, fm) if p not in signed]
     if missing and phase not in forced:
         problems.append(("C5", "in %s but %s never signed off" % (phase, ", ".join(missing))))
     if fm.get("status") == "signed-off" and phase not in signed:
@@ -597,10 +627,10 @@ def _signoff_consistency(fm):
 def _documents_exist(root, build, fm):
     phase = fm.get("phase")
     wanted = list(fm.get("signed_off", []))
-    if phase in model.PHASES:
+    if phase in model.phases(fm):
         wanted.append(phase)
     problems = []
-    for want in sorted(set(wanted), key=model.phase_index):
+    for want in sorted(set(wanted), key=lambda p: model.phase_index(p, fm)):
         if not os.path.exists(layout.phase_path(root, build, want)):
             problems.append(("C6", "%s.md does not exist" % want))
     return problems
@@ -835,10 +865,10 @@ def _section(text, heading):
 def _edit_logs(root, build, fm):
     """C19: every signed-off phase document, and the current one, has a dated edit log entry."""
     wanted = list(fm.get("signed_off", []))
-    if fm.get("phase") in model.PHASES:
+    if fm.get("phase") in model.phases(fm):
         wanted.append(fm["phase"])
     problems = []
-    for phase in sorted(set(wanted), key=model.phase_index):
+    for phase in sorted(set(wanted), key=lambda p: model.phase_index(p, fm)):
         problems += _edit_log_problems(layout.phase_path(root, build, phase), "%s.md" % phase)
     return problems
 
@@ -1016,7 +1046,7 @@ def _todo_problems(path, label):
 
 
 def _tag(root, build, fm):
-    complete = all(p in fm.get("signed_off", []) for p in model.PHASES)
+    complete = all(p in fm.get("signed_off", []) for p in model.phases(fm))
     if not complete:
         return []
     tag = "build/%s" % build

@@ -76,6 +76,16 @@ def is_nested(root, build):
     return model.has_iterations(fm)
 
 
+def is_lite(root, build):
+    """A lite build: one piece of work, every phase in one folder (plans/lite-builds.md)."""
+    from . import model, state
+    try:
+        fm, _ = state.read(state_path(root, build))
+    except (OSError, state.StateError):
+        return False
+    return model.is_lite(fm)
+
+
 def iteration_dir(root, build, iteration):
     return os.path.join(build_dir(root, build), iteration)
 

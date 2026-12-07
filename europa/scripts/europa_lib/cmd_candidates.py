@@ -31,7 +31,8 @@ def run(args, out):
         return 0
 
     for build in sources:
-        number = build_id.parse(build)[0]
+        parsed = build_id.parse(build)
+        number = parsed[0] if parsed else build  # a build named <date>.<branch>.<slug> is its id
         out.say("from %s" % build)
         _wont_haves(root, build, number, out)
         _outside_issues(root, build, number, out)
@@ -44,11 +45,21 @@ def _finished(root, build):
         fm, _ = state.read(layout.state_path(root, build))
     except (OSError, state.StateError):
         return False
-    return all(p in fm.get("signed_off", []) for p in model.PHASES)
+    return model.finished(fm)
+
+
+def _reviews(root, build):
+    """A build's review documents: its own, or each iteration's."""
+    paths = [layout.phase_path(root, build, "4-review")]
+    paths += [os.path.join(layout.iteration_dir(root, build, name), "4-review.md")
+              for name in layout.iterations(root, build)]
+    return [p for p in paths if os.path.exists(p)]
 
 
 def _wont_haves(root, build, number, out):
-    path = layout.phase_path(root, build, "1-requirements")
+    path = layout.phase_path(root, build, "1-scope")
+    if not os.path.exists(path):
+        path = layout.phase_path(root, build, "1-requirements")
     if not os.path.exists(path):
         return
     text = cmd_check._read(path)
@@ -69,15 +80,14 @@ def _wont_haves(root, build, number, out):
 
 
 def _outside_issues(root, build, number, out):
-    path = layout.phase_path(root, build, "4-review")
-    if not os.path.exists(path):
-        return
-    lines = cmd_check._section(cmd_check._read(path), re.compile(r"^#{2,4}\s+Issues found", re.I))
     rows = []
-    for row in cmd_check._rows(lines or []):
-        cells = cmd_check._cells(row)
-        if len(cells) > 2 and OUTSIDE.search(cells[2]):
-            rows.append("    %s  %s" % (number, _short(cells[0])))
+    for path in _reviews(root, build):
+        lines = cmd_check._section(cmd_check._read(path),
+                                   re.compile(r"^#{2,4}\s+Issues found", re.I))
+        for row in cmd_check._rows(lines or []):
+            cells = cmd_check._cells(row)
+            if len(cells) > 2 and OUTSIDE.search(cells[2]):
+                rows.append("    %s  %s" % (number, _short(cells[0])))
     if rows:
         out.say("  review issues sent to a new build")
         for row in rows:
@@ -85,11 +95,10 @@ def _outside_issues(root, build, number, out):
 
 
 def _next_steps(root, build, out):
-    path = layout.phase_path(root, build, "4-review")
-    if not os.path.exists(path):
-        return
-    lines = cmd_check._section(cmd_check._read(path), cmd_check.NEXT_STEPS_HEADING) or []
-    steps = [l.rstrip() for l in lines if l.strip()]
+    steps = []
+    for path in _reviews(root, build):
+        lines = cmd_check._section(cmd_check._read(path), cmd_check.NEXT_STEPS_HEADING) or []
+        steps += [l.rstrip() for l in lines if l.strip()]
     if steps:
         out.say("  next steps, as review wrote them")
         for line in steps:

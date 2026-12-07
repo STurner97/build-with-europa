@@ -23,8 +23,13 @@ def run(args, out):
     wanted = [a for a in args if not a.startswith("-")]
     for build in wanted:
         layout.flat_only(root, build, "format")
-    # format brings old flat builds to the flat templates; a build made of iterations has none
-    builds = wanted or [b for b in layout.builds(root) if not layout.is_nested(root, b)]
+        if layout.is_lite(root, build):
+            raise layout.LayoutError("format is for old flat builds only; %s is a lite build, "
+                                     "made to the current templates" % build)
+    # format brings old flat builds to the flat templates; a build made of iterations, or a lite
+    # build, has its own
+    builds = wanted or [b for b in layout.builds(root)
+                        if not layout.is_nested(root, b) and not layout.is_lite(root, b)]
     dry = "--dry-run" in args
     upgrade = "--upgrade" in args
 

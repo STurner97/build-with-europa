@@ -31,9 +31,23 @@ ITERATION_GATES = {
 #   2  an old flat build with agreed requirements, planned versions and the later checks; FORMAT,
 #      the newest flat format, which `europa format --upgrade` moves a flat build to
 #   3  a build made of iterations (7 December 2026)
+#   4  a lite build: one piece of work, every phase in one folder, no iterations (plan L2, L8)
 # Each later change to how a build is laid out or checked takes the next number, so every build
 # keeps being read by the rules it was made under.
 FORMAT_ITERATIONS = 3
+FORMAT_LITE = 4
+
+# A lite build (plans/lite-builds.md): every phase and gate of a build made of iterations (L1),
+# in one folder, with no iteration layer (L2). Its phases run in the order a build made of
+# iterations runs them, so its documents have the same names.
+LITE_PHASES = ["1-scope", "2-design", "3-code", "4-review", "5-publish"]
+LITE_GATES = {
+    "1-scope": "developer agrees the scope as a whole: the problem, MoSCoW and Won't-have",
+    "2-design": "developer approves the design, and the rating of every check",
+    "3-code": "developer accepts the build: every requirement accepted, tests passing, clean tree",
+    "4-review": "documents true, final acceptance of what review changed, next steps written",
+    "5-publish": "developer confirms the build is live and works",
+}
 
 # Releasing -- putting a published version in front of the public -- is the developer's act and
 # out of scope. Any phase name ending in it is refused by name, so the refusal can say why. (A
@@ -145,9 +159,25 @@ def build_format(fm):
         return 1
 
 
+def is_lite(fm):
+    """A lite build, by the format it was made under."""
+    return build_format(fm) == FORMAT_LITE
+
+
 def has_iterations(fm):
     """A build made of iterations, by the format it was made under."""
-    return build_format(fm) >= FORMAT_ITERATIONS
+    return build_format(fm) >= FORMAT_ITERATIONS and not is_lite(fm)
+
+
+def phases(fm=None):
+    """The phases of a build that keeps every phase in one folder: a lite build's, or an old flat
+    build's. With no build, an old flat build's."""
+    return LITE_PHASES if fm is not None and is_lite(fm) else PHASES
+
+
+def gates(fm=None):
+    """The gate of each phase of a build that keeps every phase in one folder."""
+    return LITE_GATES if fm is not None and is_lite(fm) else GATES
 
 
 def finished(fm):
@@ -157,7 +187,7 @@ def finished(fm):
     signed = fm.get("signed_off", [])
     if has_iterations(fm):
         return "5-publish" in signed
-    return all(p in signed for p in PHASES)
+    return all(p in signed for p in phases(fm))
 
 
 def is_reserved(name):
@@ -174,11 +204,12 @@ def renamed_from(phase):
     return [old for old, new in RENAMED.items() if new == phase]
 
 
-def phase_index(phase):
-    """Position in PHASES, or -1."""
-    return PHASES.index(phase) if phase in PHASES else -1
+def phase_index(phase, fm=None):
+    """Position in the build's phases (an old flat build's when no build is given), or -1."""
+    order = phases(fm)
+    return order.index(phase) if phase in order else -1
 
 
-def phases_before(phase):
-    i = phase_index(phase)
-    return PHASES[:i] if i > 0 else []
+def phases_before(phase, fm=None):
+    i = phase_index(phase, fm)
+    return phases(fm)[:i] if i > 0 else []

@@ -2625,5 +2625,150 @@ class TestNestedNavigation(NestedFixtures):
         self.run_cmd("iteration", "new", "second")
         self.assertEqual(self.nav(ITER1 + "/3-code.md"), nav)
 
+
+# A lite build (plans/lite-builds.md), as new --lite makes it on branch main
+LITE = NESTED
+LITE_DIR = NESTED_DIR
+LITE_STATE = NESTED_STATE
+
+
+class TestLiteLayout(Base):
+    """Lite builds, stage 1: layout and state (L2, L8). One folder, five phases, format 4."""
+
+    def lite(self):
+        code, text = self.run_cmd("new", "thing", "--lite", "--title", "Thing")
+        self.assertEqual(code, 0, text)
+        return text
+
+    def set_state(self, **keys):
+        fm, body = state.read(LITE_STATE)
+        for key, value in keys.items():
+            fm[key] = value
+        state.write(LITE_STATE, fm, body)
+
+    def doc(self, phase, extra=""):
+        """A phase document as the lite phase will make it: a title and a dated edit log."""
+        self.write("%s/%s.md" % (LITE_DIR, phase),
+                   "# Build %s — Phase\n\n%s\n## Edit log\n\n- **2026-12-07** — written\n"
+                   % (LITE, extra))
+
+    def test_new_lite_makes_one_folder_at_format_4(self):
+        text = self.lite()
+        self.assertIn("(a lite build)", text)
+        fm, body = state.read(LITE_STATE)
+        self.assertEqual(fm["format"], "4")
+        self.assertEqual(fm["phase"], "1-scope")
+        self.assertNotIn("iteration", fm, "a lite build has no iteration layer")
+        self.assertNotIn("size", fm)
+        self.assertIn("scope as a whole", fm["gate"])
+        self.assertIn("A lite\nbuild: one piece of work", body)
+        from europa_lib import model
+        self.assertTrue(model.is_lite(fm))
+        self.assertFalse(model.has_iterations(fm))
+        self.assertEqual(model.phases(fm), model.LITE_PHASES)
+        self.assertEqual(layout.iterations(layout.repo_root(), LITE), [])
+        self.assertEqual(self.run_cmd("check")[0], 0, self.run_cmd("check")[1])
+
+    def test_small_is_retired_and_points_at_lite(self):
+        code, text = self.run_cmd("new", "thing", "--small")
+        self.assertEqual(code, 1)
+        self.assertIn("--lite", text)
+
+    def test_status_shows_a_lite_build(self):
+        self.lite()
+        text = self.run_cmd("status")[1]
+        self.assertIn("1-scope (lite)", text)
+        self.assertNotIn("older format", text, "format 4 is not behind format 2")
+        detail = self.run_cmd("status", LITE)[1]
+        self.assertIn("a lite build", detail)
+        for name in ("1-scope.md", "2-design.md", "3-code.md", "4-review.md", "5-publish.md"):
+            self.assertIn(name, detail)
+        self.assertNotIn("1-requirements.md", detail)
+
+    def test_a_lite_build_is_the_current_build(self):
+        self.lite()
+        code, text = self.run_cmd("next", "talk to the developer")
+        self.assertEqual(code, 0, text)
+        self.assertEqual(state.read(LITE_STATE)[0]["next"], "talk to the developer")
+
+    def test_index_and_navigation_show_a_lite_build(self):
+        self.lite()
+        self.doc("1-scope")
+        self.doc("2-design")
+        self.set_state(phase="2-design", signed_off=["1-scope"])
+        self.run_cmd("index")
+        readme = self.read("docs/development/README.md")
+        self.assertIn("| 2-design (lite) |", readme)
+        self.assertIn("- Scope — [%s](%s/1-scope.md) ✓" % (LITE, LITE), readme)
+        self.assertIn("- Design — [%s](%s/2-design.md)" % (LITE, LITE), readme)
+        self.assertNotIn("Requirements —", readme)
+        nav = self.read(LITE_DIR + "/2-design.md")
+        self.assertIn("· Lite build · Phase 2 of 5: Design · in progress", nav)
+        self.assertIn("[← Scope](1-scope.md)", nav)
+        self.assertIn("[State](0-build.md)", nav)
+        self.assertIn("Code →", nav)
+        self.assertNotIn("(3-code.md)", nav, "no link to a document not made yet")
+        self.assertIn("Phase 1 of 5: Scope · signed off", self.read(LITE_DIR + "/1-scope.md"))
+        self.assertIn("already current", self.run_cmd("index")[1])
+
+    def test_check_holds_a_lite_build_to_its_own_phases(self):
+        self.lite()
+        self.doc("2-design")
+        self.set_state(phase="2-design")
+        text = self.run_cmd("check", LITE)[1]
+        self.assertIn("C5  in 2-design but 1-scope never signed off", text)
+        self.set_state(signed_off=["1-scope"])
+        self.assertIn("C6  1-scope.md does not exist", self.run_cmd("check", LITE)[1])
+        self.doc("1-scope")
+        self.assertEqual(self.run_cmd("check", LITE)[0], 0, self.run_cmd("check", LITE)[1])
+        self.set_state(phase="iterating")
+        self.assertIn("phase 'iterating' is not one of 1-scope, 2-design", self.run_cmd("check", LITE)[1])
+        self.set_state(phase="2-design", version="none")
+        self.assertIn("versions are gone", self.run_cmd("check", LITE)[1])
+
+    def test_the_flat_rules_do_not_reach_a_lite_build(self):
+        """Format 4 is past format 2, but a lite build is not an old flat build: no 1-requirements,
+        no Agreed column (L3), no size."""
+        self.lite()
+        self.doc("1-scope", "## Requirements\n\n### Must have\n\n| # | Requirement | Accepted by |\n"
+                            "|---|---|---|\n| M1 | Do it | demo |\n")
+        self.set_state(signed_off=["1-scope"], phase="2-design")
+        self.doc("2-design")
+        text = self.run_cmd("check", LITE)[1]
+        for code in ("C22", "C1  front matter is missing size", "1-requirements"):
+            self.assertNotIn(code, text)
+
+    def test_format_leaves_a_lite_build_alone(self):
+        self.lite()
+        code, text = self.run_cmd("format", LITE)
+        self.assertEqual(code, 1)
+        self.assertIn("is a lite build", text)
+        self.run_cmd("format", "--upgrade")
+        self.assertEqual(state.read(LITE_STATE)[0]["format"], "4")
+
+    def test_a_lite_build_is_not_adopted(self):
+        self.lite()
+        from europa_lib import cmd_check
+        self.assertIn("is a lite build; only old flat builds are adopted",
+                      cmd_check.adoption_problem(layout.repo_root(), LITE))
+
+    def test_candidates_draw_on_a_finished_lite_build(self):
+        self.lite()
+        for phase in ("1-scope", "2-design", "3-code", "4-review", "5-publish"):
+            self.doc(phase)
+        self.patch(LITE_DIR + "/1-scope.md", "## Edit log",
+                   "| # | Deferred | Where it goes |\n|---|---|---|\n"
+                   "| W1 | Export to PDF | Someone else's system |\n| W2 | Colours | Dropped |\n\n"
+                   "## Edit log")
+        self.patch(LITE_DIR + "/4-review.md", "## Edit log",
+                   "## Next steps\n\nNothing left in this build.\n\n## Edit log")
+        self.set_state(phase="5-publish", status="signed-off",
+                       signed_off=["1-scope", "2-design", "3-code", "4-review", "5-publish"])
+        text = self.run_cmd("candidates")[1]
+        self.assertIn("from %s" % LITE, text)
+        self.assertIn("W1  Export to PDF", text)
+        self.assertNotIn("Colours", text, "a dropped Won't-have is settled")
+        self.assertIn("Nothing left in this build.", text)
+
 if __name__ == "__main__":
     unittest.main()

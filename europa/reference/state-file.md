@@ -80,6 +80,14 @@ demand instead.
 The general rule: *the state file records what cannot be derived. Everything derivable is
 derived.*
 
+## Lite builds
+
+A build with `format: 4` is a lite build: one piece of work, with all five phases —
+`1-scope`, `2-design`, `3-code`, `4-review`, `5-publish` — and their documents in its own folder,
+and no iterations. Its `0-build.md` takes the keys above, except `size`; `phase` is one of those
+five, and `signed_off` lists them in order. A lite build has no `iteration`, `takes` or
+`adopted`, and is never adopted.
+
 ## Builds made of iterations
 
 A build with `format: 3` is made of iterations. Its `0-build.md` records where the build stands;

@@ -60,7 +60,7 @@ def phase_status(fm, phase):
         return "signed off"
     if phase == fm.get("phase"):
         return STATUS_WORDS.get(fm.get("status"), fm.get("status", ""))
-    if model.phase_index(phase) < model.phase_index(fm.get("phase", "")):
+    if model.phase_index(phase, fm) < model.phase_index(fm.get("phase", ""), fm):
         return "unsigned"
     return "not started"
 
@@ -68,17 +68,22 @@ def phase_status(fm, phase):
 def nav(root, build, phase, fm, body):
     """The navigation header: where you are, and one hop to anywhere else in this build."""
     title = state.title_of(body) or "Build %s" % build
-    index = model.phase_index(phase)
-    line1 = "> **%s** · Phase %d of %d · %s" % (
-        title, index + 1, len(model.PHASES), phase_status(fm, phase))
+    order = model.phases(fm)
+    index = model.phase_index(phase, fm)
+    if model.is_lite(fm):
+        line1 = "> **%s** · Lite build · Phase %d of %d: %s · %s" % (
+            title, index + 1, len(order), model.PHASE_TITLES[phase], phase_status(fm, phase))
+    else:
+        line1 = "> **%s** · Phase %d of %d · %s" % (
+            title, index + 1, len(order), phase_status(fm, phase))
 
     parts = []
     if index > 0:
-        prev = model.PHASES[index - 1]
+        prev = order[index - 1]
         parts.append(_link("← %s" % _title(root, build, prev), root, build, prev))
     parts.append("[State](0-build.md)")
-    if index < len(model.PHASES) - 1:
-        nxt = model.PHASES[index + 1]
+    if index < len(order) - 1:
+        nxt = order[index + 1]
         parts.append(_link("%s →" % _title(root, build, nxt), root, build, nxt))
     parts.append("[All builds](../README.md)")
 
