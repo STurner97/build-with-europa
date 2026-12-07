@@ -35,6 +35,7 @@ commit that can be rolled back to.
 | D12 | Old flat builds (phases 1 to 5 in one folder) are never moved or rewritten. The dispatcher keeps reading them exactly as it does today. |
 | D13 | The 8 teacher-dashboard builds parked at publish are **adopted** by a new build as its iterations. Their folders stay where they are, and they go live through the new build's single publish. |
 | D14 | The 11 skills merge into **one `europa` skill**. Its `SKILL.md` is the router and the shared rules. Each phase and action is a file the router reads when it is needed. The developer calls it as `/europa`, or `/europa <phase or action>`, for example `/europa signoff`. |
+| D15 | **Each build stands alone: no build decides the scope of another.** A Won't-have row waits for a later iteration of this build (it comes back in by amending the scope), goes to someone else's system, or is Dropped. It never goes to a later build. Old flat builds keep their later-build destinations (D12). |
 
 ## Layout
 
@@ -82,7 +83,7 @@ The current `1-requirements.md`, refocused:
 2. **Outcomes** — what is true for people when the build is live. Each outcome is tied to the
    requirements that deliver it.
 3. **Requirements** — MoSCoW rows with *Accepted by* and *Agreed* columns, as today (C22).
-4. **Won't-have** — as today, with destinations.
+4. **Won't-have** — as today, with destinations, but never another build (D15).
 5. **Iteration plan** — which requirements each planned iteration takes. **Not part of the
    sign-off**: it is edited freely as the work goes on (D4).
 6. **Research topics** for the first design.
@@ -258,7 +259,7 @@ Each stage ends with the full test suite passing and Scott's agreement before th
 6. **Status, index and navigation:** builds with their iterations; nav between a build and its
    iterations.
 7. **Templates and skills:** merge the 11 skills into one (D14), then rewrite each phase and
-   action file, then the router. Remove the old skill folders in the same change, so no session
+   action file (carrying D15 into the guidance on deferring work), then the router. Remove the old skill folders in the same change, so no session
    sees both.
 8. **Real-data check** on copies of the three repos (see *Compatibility*).
 9. **Lite builds**, designed and agreed separately. **Release only after this.**
@@ -305,3 +306,9 @@ Each stage ends with the full test suite passing and Scott's agreement before th
   may cite its own open questions and the build's (C11); the Stop hook reads the iteration's
   status while the build is iterating. Old flat builds: `check`, `status`, every
   `status <build>` and `index` identical on copies of Jupiter, BIPS and SystemsWeb. 223 tests.
+- **2026-12-07** — D15 added at the developer's request: no build decides another's scope, so a
+  Won't-have never goes to a later build. Enforced now under C8 for builds made of iterations
+  (a destination naming "build" or a build's name fails); `build/1-scope.md` says so. Stage 7
+  carries it into the skills: the requirements, code, review and init guidance that sends
+  deferred work "to a later build" or "into the next build's requirements", and review's Next
+  steps, which today says what the next build should be. 225 tests.

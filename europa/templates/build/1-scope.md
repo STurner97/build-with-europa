@@ -52,8 +52,10 @@
 ### Won't have — in this build
 
 <!-- The only mechanical resistance to scope creep in this workflow. Name what this build is NOT
-     doing and where it goes instead: a later build, a different tool, or Dropped. Candidates the
-     developer turned down land here too. check fails while this is empty. -->
+     doing and where it goes instead: a later iteration of this build (it comes back in by
+     amending the scope), someone else's system or tool, or Dropped. Never a later build: each
+     build stands alone, and no build decides the scope of another. Candidates the developer
+     turned down land here too. check fails while this is empty. -->
 
 | # | Deferred | Where it goes |
 |---|---|---|

@@ -2198,6 +2198,22 @@ class TestNestedChecks(NestedFixtures):
         code, text = self.run_cmd("check")
         self.assertEqual(code, 0, text)
 
+    def test_c8_a_wont_never_goes_to_another_build(self):
+        self.scoped()
+        scope = NESTED_DIR + "/1-scope.md"
+        for where in ("Build 02", "the next build", "ST261130.main.01.gate", "2027-01-04.main.x"):
+            self.patch(scope, "| W1 | Other thing | Later |", "| W1 | Other thing | %s |" % where)
+            self.assertIn("C8  W1 goes to %r" % where, self.codes(), where)
+            self.patch(scope, "| W1 | Other thing | %s |" % where, "| W1 | Other thing | Later |")
+        for where in ("Later iteration", "Dropped", "EBS team", "Rebuilt later"):
+            self.patch(scope, "| W1 | Other thing | Later |", "| W1 | Other thing | %s |" % where)
+            self.assertNotIn("C8", self.codes(), where)
+            self.patch(scope, "| W1 | Other thing | %s |" % where, "| W1 | Other thing | Later |")
+
+    def test_c8_old_builds_may_still_defer_to_a_later_build(self):
+        self.through_requirements()  # its Won't-have goes to "Build 02"
+        self.assertNotIn("C8", self.codes())
+
     def test_c29_takes_must_come_from_the_scope(self):
         self.scoped()
         self.run_cmd("iteration", "new", "first")

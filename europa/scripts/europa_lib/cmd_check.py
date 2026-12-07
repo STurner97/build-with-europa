@@ -155,6 +155,7 @@ def _validate_nested(root, build, fm):
     scope_text = _read(scope) if os.path.exists(scope) else None
     if scope_text is not None:
         problems += _moscow_problems(scope_text)  # C7, C8
+        problems += _wont_destinations(scope_text)  # C8, D15
         problems += _agreed_problems(scope_text)  # C22
     declared = state.open_questions(body)
     problems += _questions_in(root, [p for p in (scope, publish, layout.state_path(root, build))
@@ -535,6 +536,33 @@ def _moscow_problems(text):
         problems.append(("C8", "the Won't-have section is empty. Name what this build is NOT "
                                "doing and where it goes instead -- it is the only mechanical "
                                "resistance to scope creep in this workflow"))
+    return problems
+
+
+# A Won't-have destination that hands the work to another build (D15): the word, or a build's name.
+NAMES_A_BUILD = re.compile(r"\bbuilds?\b|\b[A-Z]{2}\d{6}\.|\b\d{4}-\d{2}-\d{2}\.", re.I)
+
+
+def _wont_destinations(text):
+    """C8 for a build made of iterations (D15): a Won't-have row goes to a later iteration of this
+    build, to someone else's system, or is Dropped -- never to another build. Each build stands
+    alone, and no build decides the scope of another."""
+    problems, current = [], None
+    for line in text.split("\n"):
+        heading = [letter for pattern, letter in MOSCOW_HEADINGS if pattern.match(line)]
+        if heading:
+            current = heading[0]
+            continue
+        if line.startswith("#"):
+            current = None
+        match = ROW_ID.match(line)
+        if current == "W" and match:
+            where = _cells(line)[-1]
+            if NAMES_A_BUILD.search(where):
+                problems.append(("C8", "%s goes to %r. A Won't-have can wait for a later iteration "
+                                       "of this build, go to someone else's system, or be Dropped, "
+                                       "but never go to another build: no build decides the scope "
+                                       "of another" % (match.group(1), where)))
     return problems
 
 
