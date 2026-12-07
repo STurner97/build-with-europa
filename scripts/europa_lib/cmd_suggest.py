@@ -12,7 +12,7 @@ import os
 import re
 import shlex
 
-from . import cmd_check, gitread, layout
+from . import argv, cmd_check, gitread, layout
 
 SAMPLE = 30  # how many recent subjects to learn the message style from
 PLACEHOLDER = "<what changed>"
@@ -27,11 +27,11 @@ def run(args, out):
     wanted = [a for a in args if not a.startswith("-")]
     flat = "--all" in args
     if "--build" in args:
-        index = args.index("--build")
-        wanted = [args[index + 1]] if index + 1 < len(args) else []
-        if not wanted:
+        named = argv.value(args, "--build")
+        if named is None:
             out.usage("suggest [--build <name>] [--all]")
             return 2
+        wanted = [named]
 
     files = pending(root)
     if not files:
@@ -104,11 +104,7 @@ def message_style(root, subjects):
 
 
 def _brief_pattern(root):
-    path = layout.brief_path(root)
-    if not os.path.exists(path):
-        return ""
-    with open(path, encoding="utf-8") as fh:
-        value = cmd_check._facts(fh.read()).get("commits", "")
+    value = cmd_check.brief_facts(root).get("commits", "")
     if cmd_check._blank(value):
         return ""
     ticked = re.search(r"`([^`]+)`", value)

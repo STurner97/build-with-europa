@@ -41,6 +41,7 @@ REQUIREMENTS_MET_HEADING = re.compile(r"^#{2,4}\s+Requirements met\b", re.I)
 DELIVERY_TEST_HEADING = re.compile(r"^#{2,4}\s+(Install|Delivery) test\b", re.I)
 NOTHING_OWED = re.compile(r"^(no|none|nothing)$", re.I)
 NEXT_STEPS_HEADING = re.compile(r"^#{2,4}\s+Next steps\b", re.I)
+ISSUES_HEADING = re.compile(r"^#{2,4}\s+Issues found", re.I)
 
 # A verdict that records a check not yet passed. Acceptance means a real result.
 NOT_A_VERDICT = re.compile(r"^(|-|—|pending|not yet run|todo|tbd|\?)$", re.I)
@@ -92,7 +93,7 @@ def validate(root, build):
     except state.StateError as exc:
         return [("C1", "state file front matter: %s" % exc)]
     if model.has_iterations(fm):
-        return _validate_nested(root, build, fm)
+        return _validate_nested(root, build, fm, body)
     if model.is_lite(fm):
         return _validate_lite(root, build, fm, body)
 
@@ -125,9 +126,8 @@ def validate(root, build):
     return problems
 
 
-def _validate_nested(root, build, fm):
+def _validate_nested(root, build, fm, body):
     """A build made of iterations: the build's own state, scope and publish, then each iteration."""
-    _, body = state.read(layout.state_path(root, build))
     problems = _state_keys(fm, model.BUILD_REQUIRED_KEYS, model.BUILD_PHASES, "build", build,
                            "0-build.md")
     problems += _dates(fm)
@@ -267,13 +267,7 @@ def _lite_content(root, build, fm):
 
     design = doc("2-design") if _reached(fm, "2-design") else None
     if design is not None:
-        missing = [m for m in musts if not re.search(r"\b%s\b" % re.escape(m), design)]
-        if missing:
-            problems.append(("C9", "design never mentions %s" % ", ".join(missing)))
-        if not EVIDENCE.search(design):
-            problems.append(("C10", "design holds no evidence block. Any claim about a system you "
-                                    "do not control must quote the command and output that prove "
-                                    "it -- use: europa evidence <command>"))
+        problems += _design_problems(design, musts)
         planned = _rated(design, CHECKS_HEADING, "2-design.md Checks", False)
         problems += planned[1]
         unplanned = [m for m in musts if m not in planned[0]]
@@ -300,14 +294,8 @@ def _lite_content(root, build, fm):
 
 def _lite_wont_iterations(text):
     """C8 for a lite build: it has no later iteration for a Won't-have to wait for."""
-    problems, current = [], None
-    for line in text.split("\n"):
-        heading = [letter for pattern, letter in MOSCOW_HEADINGS if pattern.match(line)]
-        if heading:
-            current = heading[0]
-            continue
-        if line.startswith("#"):
-            current = None
+    problems = []
+    for current, line in _by_section(text):
         match = ROW_ID.match(line)
         if current == "W" and match and NAMES_AN_ITERATION.search(_cells(line)[-1]):
             problems.append(("C8", "%s waits for a later iteration, but a lite build has none: "
@@ -357,7 +345,7 @@ def _rated(text, heading, label, results):
                              % (label, rid, cells[wi], likelihood, impact, who)))
         if not results:
             continue
-        result = re.sub(r"[*_`]", "", cells[ri]).strip()
+        result = _plain(cells[ri])
         accepted = RISK_ACCEPTED.match(result)
         if PENDING.match(result):
             problems.append(("C31", "%s %s has no result yet" % (label, rid)))
@@ -384,7 +372,7 @@ def _lite_review(text, rows):
         problems.append(("C20", "4-review.md has no Final acceptance section"))
     else:
         table_rows = _rows(lines)
-        issues = _section(text, re.compile(r"^#{2,4}\s+Issues found", re.I)) or []
+        issues = _section(text, ISSUES_HEADING) or []
         fixed = [_cells(r)[0] for r in _rows(issues) if FIXED_IN_REVIEW.search(_cells(r)[-1])]
         if table_rows:
             problems += _rated(text, FINAL_ACCEPTANCE_HEADING, "4-review.md Final acceptance",
@@ -399,36 +387,18 @@ def _lite_review(text, rows):
     if not steps or not "".join(steps).strip():
         problems.append(("C20", "4-review.md has no Next steps: say what is left of this build"))
 
-    met = {}
-    for row in _rows(_section(text, REQUIREMENTS_MET_HEADING) or []):
-        match = ROW_ID.match(row)
-        if match:
-            met[match.group(1)] = _cells(row)
-    if _section(text, REQUIREMENTS_MET_HEADING) is None:
-        problems.append(("C24", "4-review.md has no Requirements met table"))
-    else:
-        for rid in rows:
-            cells = met.get(rid)
-            if cells is None:
-                problems.append(("C24", "%s has no row in Requirements met" % rid))
-            elif len(cells) < 4 or PENDING.match(cells[3]):
-                problems.append(("C24", "%s has no verdict for the build as reviewed" % rid))
+    problems += _met_problems(_met_table(text), rows, "build",
+                              lambda cell: not PENDING.match(cell))
     return problems
 
 
 def _lite_owed(root, review, publish):
     """C25 for a lite build: what review owes to publish has a delivery test row, rated and with
     a result (C31)."""
-    owed = []
-    for row in _rows(_section(review, REQUIREMENTS_MET_HEADING) or []):
-        cells = _cells(row)
-        match = ROW_ID.match(row)
-        if match and len(cells) > 4 and _real(cells[4]) \
-                and not NOTHING_OWED.match(cells[4].strip()):
-            owed.append(match.group(1))
+    owed = _owing(_met_table(review))
     if not owed:
         return []
-    test = "live check" if delivery(brief_facts(root)) == "deploy" else "install test"
+    test = _delivery_test(root)
     ids, problems = _rated(publish, DELIVERY_TEST_HEADING, "5-publish.md Delivery test", True)
     problems += [("C25", "review owes %s to publish, but the %s has no row for it" % (rid, test))
                  for rid in owed if rid not in ids]
@@ -442,7 +412,7 @@ def risk_accepted(text):
     for line in text.split("\n"):
         cells = _cells(line) if line.strip().startswith("|") else []
         for cell in cells[1:]:
-            match = RISK_ACCEPTED.match(re.sub(r"[*_`]", "", cell).strip())
+            match = RISK_ACCEPTED.match(_plain(cell))
             if match:
                 found.append("%s (score %s)" % (cells[0], match.group(1)))
     return found
@@ -521,28 +491,13 @@ def _validate_iteration(root, build, name, ifm, ibody, scope_text, build_declare
         if not takes:
             own.append(("C9", "takes: lists no requirements; the design says which requirements "
                               "of the scope this iteration takes, and takes: records them"))
-        missing = [rid for rid in takes if not re.search(r"\b%s\b" % re.escape(rid), design)]
-        if missing:
-            own.append(("C9", "design never mentions %s" % ", ".join(missing)))
-        if not EVIDENCE.search(design):
-            own.append(("C10", "design holds no evidence block. Any claim about a system you do "
-                               "not control must quote the command and output that prove it -- "
-                               "use: europa evidence <command>"))
+        own += _design_problems(design, takes)
     if phase in ("3-code", "4-review") and os.path.exists(doc("3-code")):
         own += _acceptance_problems(_read(doc("3-code")), musts, _done)  # C17
     own += _accepted(root, ifm)  # C18
     if phase == "4-review" and os.path.exists(doc("4-review")):
         own += _review_problems(_read(doc("4-review")), real=_done)  # C20
-        met = _met_rows_at(doc("4-review"))  # C24, for what this iteration takes
-        if met is None:
-            own.append(("C24", "4-review.md has no Requirements met table"))
-        else:
-            for rid in takes:
-                cells = met.get(rid)
-                if cells is None:
-                    own.append(("C24", "%s has no row in Requirements met" % rid))
-                elif len(cells) < 4 or not _done(cells[3]):
-                    own.append(("C24", "%s has no verdict for the iteration as reviewed" % rid))
+        own += _met_problems(_met_rows_at(doc("4-review")), takes, "iteration", _done)  # C24
 
     declared = build_declared | state.open_questions(ibody)
     docs = [layout.iteration_state_path(root, build, name)] + [
@@ -607,9 +562,8 @@ def coverage(root, build):
             continue
         rows = _met_rows_at(os.path.join(layout.iteration_dir(root, build, name), "4-review.md"))
         for rid in found[0].get("takes", []):
-            cells = (rows or {}).get(rid)
-            verdict = re.sub(r"[*_`]", "", cells[3]).strip() if cells and len(cells) > 3 else ""
-            if _done(verdict) and not NOT_MET.match(verdict):
+            verdict = _met_verdict((rows or {}).get(rid))
+            if _passed(verdict):
                 met.setdefault(rid, name)
     # an adopted build meets the scope rows that cite one of its requirements, <id>/<M3>,
     # with the verdict its own review gave
@@ -619,8 +573,8 @@ def coverage(root, build):
         for rid, cells in rows.items():
             for cited in _cites(old).findall(" | ".join(cells)):
                 found = verdicts.get(cited)
-                verdict = re.sub(r"[*_`]", "", found[3]).strip() if found and len(found) > 3 else ""
-                if _done(verdict) and not NOT_MET.match(verdict):
+                verdict = _met_verdict(found)
+                if _passed(verdict):
                     met.setdefault(rid, old)
                 else:
                     why.setdefault(rid, []).append(
@@ -629,6 +583,15 @@ def coverage(root, build):
     return [("C27", "%s is in the scope but nothing that passed review meets it%s"
              % (rid, ": " + "; ".join(why[rid]) if rid in why else ""))
             for rid in wanted if rid not in met]
+
+
+def _met_verdict(cells):
+    """A Requirements met row's verdict now, marks stripped; "" for no row."""
+    return _plain(cells[3]) if cells and len(cells) > 3 else ""
+
+
+def _passed(verdict):
+    return _done(verdict) and not NOT_MET.match(verdict)
 
 
 def _short(build):
@@ -744,24 +707,20 @@ def _owed_to_live(root, build, fm, iterations, publish):
     """C25 for a build made of iterations: everything an iteration's review owes to publish has a
     row in the build's delivery test, with a result. An adopted build's owed rows are cited as
     <id>/<requirement>, since its ids repeat other builds'."""
-    def owing(rows):
-        return [rid for rid, cells in (rows or {}).items()
-                if len(cells) > 4 and _real(cells[4]) and not NOTHING_OWED.match(cells[4].strip())]
-
     owed = []  # (whose review, the id as the delivery test cites it, a pattern finding it)
     for name, (ifm, _) in sorted(iterations.items()):
         if not nested.done(ifm) or ifm.get("status") == "abandoned":
             continue
         rows = _met_rows_at(os.path.join(layout.iteration_dir(root, build, name), "4-review.md"))
-        owed += [(name, rid, re.compile(r"\b%s\b" % rid)) for rid in owing(rows)]
+        owed += [(name, rid, re.compile(r"\b%s\b" % rid)) for rid in _owing(rows)]
     for old in adoptable(root, fm):
         owed += [(_short(old), "%s/%s" % (_short(old), rid), _cites(old, rid))
-                 for rid in owing(_met_rows(root, old))]
+                 for rid in _owing(_met_rows(root, old))]
     if not owed:
         return []
     lines = _section(_read(publish), DELIVERY_TEST_HEADING) if os.path.exists(publish) else None
     rows = _rows(lines or [])
-    test = "live check" if delivery(brief_facts(root)) == "deploy" else "install test"
+    test = _delivery_test(root)
     problems = []
     for name, rid, pattern in owed:
         proving = [r for r in rows if pattern.search(r)]
@@ -868,23 +827,25 @@ def _documents_exist(root, build, fm):
     return problems
 
 
+def _by_section(text):
+    """(M, S, C, W or None, line) for each line that is not a MoSCoW heading."""
+    current = None
+    for line in text.split("\n"):
+        heading = [letter for pattern, letter in MOSCOW_HEADINGS if pattern.match(line)]
+        if heading:
+            current = heading[0]
+            continue
+        if line.startswith("#"):
+            current = None
+        yield current, line
+
+
 def _moscow(text):
     """Requirement ids by MoSCoW section, plus any id found outside one."""
     sections = {letter: [] for _, letter in MOSCOW_HEADINGS}
     rows_in_section = {letter: 0 for _, letter in MOSCOW_HEADINGS}
-    current = None
     stray = []
-    for line in text.split("\n"):
-        heading = None
-        for pattern, letter in MOSCOW_HEADINGS:
-            if pattern.match(line):
-                heading = letter
-                break
-        if heading:
-            current = heading
-            continue
-        if line.startswith("#"):
-            current = None
+    for current, line in _by_section(text):
         match = ROW_ID.match(line)
         if match:
             if current:
@@ -944,14 +905,8 @@ def _wont_destinations(text):
     """C8 for a build made of iterations: a Won't-have row goes to a later iteration of this
     build, to someone else's system, or is Dropped -- never to another build. Each build stands
     alone, and no build decides the scope of another."""
-    problems, current = [], None
-    for line in text.split("\n"):
-        heading = [letter for pattern, letter in MOSCOW_HEADINGS if pattern.match(line)]
-        if heading:
-            current = heading[0]
-            continue
-        if line.startswith("#"):
-            current = None
+    problems = []
+    for current, line in _by_section(text):
         match = ROW_ID.match(line)
         if current == "W" and match:
             where = _cells(line)[-1]
@@ -980,17 +935,22 @@ def _requirement_rows(text):
     return rows
 
 
+def _plain(cell):
+    """A cell without its emphasis and code marks."""
+    return re.sub(r"[*_`]", "", cell).strip()
+
+
 def _real(cell):
     """A cell that records something done, not a placeholder. Old flat builds' test; a
     lite build or a build made of iterations uses _done. Also the test of whether a build owes
     something to publish: any text in that cell is owed."""
-    return not NOT_A_VERDICT.match(re.sub(r"[*_`]", "", cell).strip())
+    return not NOT_A_VERDICT.match(_plain(cell))
 
 
 def _done(cell):
     """A result or verdict that records something done: _real, and not one that is still
     awaited ("Awaiting…", "not run", "waits…"). Lite builds and builds made of iterations."""
-    return not PENDING.match(re.sub(r"[*_`]", "", cell).strip())
+    return not PENDING.match(_plain(cell))
 
 
 def _agreed(root, build, fm):
@@ -999,7 +959,7 @@ def _agreed(root, build, fm):
     An agent's reading of a requirement is not the developer's. Nothing enters the scope without
     an explicit yes, except a fix to behaviour already agreed.
     """
-    if _format(fm) < 2 or model.phase_index(fm.get("phase")) < 0:
+    if model.build_format(fm) < 2 or model.phase_index(fm.get("phase")) < 0:
         return []
     path = layout.phase_path(root, build, "1-requirements")
     if not os.path.exists(path):
@@ -1016,7 +976,7 @@ def _agreed_problems(text):
             continue
         if not _real(cells[2]):
             problems.append(("C22", "%s does not say how it will be accepted" % rid))
-        agreed = re.sub(r"[*_`]", "", cells[3]).strip().lower()
+        agreed = _plain(cells[3]).lower()
         if not _real(cells[3]) or agreed == "proposed":
             problems.append(("C22", "%s is not agreed by the developer yet (Agreed: %s)"
                                     % (rid, cells[3] or "blank")))
@@ -1030,16 +990,17 @@ def _design(root, build, fm):
     path = layout.phase_path(root, build, "2-design")
     if not os.path.exists(path):
         return []
-    design = _read(path)
-    problems = []
-
     req = layout.phase_path(root, build, "1-requirements")
-    if os.path.exists(req):
-        musts = [rid for rid, _ in _moscow(_read(req))[0]["M"]]
-        missing = [m for m in musts if not re.search(r"\b%s\b" % re.escape(m), design)]
-        if missing:
-            problems.append(("C9", "design never mentions %s" % ", ".join(missing)))
+    musts = [rid for rid, _ in _moscow(_read(req))[0]["M"]] if os.path.exists(req) else []
+    return _design_problems(_read(path), musts)
 
+
+def _design_problems(design, ids):
+    """C9: the design mentions each of these requirements. C10: it holds evidence."""
+    problems = []
+    missing = [rid for rid in ids if not re.search(r"\b%s\b" % re.escape(rid), design)]
+    if missing:
+        problems.append(("C9", "design never mentions %s" % ", ".join(missing)))
     if not EVIDENCE.search(design):
         problems.append(("C10", "design holds no evidence block. Any claim about a system you do "
                                 "not control must quote the command and output that prove it -- "
@@ -1165,9 +1126,11 @@ def _met_rows(root, build):
 
 def _met_rows_at(path):
     """A review document's Requirements met table, as {id: cells}; None if it has none."""
-    if not os.path.exists(path):
-        return None
-    lines = _section(_read(path), REQUIREMENTS_MET_HEADING)
+    return _met_table(_read(path)) if os.path.exists(path) else None
+
+
+def _met_table(text):
+    lines = _section(text, REQUIREMENTS_MET_HEADING)
     if lines is None:
         return None
     rows = {}
@@ -1178,43 +1141,55 @@ def _met_rows_at(path):
     return rows
 
 
+def _met_problems(met, rids, what, real):
+    """C24: each of these requirements has a row in Requirements met, with a verdict now."""
+    if met is None:
+        return [("C24", "4-review.md has no Requirements met table")]
+    problems = []
+    for rid in rids:
+        cells = met.get(rid)
+        if cells is None:
+            problems.append(("C24", "%s has no row in Requirements met" % rid))
+        elif len(cells) < 4 or not real(cells[3]):
+            problems.append(("C24", "%s has no verdict for the %s as reviewed" % (rid, what)))
+    return problems
+
+
+def _owing(met):
+    """The requirements a review's Requirements met owes to publish: any text but a dash."""
+    return [rid for rid, cells in (met or {}).items()
+            if len(cells) > 4 and _real(cells[4]) and not NOTHING_OWED.match(cells[4].strip())]
+
+
+def _delivery_test(root):
+    return "live check" if delivery(brief_facts(root)) == "deploy" else "install test"
+
+
 def _requirements_met(root, build, fm):
     """C24 (format 2): review states, requirement by requirement, whether the build meets it.
 
     A requirement whose proof was handed on and never paid is invisible without this table.
     """
-    if _format(fm) < 2 or model.phase_index(fm.get("phase")) < model.phase_index("4-review"):
+    if model.build_format(fm) < 2 or model.phase_index(fm.get("phase")) < model.phase_index("4-review"):
         return []
     req = layout.phase_path(root, build, "1-requirements")
     if not os.path.exists(req):
         return []
-    met = _met_rows(root, build)
-    if met is None:
-        return [("C24", "4-review.md has no Requirements met table")]
-    problems = []
-    for rid in _requirement_rows(_read(req)):
-        cells = met.get(rid)
-        if cells is None:
-            problems.append(("C24", "%s has no row in Requirements met" % rid))
-        elif len(cells) < 4 or not _real(cells[3]):
-            problems.append(("C24", "%s has no verdict for the build as reviewed" % rid))
-    return problems
+    return _met_problems(_met_rows(root, build), _requirement_rows(_read(req)), "build", _real)
 
 
 def _owed_to_publish(root, build, fm):
     """C25 (format 2): what review owes to publish is proven by the delivery test -- an install
     test for a distributable, a live check for a deployed service."""
-    if _format(fm) < 2 or fm.get("phase") != "5-publish":
+    if model.build_format(fm) < 2 or fm.get("phase") != "5-publish":
         return []
-    met = _met_rows(root, build) or {}
-    owed = [rid for rid, cells in met.items() if len(cells) > 4 and _real(cells[4])
-            and not NOTHING_OWED.match(cells[4].strip())]
+    owed = _owing(_met_rows(root, build))
     if not owed:
         return []
     path = layout.phase_path(root, build, "5-publish")
     lines = _section(_read(path), DELIVERY_TEST_HEADING) if os.path.exists(path) else None
     rows = _rows(lines or [])
-    test = "live check" if delivery(brief_facts(root)) == "deploy" else "install test"
+    test = _delivery_test(root)
     problems = []
     for rid in owed:
         proving = [r for r in rows if re.search(r"\b%s\b" % rid, r)]
@@ -1224,14 +1199,6 @@ def _owed_to_publish(root, build, fm):
         elif not any(_real(_cells(r)[-1]) for r in proving):
             problems.append(("C25", "%s's %s row has no result yet" % (rid, test)))
     return problems
-
-
-def _format(fm):
-    """The template format a build was written to; a state file without the key is format 1."""
-    try:
-        return int(fm.get("format") or 1)
-    except ValueError:
-        return 1
 
 
 def _accepted(root, fm):
@@ -1253,16 +1220,8 @@ def _accepted(root, fm):
 
 
 def _questions(root, build, fm, body):
-    declared = state.open_questions(body)
-    problems = []
-    referenced = set()
-    for path in _build_docs(root, build):
-        referenced |= set(re.findall(r"\bO\d+\b", _read(path)))
-    for ref in sorted(referenced - declared):
-        problems.append(("C11", "%s is referenced but not in the state file's open questions" % ref))
-    for ref in sorted(set(fm.get("blocked_on", [])) - declared):
-        problems.append(("C11", "blocked_on names %s, which is not an open question" % ref))
-    return problems
+    return _questions_in(root, _build_docs(root, build), state.open_questions(body),
+                         fm.get("blocked_on", []))
 
 
 def _no_todos(root, build, fm, small):

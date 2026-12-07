@@ -15,7 +15,7 @@ scope by amendment, before the build can publish (C27).
 
 import subprocess
 
-from . import cmd_index, cmd_new, layout, model, nested, state
+from . import argv, cmd_index, cmd_new, layout, model, nested, state
 
 VALUED = ("--keep", "--iteration")
 
@@ -24,8 +24,8 @@ def run(args, out):
     root = layout.repo_root()
     dry_run = "--dry-run" in args
     include_shared = "--include-shared" in args
-    keep = _flags(args, "--keep")
-    iteration = (_flags(args, "--iteration") or [None])[0]
+    keep = argv.values(args, "--keep")
+    iteration = argv.value(args, "--iteration")
     wanted = _positional(args)
 
     build = wanted[0] if wanted else layout.current_build(root)
@@ -249,10 +249,6 @@ def _kept(path, keep):
 def _git(root, *argv):
     return subprocess.run(["git", "-C", root] + list(argv),
                           capture_output=True, text=True, check=True).stdout
-
-
-def _flags(args, name):
-    return [args[i + 1] for i, a in enumerate(args) if a == name and i + 1 < len(args)]
 
 
 def _positional(args):

@@ -1,17 +1,14 @@
 """new <slug> [--lite] [--title ...] -- scaffold a build, before anything else happens.
 
 A new build is made of iterations (see layout), or with --lite a lite build: one piece of work,
-every phase in one folder. The developer chooses. Old flat builds are
-no longer created from the command line; create_flat still makes one, for the tests that keep old
-flat builds working.
+every phase in one folder. The developer chooses. Old flat builds are no longer created; the
+tests make them with tests/flat_builds.py.
 """
 
 import os
-import re
 
-from . import build_id, cmd_index, docs, layout, model, state
+from . import argv, build_id, cmd_index, docs, layout, model, state
 
-SLUG_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 
 
 def run(args, out):
@@ -25,8 +22,8 @@ def run(args, out):
     lite = "--lite" in args
 
     slug = args[0]
-    title = _flag(args[1:], "--title") or slug.replace("-", " ").capitalize()
-    if not SLUG_RE.match(slug):
+    title = argv.value(args[1:], "--title") or slug.replace("-", " ").capitalize()
+    if not build_id.SLUG_RE.match(slug):
         out.fail("slug must be lowercase words joined by hyphens: %r" % slug)
         return 1
 
@@ -67,60 +64,6 @@ def run(args, out):
     return 0
 
 
-def create_flat(args, out):
-    """new, as it was for an old flat build. Not reachable from the command line."""
-    if not args or args[0].startswith("-"):
-        out.usage("new <slug> [--small] [--title \"Human title\"]")
-        return 2
-
-    slug = args[0]
-    rest = args[1:]
-    small = "--small" in rest
-    title = _flag(rest, "--title") or slug.replace("-", " ").capitalize()
-
-    if not SLUG_RE.match(slug):
-        out.fail("slug must be lowercase words joined by hyphens: %r" % slug)
-        return 1
-
-    root = layout.repo_root()
-    # The id alone is unique, so two developers may both pick a slug like login-page.
-    try:
-        ident = build_id.next_id(root, layout.builds(root))
-    except build_id.IdError as exc:
-        out.fail(str(exc))
-        return 1
-    build = "%s.%s" % (ident, slug)
-    folder = layout.build_dir(root, build)
-    os.makedirs(folder, exist_ok=True)
-
-    path = layout.state_path(root, build)
-    if os.path.exists(path):
-        out.say("already there: %s" % _rel(root, path))
-        return 0
-
-    text = docs.template("0-build.md", {
-        "BUILD": build,
-        "ID": ident,
-        "TITLE": title,
-        "SIZE": "small" if small else "standard",
-        "FORMAT": str(model.FORMAT),
-        "GATE": model.GATES["1-requirements"],
-        "NEXT": "scope the build with the developer",
-        "DATE": state.today(),
-    })
-    _write_with_owner(root, path, text)
-
-    out.say("created %s (size: %s)" % (_rel(root, path), "small" if small else "standard"))
-    if _scaffold_brief(root):
-        out.say("created %s -- the project's facts go here, and europa reads them from here"
-                % _rel(root, layout.brief_path(root)))
-    cmd_index.run([], _quiet(out))
-    if not small:
-        out.say("next: europa phase 1-requirements%s" % layout.build_arg(root, build))
-    out.say("gate: %s" % model.GATES["1-requirements"])
-    return 0
-
-
 def _write_with_owner(root, path, text):
     owner = layout.current_user(root)
     if owner:
@@ -158,14 +101,6 @@ class _quiet:
 
     def usage(self, line):
         self._out.usage(line)
-
-
-def _flag(args, name):
-    if name in args:
-        i = args.index(name)
-        if i + 1 < len(args):
-            return args[i + 1]
-    return None
 
 
 def _rel(root, path):

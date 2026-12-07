@@ -17,9 +17,9 @@ four parts), <id>-<slug> (a hyphen before the slug, until 21 October 2026) and N
 import datetime
 import re
 import subprocess
-import unicodedata
 
 SLUG = r"[a-z0-9]+(?:-[a-z0-9]+)*"
+SLUG_RE = re.compile(r"^%s$" % SLUG)
 COMPOSITE_RE = re.compile(r"^([A-Z]+)(\d{6})\.(%s)\.(\d{2,})\.(%s)$" % (SLUG, SLUG))
 HYPHEN_RE = re.compile(r"^([A-Z]+)(\d{6})\.(%s)\.(\d{2,})-(%s)$" % (SLUG, SLUG))
 LEGACY_RE = re.compile(r"^(\d{2})-(%s)$" % SLUG)
@@ -101,23 +101,6 @@ def sort_key(name):
     return (2, "", "", name, 0, "")
 
 
-def initials(root):
-    """(initials, where they came from). europa.initials wins, for two people who share them.
-
-    pipeline.initials is the same setting from before the rename, still honoured.
-    """
-    for key in ("europa.initials", "pipeline.initials"):
-        letters = _ascii_letters(_git_config(root, key) or "")
-        if letters:
-            return letters, "git config %s" % key
-    name = _git_config(root, "user.name")
-    letters = "".join(_ascii_letters(word)[:1] for word in name.split())
-    if not letters:
-        raise IdError("no initials to name the build by: set git config user.name, or "
-                      "git config europa.initials")
-    return letters, "user.name %r" % name
-
-
 def branch(root):
     """(safe branch part, raw branch name). A detached HEAD names no branch, so it is refused."""
     found = subprocess.run(["git", "-C", root, "symbolic-ref", "--short", "-q", "HEAD"],
@@ -133,30 +116,3 @@ def safe_branch(raw):
     """A branch name made safe for a folder and a tag: feature/X_y -> feature-x-y."""
     safe = re.sub(r"[^a-z0-9]+", "-", raw.lower()).strip("-")
     return safe or "branch"
-
-
-def date_part(today=None):
-    return (today or datetime.date.today()).strftime("%y%m%d")
-
-
-def next_id(root, existing, today=None):
-    """The id the next build gets: the next number under this person's prefix for today."""
-    who, _ = initials(root)
-    where, _ = branch(root)
-    prefix = "%s%s.%s." % (who, date_part(today), where)
-    taken = []
-    for name in existing:
-        match = _composite(name)
-        if match and name.startswith(prefix):
-            taken.append(int(match.group(4)))
-    return "%s%02d" % (prefix, max(taken) + 1 if taken else 1)
-
-
-def _ascii_letters(text):
-    plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
-    return re.sub(r"[^A-Za-z]", "", plain).upper()
-
-
-def _git_config(root, key):
-    found = subprocess.run(["git", "-C", root, "config", key], capture_output=True, text=True)
-    return found.stdout.strip()

@@ -14,6 +14,7 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from europa_lib import build_id, cli, layout, state  # noqa: E402
+import flat_builds  # noqa: E402
 
 # Base.setUp makes the user "t" on branch main, so the first build of the day is T<YYMMDD>.main.01
 TODAY = datetime.date.today().strftime("%y%m%d")
@@ -57,10 +58,9 @@ class Base(unittest.TestCase):
     def new_flat(self, *argv):
         """An old flat build, as new made them before builds had iterations. Most of these tests
         keep flat builds working; new builds with iterations are tested in TestIterations."""
-        from europa_lib import cmd_new
         out, err = io.StringIO(), io.StringIO()
         try:
-            code = cmd_new.create_flat(list(argv), cli.Out(out, err))
+            code = flat_builds.create_flat(list(argv), cli.Out(out, err))
         except layout.LayoutError as exc:
             err.write(str(exc))
             code = 1
@@ -1176,7 +1176,7 @@ class TestBuildId(Base):
 
     def test_initials_come_from_the_name_unless_overridden(self):
         subprocess.run(["git", "config", "user.name", "Scott Turner"], check=True)
-        self.assertEqual(build_id.initials(".")[0], "ST")
+        self.assertEqual(flat_builds.initials(".")[0], "ST")
         subprocess.run(["git", "config", "europa.initials", "stu"], check=True)
         self.new_flat("thing")
         self.assertEqual(layout.builds(layout.repo_root()), ["STU%s.main.01.thing" % TODAY])
@@ -1184,9 +1184,9 @@ class TestBuildId(Base):
     def test_initials_still_read_from_the_old_pipeline_setting(self):
         subprocess.run(["git", "config", "user.name", "Scott Turner"], check=True)
         subprocess.run(["git", "config", "pipeline.initials", "stu"], check=True)
-        self.assertEqual(build_id.initials("."), ("STU", "git config pipeline.initials"))
+        self.assertEqual(flat_builds.initials("."), ("STU", "git config pipeline.initials"))
         subprocess.run(["git", "config", "europa.initials", "sct"], check=True)
-        self.assertEqual(build_id.initials(".")[0], "SCT")
+        self.assertEqual(flat_builds.initials(".")[0], "SCT")
 
     def test_the_branch_is_part_of_the_id(self):
         subprocess.run(["git", "checkout", "-q", "-b", "feature/Login_Page"], check=True)
@@ -1732,7 +1732,6 @@ class TestIterations(Base):
         folder = self.iteration("01-first")
         root = layout.repo_root()
         self.assertEqual(layout.current_build(root, os.path.join(root, folder)), NESTED)
-        self.assertEqual(layout.current_iteration(root, NESTED), "01-first")
 
     def test_several_builds_in_progress_says_how_to_name_one(self):
         self.new_flat("old")
@@ -1744,12 +1743,11 @@ class TestIterations(Base):
         self.assertIn("europa check <build>", message)
         self.assertIn("inside the build's folder", message)
 
-    def test_commands_not_built_yet_refuse_cleanly(self):
+    def test_format_refuses_builds_of_iterations_cleanly(self):
         self.run_cmd("new", "thing")
-        for argv in (("format", NESTED),):
-            code, text = self.run_cmd(*argv)
-            self.assertEqual(code, 1, argv)
-            self.assertIn("does not handle builds made of iterations yet", text, argv)
+        code, text = self.run_cmd("format", NESTED)
+        self.assertEqual(code, 1)
+        self.assertIn("format is for old flat builds only", text)
 
     def test_format_leaves_builds_of_iterations_alone(self):
         self.start()

@@ -1,135 +1,80 @@
-# Sign-off — the gate on every phase
+# Sign-off: the gate on every phase
 
-Sign-off is not a phase. It is the gate on every phase, at both levels — the build's scope and
-publish, and each iteration's design, code and review — and it belongs to the **developer**: the
-build's owner, who signs every gate of their own build. Your job is to make the decision easy for
-them and to refuse to cross the gate without it.
-
-Run it at the end of each phase, when a state file reads `awaiting-signoff`, when the developer
-says "looks good", "approved", "go ahead" or "sign it off", or when they ask what they need to
-review. Use it instead of starting the next phase yourself.
+Sign-off is not a phase. It is the gate at the end of each one, and it belongs to the developer
+who owns the build. Your job is to make the decision easy and to refuse to cross the gate
+without it. Use it at the end of a phase, when a state file reads `awaiting-signoff`, or when
+the developer says "looks good", "approved", "go ahead" or "sign it off".
 
 ## The sequence
 
-**1. Validate before you ask.**
+**1. Validate.** `europa check`, and fix everything it reports. Never ask the developer to
+approve something that fails its own validator.
 
-```
-~/.claude/skills/europa/scripts/europa check
-```
+**2. Commit.** Run `europa suggest` and give the developer the commits, `<what changed>` filled
+in. Code, review and publish are signed off against a commit, so their sign-off refuses a dirty
+tree; by then nothing should be left to commit. Look at `git status` first: run-time output
+(data stores, caches, test output, bytecode) belongs in `.gitignore`, not a commit.
 
-Fix everything it reports. Never hand the developer something to approve that fails its own
-validator — it wastes their attention on problems a script already found. Remember what a green
-`check` does not prove: that the documents are right.
+**3. Mark the state.** Set `status: awaiting-signoff` in the state file of the phase's level:
+the iteration's for design, code and review; the build's for scope, publish, and every phase of
+a lite or old flat build. Set `next` to what the developer must do: "the developer reviews the
+M4 split and the M8 tie-breaker", not "await review".
 
-**2. Mark the state honestly.** Set `status: awaiting-signoff` in the state file of the level the
-phase belongs to — the iteration's `0-iteration.md` for design, code and review, the build's
-`0-build.md` for scope and publish — and set its `next` to what *they* must do: "The developer
-reviews the M4 split and the M8 tie-breaker", not "await review".
+**4. Put the gate to them**, as the phase file's *The gate* section describes. Summarise what
+changed; name the decisions that shaped the work, the reasoning and the alternative not taken,
+so the developer ends the phase able to change the build; list anything not exercised or not
+proven, every row recorded as `Not checked: risk accepted (score n)` (signing off accepts those
+risks), and any document that ran past its length aim. Ask open questions as questions. A
+sign-off given without understanding is worth nothing.
 
-**3. Put the gate condition in front of them**, with the deliverable that satisfies it:
+**5. Stop.** Do not start the next phase because this one looks finished. This is the
+behaviour an agent is most likely to break.
 
-| Phase | Level | Deliverable | Gate |
-|---|---|---|---|
-| `1-scope` | Build | Problems, outcomes, the MoSCoW rows and the iteration plan | Developer agrees the scope, **Won't-have included** |
-| `2-design` | Iteration | The design of what the iteration takes, and its feature plan | Developer approves, including any amendment to the scope |
-| `3-code` | Iteration | **The accepted commit**, with every Must taken given an acceptance verdict | Developer accepts the iteration: tests passing, manual checks recorded, clean tree |
-| `4-review` | Iteration | Documents true to the code, project docs current, next steps written | Developer passes the **final acceptance test** on the reviewed commit |
-| `5-publish` | Build | The build delivered — a distributable, or a deployment gone live — or "nothing to publish yet" | Every requirement met (C27), and the developer install-tests or live-checks it; the build is tagged |
-
-In an old flat build the phases are `1-requirements` (the MoSCoW list, Won't-have included) to
-`5-publish`, all at the build's level.
-
-In a **lite build** every phase is at the build's level, and three gates differ:
-
-- **`1-scope`** — the developer agrees the requirements **as a whole**: put every row to them,
-  then the Won't-have list. There is no row-by-row agreement to record.
-- **`2-design`** — the developer approves the design **and the rating of every check**: which
-  rows they will run, which you will.
-- **`3-code`, `4-review`, `5-publish`** — besides the gate above, name every row recorded as
-  `Not checked: risk accepted (score n)` in the phase's table. **Signing off accepts those
-  risks**, so the developer must see them before they say yes; `signoff` lists them again once
-  recorded. Review's final acceptance covers only what review changed.
-
-Summarise what changed, name the decisions they might disagree with, list anything recorded as not
-exercised or not proven, and state open questions as questions. **Ask rather than report.** A
-sign-off given without understanding is worth nothing to either of you.
-
-**4. Stop.** Do not continue. Do not start the next phase because the current one looks finished.
-This is the single most important behaviour in the whole workflow, and the one an agent is most
-likely to break.
-
-**5. Record it, once they have actually said so.**
+**6. Record it, once they have said so.**
 
 ```
 ~/.claude/skills/europa/scripts/europa signoff [build]
 ```
 
-It signs off whichever phase is in progress, at whichever level: the iteration's while the build
-is iterating, the build's otherwise. It refuses on any `check` failure, records the phase in
-`signed_off` and who signed it in `signed_off_by` (from `git config user.name`), and sets `next`.
-If the signer is not the build's `owner:` it says so: ask whether the owner should be signing
-instead. Entering the next phase is a separate, deliberate step.
+It signs off the phase in progress at whichever level, refuses on any `check` failure, records
+who signed (`signed_off_by`, from `git config user.name`) and sets `next`. If the signer is not
+the build's `owner:` it says so: ask whether the owner should sign instead. Signing off `3-code`
+records `HEAD` as `accepted:`, the exact code the developer accepted. In a lite build it lists
+the risks accepted.
 
-What follows each sign-off:
+**7. End the session.** Run `europa suggest` for the state files and index the sign-off
+rewrote, make sure `next` says exactly where to start, and tell the developer the model command
+`signoff` printed for the next phase. Entering the next phase is a separate, deliberate step:
 
-- **`1-scope`** — the build starts iterating: `europa iteration new <slug>`. A lite build goes
-  to `europa phase 2-design`.
-- **`2-design`, `3-code`** — the next phase of the same iteration: `europa phase 3-code`,
-  `europa phase 4-review`.
-- **`4-review`** — the iteration is done and the build is free: the next iteration, or
-  `europa phase 5-publish` once every requirement is met. A lite build goes to publish.
-- **`5-publish`** — the build is complete.
-
-**Then end the session.** Each phase runs in its own session on its own model. Run
-`europa suggest`, give the developer the commit for the state files and index the sign-off
-rewrote, make sure `next` says exactly where to start, and tell the developer the command
-`europa signoff` printed — `claude --model sonnet` or `claude --model opus` — to open the next
-phase fresh.
+| Signed off | Next |
+|---|---|
+| `1-scope` | `europa iteration new <slug>`; a lite build, `europa phase 2-design` |
+| `2-design`, `3-code` | `europa phase 3-code`, `europa phase 4-review` |
+| `4-review` | The next iteration, or `europa phase 5-publish` once every requirement is met; a lite build, publish |
+| `5-publish` | The build is complete |
 
 ## What counts as sign-off
 
-An explicit approval of *this* phase from the developer. Any of these counts:
-
-- They say so — "signed off", "approved", "yes, sign it off".
-- **They invoke `/europa signoff` themselves.** Running the command is the act. Confirm the
-  phase in one line ("Signing off 3-code in 01-first: accepting `c8e1556`") and record it.
-
-These do not count: "looks good" about one detail, approval of an earlier phase or another
-iteration, or you deciding the work is finished. If you are unsure, ask plainly: "is that the
-design signed off, or just that part?" Approval never carries forward from one phase to the next.
-
-## The accepted commit
-
-Signing off `3-code` records the commit at `HEAD` as `accepted:` in the iteration's state file —
-the exact code the developer accepted. It refuses on a dirty working tree, because code nobody
-can check out again was not really accepted. The developer commits.
-
-The state file itself changes when the sign-off is recorded. The developer commits that change
-afterwards; `accepted:` still names the accepted code.
+An explicit approval of *this* phase: "signed off", "approved", "yes, sign it off", or the
+developer running `/europa signoff` themselves (confirm the phase in one line, e.g. "Signing off
+3-code in 01-first: accepting `c8e1556`", and record it). Not "looks good" about one detail, not
+approval of another phase or iteration, and never your own judgement that the work is done. If
+unsure, ask: "is that the design signed off, or just that part?" Approval never carries forward.
 
 ## When they do not approve
 
-Fold their changes in and ask again. If a change moves scope, it is a requirement change: amend
-the row in `1-scope.md` (`1-requirements.md` in an old build) with the date and the reason, set
-it back to `proposed`, and have the developer re-agree it. In a lite build, rewrite the row and
-add a dated edit-log line naming the change and the developer's yes. A scope change that enters
-through feedback is still a scope change.
+Fold their changes in and ask again. A change that moves scope is an amendment to the row in
+`1-scope.md` (`1-requirements.md` in an old build), as [the scope phase](../phases/scope.md)
+describes, however it arrived.
 
-If they are blocked on a question, record it as `O<n>` in the state file's open questions, put its
-id in `blocked_on`, set `status: blocked`, and make `next` name the question. `europa phase`
-refuses to advance a blocked build, which is the point.
-
-## Commits and the clean tree
-
-Code, review and publish are signed off against a commit, so their sign-offs refuse a dirty
-tree and record nothing. Ask the developer to commit, then run it again. The agent does not
-commit. After every sign-off, ask the developer to commit the state files and index it rewrote.
+If they are blocked on a question, record it as `O<n>` in the state file's open questions, name
+it in `blocked_on`, set `status: blocked`, and make `next` name the question. `europa phase`
+refuses to advance a blocked build.
 
 ## Completing a build
 
-The sign-off of `5-publish` completes the build and creates the tag `build/<name>` — and, for each
-adopted build, signs off its publish, records `published_by:` and tags it too. There are no
-version tags. When the brief records a `main` branch and this is not it, it says so; tags belong
-on the commit that went live, so ask before going on. Tell the developer the tags and the push
-command `signoff` printed: `git push` alone sends no tags. Pushing them, and making a GitHub
-Release from one, are the developer's acts; a tag is not a Release.
+The `5-publish` sign-off completes the build and tags it `build/<name>`, and each adopted build
+too (signing off its publish and recording `published_by:`). When the brief records a `main`
+branch and this is not it, it says so: tags belong on the commit that went live, so ask before
+going on. Tell the developer the tags and the push command it printed: `git push` alone sends no
+tags. Pushing, and making a GitHub Release from a tag, are the developer's acts.

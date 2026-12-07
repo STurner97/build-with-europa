@@ -9,11 +9,10 @@ passed review, its folder stays where it is, and it goes live with the build tha
 """
 
 import os
-import re
 
-from . import cmd_check, cmd_index, cmd_new, layout, model, nested, state
+from . import (argv, build_id, cmd_check, cmd_index, cmd_new, docs, layout, model, nested,
+               state)
 
-SLUG_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 
 
 USAGE = ('iteration new <slug> [build] [--title "Human title"] | '
@@ -26,14 +25,14 @@ def run(args, out):
     if not args or args[0] != "new":
         out.usage(USAGE)
         return 2
-    rest = _without_flag(args[1:], "--title")
+    rest = argv.without(args[1:], "--title")
     wanted = [a for a in rest if not a.startswith("-")]
     if not wanted:
         out.usage('iteration new <slug> [build] [--title "Human title"]')
         return 2
     slug = wanted[0]
-    title = _flag(args, "--title") or slug.replace("-", " ").capitalize()
-    if not SLUG_RE.match(slug):
+    title = argv.value(args, "--title") or slug.replace("-", " ").capitalize()
+    if not build_id.SLUG_RE.match(slug):
         out.fail("slug must be lowercase words joined by hyphens: %r" % slug)
         return 1
 
@@ -64,7 +63,6 @@ def run(args, out):
 
     name = "%s-%s" % (nested.next_number(root, build), slug)
     os.makedirs(layout.iteration_dir(root, build, name))
-    from . import docs
     text = docs.template("iteration/0-iteration.md", {
         "ITERATION": name,
         "BUILD": build,
@@ -170,22 +168,6 @@ def _find(root, given):
     builds = layout.builds(root)
     if given in builds:
         return given
-    from . import build_id
     matches = [b for b in builds if (build_id.parse(b) or (None,))[0] == given]
     return matches[0] if len(matches) == 1 else None
 
-
-def _flag(args, name):
-    if name in args:
-        i = args.index(name)
-        if i + 1 < len(args):
-            return args[i + 1]
-    return None
-
-
-def _without_flag(args, name):
-    """args with a valued flag and its value taken out, so the value is not read as a name."""
-    if name in args:
-        i = args.index(name)
-        return args[:i] + args[i + 2:]
-    return args

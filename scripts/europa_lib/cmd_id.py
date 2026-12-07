@@ -5,17 +5,17 @@ Names are generated, never composed by hand: `europa new` makes one, and this pr
 
 import datetime
 
-from . import build_id, layout
+from . import argv, build_id, layout
 
 
 def run(args, out):
     root = layout.repo_root()
     if "--parse" in args:
-        i = args.index("--parse")
-        if i + 1 >= len(args):
+        given = argv.value(args, "--parse")
+        if given is None:
             out.usage("id [--parse <build>]")
             return 2
-        name = args[i + 1].rstrip("/").split("/")[-1]
+        name = given.rstrip("/").split("/")[-1]
         found = build_id.parts(name)
         if found is None:
             out.fail("%r is not a build name" % name)

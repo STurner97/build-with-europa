@@ -13,22 +13,19 @@ import os
 import re
 import textwrap
 
-from . import cmd_index, cmd_new, docs, layout, model, nested, state
+from . import argv, build_id, cmd_check, cmd_index, cmd_new, docs, layout, model, nested, state
 
-SLUG_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 LITE_HEADER = re.compile(r"^\|\s*#\s*\|\s*Requirement\s*\|\s*Accepted by\s*\|\s*$")
 ROW = re.compile(r"^\|\s*[MSC]\d+\s*\|")
 # The value a requirement row's new Agreed cell takes when the lite scope was signed off: the
 # developer agreed every row, as a whole, at that sign-off. No date was recorded per row.
 AGREED_AS_A_WHOLE = "with the scope"
-USAGE = "promote [build] [--slug <slug>]"
-DATED_ENTRY = re.compile(r"^\s*[-*]\s+[*_]*\d{4}-\d{2}-\d{2}")
 COMMENT = re.compile(r"<!--.*?-->", re.S)
 
 
 def run(args, out):
-    slug = _flag(args, "--slug")
-    rest = _without_flag(args, "--slug")
+    slug = argv.value(args, "--slug")
+    rest = argv.without(args, "--slug")
     wanted = [a for a in rest if not a.startswith("-")]
     root = layout.repo_root()
     build = wanted[0] if wanted else layout.current_build(root)
@@ -40,7 +37,7 @@ def run(args, out):
         out.fail(problem)
         return 1
     slug = slug or build.rsplit(".", 1)[-1]
-    if not SLUG_RE.match(slug):
+    if not build_id.SLUG_RE.match(slug):
         out.fail("the iteration's slug must be lowercase words joined by hyphens: %r "
                  "(give one with --slug)" % slug)
         return 1
@@ -227,7 +224,7 @@ def _log(path, line):
                    len(lines))
         at = heading + 1
         for i in range(heading + 1, end):
-            if DATED_ENTRY.match(lines[i]):
+            if cmd_check.DATED_ENTRY.match(lines[i]):
                 at = i + 1
                 while at < end and lines[at].startswith("  ") and lines[at].strip():
                     at += 1  # a wrapped entry's continuation lines
@@ -269,16 +266,3 @@ def _read(path):
     with open(path, encoding="utf-8") as fh:
         return fh.read()
 
-
-def _flag(args, name):
-    if name in args:
-        at = args.index(name)
-        return args[at + 1] if at + 1 < len(args) else ""
-    return None
-
-
-def _without_flag(args, name):
-    if name not in args:
-        return args
-    at = args.index(name)
-    return args[:at] + args[at + 2:]

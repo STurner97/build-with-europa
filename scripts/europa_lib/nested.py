@@ -49,17 +49,19 @@ def done(ifm):
     return "4-review" in ifm.get("signed_off", []) or ifm.get("status") == "abandoned"
 
 
-def unfinished(root, build):
-    """Iterations not yet done, in number order. Normally none, or the one in progress."""
-    found = []
+def each_iteration(root, build):
+    """(name, front matter, body) for each iteration whose state file reads, in number order."""
     for name in layout.iterations(root, build):
         try:
-            ifm, _ = read_iteration(root, build, name)
+            ifm, ibody = read_iteration(root, build, name)
         except (OSError, state.StateError):
             continue
-        if not done(ifm):
-            found.append(name)
-    return found
+        yield name, ifm, ibody
+
+
+def unfinished(root, build):
+    """Iterations not yet done, in number order. Normally none, or the one in progress."""
+    return [name for name, ifm, _ in each_iteration(root, build) if not done(ifm)]
 
 
 def next_number(root, build):

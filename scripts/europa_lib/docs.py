@@ -26,13 +26,6 @@ _KEPT_RE = re.compile(r"<!-- (/?)%s(\w+) -->" % re.escape(KEPT_PREFIX))
 _OWN_RE = re.compile(r"<!-- (/?)europa:(\w+) -->")
 
 TEMPLATES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "..", "templates")
-REFERENCE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "..", "reference")
-
-
-def reference(name):
-    """A reference document's text, as a starting point a project copies and then owns."""
-    with open(os.path.normpath(os.path.join(REFERENCE, name)), encoding="utf-8") as fh:
-        return fh.read()
 
 
 STATUS_WORDS = {

@@ -17,8 +17,7 @@ def run(args, out):
                 "documentation and links to it rather than duplicating it")
         return 1
 
-    with open(path, encoding="utf-8") as fh:
-        facts = cmd_check._facts(fh.read())
+    facts = cmd_check.brief_facts(root)
 
     wanted = [a for a in args if not a.startswith("-")]
     if not wanted:

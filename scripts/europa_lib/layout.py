@@ -65,25 +65,25 @@ def state_path(root, build):
     return os.path.join(build_dir(root, build), "0-build.md")
 
 
-def is_nested(root, build):
-    """A build made of iterations, as opposed to an old flat build, by its state file's format.
-    A build whose state file cannot be read is treated as flat; check reports the file (C1)."""
-    from . import model, state
+def _state(root, build):
+    """A build's front matter, or {} when its state file cannot be read: check reports it (C1)."""
+    from . import state
     try:
-        fm, _ = state.read(state_path(root, build))
+        return state.read(state_path(root, build))[0]
     except (OSError, state.StateError):
-        return False
-    return model.has_iterations(fm)
+        return {}
+
+
+def is_nested(root, build):
+    """A build made of iterations, as opposed to an old flat build, by its state file's format."""
+    from . import model
+    return model.has_iterations(_state(root, build))
 
 
 def is_lite(root, build):
     """A lite build: one piece of work, every phase in one folder."""
-    from . import model, state
-    try:
-        fm, _ = state.read(state_path(root, build))
-    except (OSError, state.StateError):
-        return False
-    return model.is_lite(fm)
+    from . import model
+    return model.is_lite(_state(root, build))
 
 
 def iteration_dir(root, build, iteration):
@@ -106,19 +106,11 @@ def iterations(root, build):
     return sorted(found, key=lambda n: (build_id.iteration_number(n), n))
 
 
-def current_iteration(root, build):
-    """The iteration in progress, as the build's state file names it, or None."""
-    from . import state
-    fm, _ = state.read(state_path(root, build))
-    name = (fm.get("iteration") or "").strip()
-    return name or None
-
-
 def flat_only(root, build, command):
-    """Refuse a command that does not handle builds made of iterations yet."""
+    """Refuse a command that is for old flat builds only."""
     if is_nested(root, build):
-        raise LayoutError("%s does not handle builds made of iterations yet (%s); this part of "
-                          "europa is still being built" % (command, build))
+        raise LayoutError("%s is for old flat builds only; %s is made of iterations"
+                          % (command, build))
 
 
 def phase_path(root, build, phase):

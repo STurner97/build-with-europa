@@ -6,7 +6,7 @@ Only fenced generated regions are rewritten, so nothing anyone wrote is touched.
 
 import os
 
-from . import build_id, cmd_check, docs, layout, model, nested, state
+from . import build_id, docs, layout, model, nested, state
 
 SKELETON = """# Development
 
@@ -102,11 +102,7 @@ def _by_build(root, builds, states):
         row("[%s](%s/0-build.md)" % (title, build), fm)
         if not model.has_iterations(fm):
             continue
-        for name in layout.iterations(root, build):
-            try:
-                ifm, ibody = state.read(layout.iteration_state_path(root, build, name))
-            except (OSError, state.StateError):
-                continue
+        for name, ifm, ibody in nested.each_iteration(root, build):
             row("↳ [%s](%s/%s/0-iteration.md)" % (state.title_of(ibody) or name, build, name), ifm)
     return rows
 
@@ -195,17 +191,14 @@ def refresh_nested(root, build, fm, body, closing=()):
         if os.path.exists(path) and _refresh_nav(root, build, phase, fm, body, path,
                                                  docs.nested_nav(root, build, phase, fm, body)):
             changed.append(os.path.relpath(path, root))
-    for name in layout.iterations(root, build):
-        try:
-            ifm, ibody = state.read(layout.iteration_state_path(root, build, name))
-        except (OSError, state.StateError):
-            continue
+    for name, ifm, ibody in nested.each_iteration(root, build):
         if ifm.get("status") == "abandoned" and name not in closing:
             continue
         for phase in model.ITERATION_PHASES:
             path = os.path.join(folder, name, "%s.md" % phase)
-            nav = docs.nested_nav(root, build, phase, fm, body, name, ifm, ibody)
-            if os.path.exists(path) and _refresh_nav(root, build, phase, fm, body, path, nav):
+            if os.path.exists(path) and _refresh_nav(
+                    root, build, phase, fm, body, path,
+                    docs.nested_nav(root, build, phase, fm, body, name, ifm, ibody)):
                 changed.append(os.path.relpath(path, root))
     return changed
 

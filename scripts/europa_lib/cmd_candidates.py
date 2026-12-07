@@ -82,8 +82,7 @@ def _wont_haves(root, build, number, out):
 def _outside_issues(root, build, number, out):
     rows = []
     for path in _reviews(root, build):
-        lines = cmd_check._section(cmd_check._read(path),
-                                   re.compile(r"^#{2,4}\s+Issues found", re.I))
+        lines = cmd_check._section(cmd_check._read(path), cmd_check.ISSUES_HEADING)
         for row in cmd_check._rows(lines or []):
             cells = cmd_check._cells(row)
             if len(cells) > 2 and OUTSIDE.search(cells[2]):

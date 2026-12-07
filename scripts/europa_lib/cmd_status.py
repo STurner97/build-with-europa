@@ -44,9 +44,8 @@ def run(args, out):
             status, nxt = "adopted", "goes live with %s" % adopters[build]
         rows.append((build, where, status, ", ".join(blocked) or "-", nxt))
 
-    widths = [max(len(r[i]) for r in rows + [("BUILD", "PHASE", "STATUS", "BLOCKED", "NEXT")])
-              for i in range(5)]
     header = ("BUILD", "PHASE", "STATUS", "BLOCKED", "NEXT")
+    widths = [max(len(r[i]) for r in rows + [header]) for i in range(5)]
     out.say("  ".join(h.ljust(widths[i]) for i, h in enumerate(header)).rstrip())
     for row in rows:
         out.say("  ".join(c.ljust(widths[i]) for i, c in enumerate(row)).rstrip())
@@ -65,7 +64,7 @@ def _phase(fm):
 
 def _iteration(root, build, fm):
     """(name, front matter) of the iteration the build names as in progress, or None."""
-    name = (fm.get("iteration") or "").strip()
+    name = nested.current(fm)
     if not name:
         return None
     try:

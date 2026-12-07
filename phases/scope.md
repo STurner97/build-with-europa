@@ -1,42 +1,19 @@
-# Phase 1 — Scope
+# Phase 1: Scope
 
 Turn an idea into an agreed, bounded scope: the problems the build solves, the outcomes it must
-reach, the MoSCoW requirements that deliver them, and an explicit Won't-have list. Everything the
-build delivers is decided here, and the developer signs it off. Model: **opus**.
+reach, the MoSCoW requirements that deliver them, and an explicit Won't-have list. Model: **opus**.
 
-```
-~/.claude/skills/europa/scripts/europa status
-```
-
-If no build exists for this idea, start one, then enter the phase. First recommend which kind,
-with the reason, and let the developer choose: **lite** (`--lite`) when the work is one feature
-path in one area, a build made of iterations when it has parts they would want to run and judge
-separately ([../reference/lite.md](../reference/lite.md#choosing-it)).
+If no build exists for this idea, recommend lite or iterations with the reason
+([../reference/lite.md](../reference/lite.md#choosing-it)), let the developer choose, then:
 
 ```
 ~/.claude/skills/europa/scripts/europa new <slug> [--lite] --title "…"
 ~/.claude/skills/europa/scripts/europa phase 1-scope
 ```
 
-A fresh session reads the build's state file, then `docs/project.md`, then whatever the
-candidates below point at. Nothing else from earlier builds unless a candidate needs it.
-
-In an **old flat build** this phase is `1-requirements` and its document `1-requirements.md`: the
-same conversation, without the outcomes table or the iteration plan.
-
-In a **lite build** the conversation is the same; the document is shorter, and agreement differs:
-
-- **No Outcomes and no Iteration plan.** For one piece of work the problem and the requirements
-  say it. The Problem section carries why now.
-- **Requirement rows have three cells** — id, requirement, accepted by — and no *Agreed*. The
-  developer agrees the requirements **as a whole** when they sign the scope off; `check` does not
-  ask row by row (no C22). Put every row to them all the same, and read the Won't-have list aloud.
-- **A changed requirement** after sign-off: rewrite the row, and add a dated edit-log line naming
-  the change and the developer's yes. No row goes back to `proposed`.
-- **Won't-have goes to someone else's system, or Dropped.** A lite build has no later iteration;
-  `check` refuses one (C8). If the work needs one, recommend promoting the build to one made of
-  iterations (`europa promote`), now or in design: once code starts, it stays lite.
-- Aim for under 150 lines ([../reference/lite.md](../reference/lite.md#length)).
+A fresh session reads the build's state file, `docs/project.md`, and whatever the candidates
+point at; nothing else from earlier builds unless a candidate needs it. In an **old flat build**
+this phase is `1-requirements`, with no outcomes or iteration plan.
 
 ## Start from the candidates
 
@@ -44,134 +21,78 @@ In a **lite build** the conversation is the same; the document is shorter, and a
 ~/.claude/skills/europa/scripts/europa candidates
 ```
 
-This quotes what the last finished build left behind: Won't-have rows still waiting, review
-issues it did not take on, and its review's next steps. Together with the developer's own ideas,
-these are the **candidates**. They are only candidates: no earlier build decides this one's scope.
-Put them to the developer as a list, each with a suggested priority (Must, Should, Could, or
-Won't with a destination) and the reason.
+It quotes what the last finished build left: open Won't-haves, review issues it did not take
+on, and its next steps. With the developer's own ideas, these are **candidates**, not scope. Put
+them as a list, each with a suggested priority (Must, Should, Could, or Won't with a
+destination) and the reason. **Each needs the developer's explicit yes** before it becomes a
+requirement. One they turn down goes into Won't-have as Dropped, so it is not offered again. The
+exception is a **fix**, a defect against behaviour an earlier build agreed: it goes in marked
+`fix` in the Agreed column, still shown to the developer.
 
-**Every candidate needs the developer's explicit yes before it becomes a requirement.** Suggest;
-never assume. Where a candidate can be read two ways, write both readings out and ask which is
-meant, because an agent's reading built and tested is how real data gets lost. A candidate the
-developer turns down goes into the Won't-have list as Dropped, so `candidates` does not offer it
-again.
+## A conversation, not a form
 
-The one exception is a **fix**: a defect against behaviour already agreed in an earlier build.
-It may go in without a vote, marked `fix` in the Agreed column, and the developer still sees it
-in the list.
+Help the developer discover what they actually want. Ask who hurts today and how, what they have
+tried or rejected, what "done" looks like from outside the code, and what they would live
+without to get the rest sooner. Where a requirement reads two ways, say so and let them choose.
+A scope that contradicts a recorded decision says so openly.
 
-## This is a conversation, not a form
+## What `1-scope.md` contains
 
-Take the developer's initial idea and build on it. You are not transcribing a request; you are
-helping them discover what they actually want. Ask about:
+Fill in the template; keep its structure, because `check` reads it.
 
-- Who hurts today, how, and what they cannot do at all right now
-- What they have already tried or rejected, and why
-- What "done" looks like from outside the code
-- What they would happily live without if it bought them the rest sooner
+1. **Problems.** What is wrong now, for whom, and the evidence. State it strongly enough for a
+   design to argue against. Then why this build, and why now.
+2. **Outcomes.** What is true for people once it is live, each tied to the requirements that
+   deliver it. An outcome with no requirement is a missing requirement; a requirement with no
+   outcome is a question to ask.
+3. **Requirements**, as rows under MoSCoW headings: `M1…` Must, `S1…` Should, `C1…` Could,
+   `W1…` Won't. Ids are stable for the whole build; never renumber. Each row: the id, the
+   requirement, how the developer **accepts** it, and when it was **agreed** (`proposed` until
+   their yes, then the date; `fix` for a fix). One testable requirement per row: if you cannot
+   say how it is accepted, it is not a requirement yet. `check` refuses sign-off while a row is
+   `proposed` (C22).
+4. **Won't-have, populated** (C8 fails while it is empty): what this build is not doing and
+   where it goes instead: **a later iteration of this build** (back in only by amendment),
+   **someone else's system**, or **Dropped**. Never "a later build": `check` refuses a
+   destination naming a build. Read this list aloud at the gate; it is the part people skip.
+5. **Iteration plan.** Which requirements each planned iteration takes, ordered so each leaves
+   the developer something to run and judge, riskiest unknown first. It is not signed off and
+   changes freely; each iteration's `takes:` is the record. If the whole scope fits one
+   iteration, carry on with one (a build is never demoted) and recommend lite next time.
+6. **Decisions taken in this phase**, so design does not reopen them.
+7. **Research for the first design**: what to investigate and what each would settle. "Whether
+   the payment provider can refund part of an order", not "refunds".
 
-**Teach, don't just deliver.** Ask open-ended questions about the choices being made. Where you
-see two readings of a requirement, say so and let them choose rather than picking quietly.
+**Adopted builds.** When old flat builds will be adopted ([publish.md](publish.md#adopted-builds)),
+each requirement one already met cites it as `<id>/<requirement>`
+(`ST261021.teacher-dashboard.01/M3`); coverage counts that build's review.
 
-In an existing codebase, **read its documentation and recorded decisions first** — `docs/`,
-README, and `docs/project.md`. A decision already recorded is binding until the developer changes
-it. A scope that contradicts a recorded decision must say so openly.
+If everything is a Must, the scope has not been prioritised: say what that does to the build and
+offer to move some to a later iteration or Won't-have.
 
-## What `1-scope.md` must contain
+## Amendments
 
-Fill in the template. Keep its structure; `check` reads it.
+After the sign-off a requirement is added or changed by **amendment**, never by reopening the
+scope: rewrite the row in place with "(amended YYYY-MM-DD)", set Agreed back to `proposed`, put
+the old wording and the reason in the edit log, and ask the developer to re-agree it; the next
+sign-off waits until they do. `europa phase 1-scope --reopen` is only for changing the framing,
+its problems and outcomes, and pauses the iteration in progress.
 
-**1. Problems.** What is wrong now, for whom, and the evidence for it. More context is better: a
-design can only push back coherently if the problem is stated strongly enough to argue against.
-Then **why this build, and why now** — what it unblocks.
+## Lite builds
 
-**2. Outcomes.** What is true for people when the build is live, one row each, tied to the
-requirements that deliver it. An outcome no requirement delivers is a missing requirement; a
-requirement that serves no outcome is a question to ask.
+The same conversation, a shorter document:
 
-**3. Requirements, as numbered rows under MoSCoW headings.** Ids are stable for the whole build
-and are referenced by every iteration, so never renumber:
-
-- `M1`, `M2`, … under **Must have**
-- `S1`, `S2`, … under **Should have**
-- `C1`, `C2`, … under **Could have**
-- `W1`, `W2`, … under **Won't have — in this build**
-
-Each row has four cells: the id, the **requirement**, how it is **accepted by** the developer,
-and when it was **agreed**. One requirement per row, each one testable — if you cannot fill in
-*Accepted by*, it is not a requirement yet. *Agreed* is `proposed` until the developer says yes,
-then the date; `fix` for a defect fix. `check` refuses the sign-off while any row is proposed.
-
-The requirement cell holds the current text only. When a requirement is amended, rewrite it,
-add "(amended YYYY-MM-DD)", and put the old wording and the reason in the edit log.
-
-When old builds are to be **adopted** into this one (see
-[publish.md](publish.md#adopted-builds)), each requirement they already met names the build and
-requirement that met it, as `<id>/<requirement>`: `ST261021.teacher-dashboard.01/M3`. That
-citation is how coverage counts the adopted build's review.
-
-**4. The Won't-have list, populated.** Not optional: `check` fails while it is empty. Name what
-this build is **not** doing **and where it goes instead**:
-
-- **a later iteration of this build** — it comes back in only by amending the scope, agreed
-  again;
-- **someone else's system** — another team, another tool;
-- **Dropped**.
-
-**Never "a later build".** Each build stands alone, and no build decides the scope of another;
-`check` refuses a destination that names a build. What this build will not do is simply not in
-it. If it matters later, it becomes a candidate when that build is scoped.
-
-The Won't-have list is the only mechanism in this workflow that resists scope creep. Read it
-aloud at the gate.
-
-**5. Iteration plan.** Suggest how to split the work: which requirements each planned iteration
-takes, in an order where each one leaves the developer something to run and judge. Put the
-riskiest unknown in the first. The plan is **not part of the sign-off** and changes freely as
-the work goes on; each iteration's own `takes:` is the record. Every M, S and C must end up met
-by some iteration before publish.
-
-If the whole scope fits one iteration, say so. A build is never demoted, so it carries on with
-one iteration; recommend lite for work like it next time.
-
-**6. Decisions taken in this phase.** Questions the developer answered, so design does not
-reopen them.
-
-**7. Research for the first design.** What should be investigated, and what each investigation
-would settle. Be specific: "whether the payment provider can refund part of an order" beats
-"refunds". This list is the input to the first iteration's design.
-
-## Resisting scope creep here
-
-Every idea that arrives mid-conversation goes somewhere explicit: into the MoSCoW list with a
-priority, or into Won't-have with a destination. Nothing goes into a mental note.
-
-The same holds after this phase. A requirement added or changed during an iteration is an
-**amendment**: it goes into `1-scope.md` as `proposed`, the edit log says why, and the
-iteration's next sign-off waits until the developer agrees it. An iteration cannot take a
-requirement that is not in the scope (C29), so scope never grows through one quietly.
-
-If the developer keeps adding Musts, say plainly what that does to the build and offer to move
-some into a later iteration's plan, or to Won't-have. A scope where everything is a Must has not
-been prioritised.
-
-## Reopening the scope
-
-`europa phase 1-scope --reopen` is for changing the scope's framing — its problems and outcomes.
-It pauses the iteration in progress. A changed requirement does not need it: amend the row.
+- **No Outcomes and no Iteration plan.** The Problem section carries why now.
+- **Rows have three cells**: id, requirement, accepted by. No *Agreed*: the developer agrees the
+  requirements **as a whole** at sign-off (no C22). Put every row to them all the same.
+- **A changed requirement** after sign-off is rewritten, with a dated edit-log line naming the
+  change and the developer's yes.
+- **Won't-have goes to someone else's system, or Dropped** (C8 refuses a later iteration). If
+  the work needs one, recommend `europa promote`, now or in design.
+- Aim for under 150 lines ([../reference/lite.md](../reference/lite.md#length)).
 
 ## The gate
 
-```
-~/.claude/skills/europa/scripts/europa check
-```
-
-Fix what it reports, run `europa suggest` and give the developer the commit for the documents
-(with `<what changed>` filled in), then set `status: awaiting-signoff` in the build's state file.
-Put the scope in front of the developer — problems, outcomes, the MoSCoW rows, **and the
-Won't-have list, read aloud, because that is the part people skip** — with the suggested
-iteration plan, and ask them to agree it. Then follow [../actions/signoff.md](../actions/signoff.md).
-
-**Do not begin design until they have.** After the sign-off, the first iteration starts with
-`europa iteration new <slug>`, in a fresh session on opus. In a lite build, design starts with
-`europa phase 2-design`, on opus.
+Put the scope to the developer: problems, outcomes, every MoSCoW row, **the Won't-have list
+read aloud**, and the suggested iteration plan; then [sign-off](../actions/signoff.md). In a
+lite build they agree the requirements as a whole. Do not begin design until they have.

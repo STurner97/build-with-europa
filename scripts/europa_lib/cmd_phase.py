@@ -2,12 +2,12 @@
 
 import os
 
-from . import build_id, cmd_index, cmd_new, docs, layout, model, nested, state
+from . import argv, build_id, cmd_index, cmd_new, docs, layout, model, nested, state
 
 
 def run(args, out):
-    named_iteration = _flag(args, "--iteration")
-    positional = _without_flag(args, "--iteration")
+    named_iteration = argv.value(args, "--iteration")
+    positional = argv.without(args, "--iteration")
     wanted = [a for a in positional if not a.startswith("-")]
     force = "--force" in args
     reopen = "--reopen" in args
@@ -44,13 +44,9 @@ def run(args, out):
         out.fail("unknown phase %r. Phases are: %s" % (target, ", ".join(order)))
         return 1
 
-    if fm.get("status") == "abandoned":
-        out.fail("%s is abandoned and its code rolled back; start a new build instead "
-                 "(europa new <slug>)" % build)
-        return 1
-    if fm.get("status") == "blocked" and not force:
-        out.fail("build is blocked on %s. Resolve it, or pass --force"
-                 % (", ".join(fm.get("blocked_on", [])) or "an unrecorded question"))
+    refused = _refusal(build, fm, force)
+    if refused:
+        out.fail(refused)
         return 1
 
     # Going back is a deliberate act: a defect found in review that is too big to fix there
@@ -127,13 +123,18 @@ def run(args, out):
     state.write(path, fm, body)
 
     cmd_index.run([], cmd_new._quiet(out))
+    return _report(out, changed, target, fm["gate"])
 
-    for line in changed or ["already at %s" % target]:
-        out.say(line)
-    out.say("gate: %s" % fm["gate"])
-    out.say("model: %s -- switch the session with /model %s if it is not already"
-            % (model.PHASE_MODELS[target], model.PHASE_MODELS[target]))
-    return 0
+
+def _refusal(build, fm, force):
+    """Why the build cannot change phase at all, or None."""
+    if fm.get("status") == "abandoned":
+        return ("%s is abandoned and its code rolled back; start a new build instead "
+                "(europa new <slug>)" % build)
+    if fm.get("status") == "blocked" and not force:
+        return ("build is blocked on %s. Resolve it, or pass --force"
+                % (", ".join(fm.get("blocked_on", [])) or "an unrecorded question"))
+    return None
 
 
 def _run_nested(root, build, target, force, reopen, named_iteration, out):
@@ -150,13 +151,9 @@ def _run_nested(root, build, target, force, reopen, named_iteration, out):
 
     path = layout.state_path(root, build)
     fm, body = state.read(path)
-    if fm.get("status") == "abandoned":
-        out.fail("%s is abandoned and its code rolled back; start a new build instead "
-                 "(europa new <slug>)" % build)
-        return 1
-    if fm.get("status") == "blocked" and not force:
-        out.fail("build is blocked on %s. Resolve it, or pass --force"
-                 % (", ".join(fm.get("blocked_on", [])) or "an unrecorded question"))
+    refused = _refusal(build, fm, force)
+    if refused:
+        out.fail(refused)
         return 1
 
     if nested.level(target) == "build":
@@ -356,18 +353,3 @@ def _report(out, changed, target, gate):
 def _add(values, item):
     return values + [item] if item not in values else values
 
-
-def _flag(args, name):
-    if name in args:
-        i = args.index(name)
-        if i + 1 < len(args):
-            return args[i + 1]
-    return None
-
-
-def _without_flag(args, name):
-    """args with a valued flag and its value taken out, so the value is not read as a name."""
-    if name in args:
-        i = args.index(name)
-        return args[:i] + args[i + 2:]
-    return args

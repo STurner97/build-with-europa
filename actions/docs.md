@@ -1,50 +1,23 @@
-# Docs — `/europa docs <target>`
+# Docs: `/europa docs <target>`
 
-Maintain the project's documentation for europa: the project brief that europa reads its facts
-from, a build's or an iteration's state file, binding decisions, and the generated development
-index. The project's documentation is where europa learns the project's facts, so keeping it true
-is not housekeeping — it is what makes the next build cheaper than this one.
+The project's documentation is where europa learns the project's facts, so keeping it true is
+what makes the next build cheaper.
 
-| Target | Use it when |
+| Target | When |
 |---|---|
-| `project` | Starting in a new repository, or a command, how a change reaches users, or a team convention changed |
-| `build` | A state file — the build's or an iteration's — has drifted from what is actually true |
+| `project` | A new repository, or a command, delivery route or team convention changed |
+| `build` | A state file has drifted from what is true |
 | `decision` | Something was decided that must bind future work |
 | `index` | The development index or navigation looks stale |
 
 ## `/europa docs project`
 
-Creates or refreshes `docs/project.md` — the brief. This is the seam between a workflow that knows
-no projects and a project that knows no workflow.
+Creates or refreshes `docs/project.md`, the brief. Read what exists first (README, `docs/`,
+CONTRIBUTING, Makefile, `package.json` scripts) and propose the brief from it, then **confirm
+each fact with the developer**: an inferred command recorded as fact is a guess. Link to
+documentation that exists; never copy it.
 
-**Read before you write.** Go through whatever documentation already exists — `README`, `docs/`,
-`CONTRIBUTING`, `Makefile`, `package.json` scripts — and propose the brief from what you found.
-Then confirm **each fact with the developer**; do not record an inferred command as though it were
-established. Inference is guesswork in exactly the projects that are unusual.
-
-**Link, do not duplicate.** A project with good documentation gets a thin brief that points at it.
-A project with none gets its first document. Never copy a paragraph that already exists somewhere
-the developer maintains.
-
-The fact table is read by `europa project <fact>`, so keep its row names and shape. Two
-projects, to show the range — a command-line tool people install, and a web application a team
-deploys by hand:
-
-```markdown
-| Fact | Value |
-|---|---|
-| stack | Python 3 CLI, SQLite |
-| test | make test |
-| build | make build |
-| lint | make lint |
-| delivery | distribute |
-| deploy | — |
-| publish | make dist |
-| main | — |
-| merge | — |
-| commits | — |
-| docs | [docs/](./) — read decisions-and-next-steps first |
-```
+`europa project <fact>` reads the fact table, so keep its row names and shape:
 
 ```markdown
 | Fact | Value |
@@ -64,62 +37,36 @@ deploys by hand:
 
 | Fact | Records |
 |---|---|
-| `delivery` | How a change reaches users: `distribute` (a package people install), `deploy` (a service someone puts live), or `none` yet |
+| `delivery` | `distribute` (a package people install), `deploy` (a service someone puts live), or `none` |
 | `deploy` | How work reaches a test or staging environment, for review |
 | `publish` | How a build is packaged, or put live |
-| `main` | The branch that goes live, so the agent never commits to it directly |
-| `merge` | `merge`, `squash` or `rebase` — how a build's branch reaches `main` |
-| `commits` | The team's commit convention, replacing caveman |
+| `main` | The branch that goes live |
+| `merge` | `merge`, `squash` or `rebase`: how a branch reaches `main` |
+| `commits` | The team's commit convention |
 
-A dash means the project genuinely has none. A step only a person can do is written
-`manual: <who does what>`: the agent prepares it and verifies it, and `check` does not look for
-it on the machine. `check` verifies that every other recorded command still resolves, so **a
-stale brief fails the build** — which is deliberate, because a stale brief is worse than no
-brief. Ask who does each step, not just what it is: on a team, the answer to "can the agent
-deploy this?" is often no.
-
-Everything around the table is prose for people: what the project is and what it is meant to
-become, its ground rules, what must not be touched.
+A dash means the project has none. A step only a person can do is `manual: <who does what>`.
+`check` verifies every other recorded command resolves, so a stale brief fails the build, on
+purpose. Ask **who** does each step, not just what it is: on a team, the agent often cannot
+deploy. Around the table, prose for people: what the project is and is meant to become, its
+ground rules, what must not be touched.
 
 ## `/europa docs build`
 
-Bring a state file back in line with reality: the build's `0-build.md`, or an iteration's
-`0-iteration.md`. Read the documents and the code, then correct the front matter — `phase`,
-`status`, `signed_off`, `blocked_on`; for a build, `iteration:` (the one in progress, or blank);
-for an iteration, `takes:` — and the body's *what changed* and *open questions*.
-
-Make `next` a real next action, in one sentence, naming who does what.
-
-Then `europa check`, and `europa index` to refresh navigation.
-
-Never improve a state file by deleting the awkward parts. An unresolved question recorded is worth
-more than a tidy document.
+Bring `0-build.md` or `0-iteration.md` back in line with the documents and the code: `phase`,
+`status`, `signed_off`, `blocked_on`, the build's `iteration:` or the iteration's `takes:`, and
+the body's *what changed* and *open questions*. Make `next` one real action naming who does
+what. Then `europa check` and `europa index`. Never tidy a state file by deleting the awkward
+parts: an unresolved question recorded is worth more.
 
 ## `/europa docs decision`
 
-Record a decision so later work honours it. It goes in the project's own documentation — not in a
-build document, which describes one build and will be read as history.
-
-Write what was decided, **why**, what was rejected, and the date. Then say in the build's state
-file that it was recorded and where.
-
-**A recorded decision is binding until the developer changes it.** When later work contradicts
-one, it must say so openly and the developer must change the decision — not work around it
-quietly.
+Record it in the project's own documentation, not a build document, which will be read as
+history: what was decided, **why**, what was rejected, and the date. Note in the build's state
+file where it was recorded. A recorded decision binds until the developer changes it; later work
+that contradicts one says so openly.
 
 ## `/europa docs index`
 
-```
-~/.claude/skills/europa/scripts/europa index
-```
-
-Regenerates `docs/development/README.md` — every build, with a row for each of its iterations —
-and every navigation header, from the state files. Only fenced generated regions are rewritten;
-prose is never touched. `new`, `iteration new`, `phase` and `signoff` already run it, so reach for
-this when something looks stale or after editing a state file by hand.
-
-## Writing style, everywhere
-
-Hard wrap at 95 columns, breaking at clause boundaries — review happens in diffs, and a reflowed
-paragraph is an unreviewable diff. Delete template prompts once you have answered them. Never
-leave `TODO` or `TBD` in anything heading for sign-off.
+`europa index` regenerates `docs/development/README.md` and every navigation header from the
+state files, rewriting only the fenced generated regions. `new`, `iteration new`, `phase` and
+`signoff` already run it; use it after editing a state file by hand.
