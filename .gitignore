@@ -1,4 +1,3 @@
-# managed by Claude sync, not by this repo
-synced/
 __pycache__/
 *.pyc
+.DS_Store
