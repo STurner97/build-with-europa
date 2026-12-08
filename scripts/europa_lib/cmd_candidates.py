@@ -1,8 +1,8 @@
 """candidates [build] [--all] -- what earlier builds left for the next one to consider.
 
 The requirements conversation starts from these, not from memory: the Won't-have rows still
-waiting for a build, the review issues sent to a new build, and the review's next steps. It quotes
-them and decides nothing. Every one still needs the developer's yes before it is a requirement.
+waiting for a build, the review issues sent to a new build, the code-standards groups a design
+left as candidates, and the review's next steps. It quotes them and decides nothing. Every one still needs the developer's yes before it is a requirement.
 """
 
 import os
@@ -13,6 +13,7 @@ from . import build_id, cmd_check, layout, model, state
 # A Won't-have whose destination says it is settled is not a candidate.
 SETTLED = re.compile(r"^\W*(dropped|moved|outside this workflow|done)\b", re.I)
 OUTSIDE = re.compile(r"outside", re.I)
+STANDARDS_HEADING = re.compile(r"^#{2,4}\s+Code standards\s*$")
 WIDTH = 160
 
 
@@ -36,6 +37,7 @@ def run(args, out):
         out.say("from %s" % build)
         _wont_haves(root, build, number, out)
         _outside_issues(root, build, number, out)
+        _standards_candidates(root, build, number, out)
         _next_steps(root, build, out)
     return 0
 
@@ -89,6 +91,26 @@ def _outside_issues(root, build, number, out):
                 rows.append("    %s  %s" % (number, _short(cells[0])))
     if rows:
         out.say("  review issues sent to a new build")
+        for row in rows:
+            out.say(row)
+
+
+def _standards_candidates(root, build, number, out):
+    """Audit groups an iteration's design found in the code it changed, left for a later build."""
+    rows = []
+    for name in layout.iterations(root, build):
+        path = os.path.join(layout.iteration_dir(root, build, name), "2-design.md")
+        if not os.path.exists(path):
+            continue
+        lines = cmd_check._section(cmd_check._read(path), STANDARDS_HEADING) or []
+        for row in cmd_check._rows(lines):
+            cells = cmd_check._cells(row)
+            if len(cells) > 3 and cells[3].strip("` ").lower() == "candidate":
+                rows.append("    %s  %s (%s, %s places), in %s" % (
+                    number, _short(cells[0]), cells[1], cells[2],
+                    os.path.relpath(path, root).replace(os.sep, "/")))
+    if rows:
+        out.say("  code-standards groups left as candidates")
         for row in rows:
             out.say(row)
 

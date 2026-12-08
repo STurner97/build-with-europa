@@ -66,11 +66,12 @@ Nothing is changed before they answer.
 
 ## 4. Write the report
 
-Write `docs/audits/<YYYY-MM-DD>-<area>.md` from [../templates/audit.md](../templates/audit.md)
-before changing any code, so a session that stops keeps the decisions. `<area>` is the target
-in a few lowercase words joined by hyphens: `student-controller`, `registers-views`. A second run
-on the same area on the same day updates that report. Commit the report with the code it led
-to, or alone if nothing was agreed: [git.md](git.md).
+Outside a build, write `docs/audits/<YYYY-MM-DD>-<area>.md` from
+[../templates/audit.md](../templates/audit.md) before changing any code, so a session that
+stops keeps the decisions. `<area>` is the target in a few lowercase words joined by hyphens:
+`student-controller`, `registers-views`. A second run on the same area on the same day updates
+that report. Commit the report with the code it led to, or alone if nothing was agreed:
+[git.md](git.md). In a build, the findings go in the build's documents instead: see below.
 
 ## 5. Make the small fixes
 
@@ -91,15 +92,18 @@ to, or alone if nothing was agreed: [git.md](git.md).
 
 A build of iterations applies the standards throughout. Its `0-build.md` has `standards: on`
 from `europa new`, and the developer is reminded of the cost at the scope gate and can opt out
-(`standards: off`). A lite build never audits.
+(`standards: off`). A lite build never audits. Nothing goes to `docs/audits/`: the findings
+live in the build's own documents.
 
-- **Design** audits the existing code the iteration will change: steps 1 to 4. The groups are
-  part of the design, whatever their size, because the design is where the change is understood
-  in full. The developer decides each at the design gate: `agreed`, `candidate` (too much for
-  this iteration) or `declined`.
-- **Code** writes to the standards, builds the agreed groups, and marks each `fixed`.
-- **Review** audits the iteration's own diff: steps 1 to 3. Each shortfall is a review issue,
-  sized and handled like any other.
+- **Design** audits the existing code the iteration will change: steps 1 to 3, written in the
+  design's *Code standards* section in the shape of [../templates/audit.md](../templates/audit.md).
+  The groups are part of the design, whatever their size, because the design is where the
+  change is understood in full. The developer decides each at the design gate: `agreed`,
+  `candidate` (too much for this iteration) or `declined`.
+- **Code** writes to the standards and builds the agreed groups like the rest of the design.
+- **Review** audits the iteration's own diff: steps 1 to 3. Each shortfall is a row in its
+  *Issues found in review*, sized and handled like any other.
 
-A `candidate` group from any report is offered when the next build is scoped. Taken in, it is a
-requirement whose row names the report, accepted when the group is marked `fixed`.
+`europa candidates` quotes the `candidate` groups of a finished build's designs, and scope reads
+`candidate` groups in `docs/audits/` from audits run outside a build. Taken into a scope, a group
+is a requirement whose row names where it was found.

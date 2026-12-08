@@ -31,8 +31,8 @@ Take the next feature, or the change feedback asked for. Write the failing tests
 code to the design. Honour the design's seams: the adapter stays thin and gets a manual check.
 Where the code must depart from the design, record where and why in **How it works**; a
 departure from what the developer approved is a question for them. When `standards:` is
-`on`, write to the design patterns and the code standards, build the audit groups the design
-agreed, and mark each `fixed` in its report in `docs/audits/` as it lands.
+`on`, write to the design patterns and the code standards, and build the groups the design's
+*Code standards* section agreed like the rest of the design.
 
 **Comments only when absolutely necessary**: when the code cannot say it, such as a reason that
 is not visible, a workaround, or a constraint from outside. Make the code say it first, with a

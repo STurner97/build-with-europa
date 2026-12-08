@@ -20,10 +20,11 @@ is an amendment to `1-scope.md`, never taken quietly.
 ## Audit the code it changes
 
 When the build's `standards:` is `on`, audit the existing code this iteration will change, as
-part of research: [audit](../actions/audit.md) steps 1 to 4, its report in `docs/audits/`. The
-groups are part of the design: write the patterns that code will follow under *Technical
-integration*, and put each group to the developer at the gate. Skip it when `standards:` is
-`off`, in a lite build, or when the iteration changes no existing code.
+part of research: [audit](../actions/audit.md) steps 1 to 3. The findings go in the design's
+*Code standards* section, not a separate report: the group table, then each group's places.
+The groups are part of the design, and the developer decides each at the gate. Skip it, and
+delete the section, when `standards:` is `off`, in a lite build, or when the iteration changes
+no existing code.
 
 ## Plain English
 
@@ -51,7 +52,8 @@ amendment to `1-scope.md`, agreed again.
 1. **Core functionality**: what it does, in the developer's terms.
 2. **Technical integration / back end**: the stack and the architectural pattern. Read
    `europa project stack` first: an existing project's stack is binding, and so are earlier
-   iterations' choices. **Agree a stack with the developer; never choose it alone.**
+   iterations' choices. **Agree a stack with the developer; never choose it alone.** Its *Code
+   standards* section holds the audit, when there is one.
 3. **User interface / front end**, only where there is one; otherwise delete the section.
 4. **Data**: what is stored, where, in what shape, and what happens to it on upgrade.
 5. **How each requirement is met**: every id in `takes:` mapped to its component (C9).

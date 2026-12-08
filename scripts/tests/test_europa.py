@@ -3402,6 +3402,21 @@ class TestStandards(NestedFixtures):
         self.assertEqual(self.run_cmd("check")[0], 0, "an opted-out build is still valid")
 
 
+class TestStandardsCandidates(NestedFixtures):
+    def test_candidate_groups_in_a_design_are_quoted_for_the_next_scope(self):
+        self.scoped()
+        self.commit()
+        self.run_cmd("iteration", "new", "first")
+        self.patch(ITER1 + "/2-design.md", "| Group | Kind | Places | Decision |\n|---|---|---|---|\n",
+                   "| Group | Kind | Places | Decision |\n|---|---|---|---|\n"
+                   "| Strategy | Missing | 3 | candidate |\n"
+                   "| Dependency injection | Standard | 4 | agreed |\n")
+        text = self.run_cmd("candidates", NESTED)[1]
+        self.assertIn("code-standards groups left as candidates", text)
+        self.assertIn("Strategy (Missing, 3 places), in %s/2-design.md" % ITER1, text)
+        self.assertNotIn("Dependency injection", text, "an agreed group is built, not offered")
+
+
 class TestResolveMerge(unittest.TestCase):
     """The section merge itself, on texts."""
 

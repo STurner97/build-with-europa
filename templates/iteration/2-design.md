@@ -20,6 +20,18 @@
 
 <!-- The tech stack, agreed with the developer, and the architectural pattern. -->
 
+### Code standards
+
+<!-- When 0-build.md has standards: on, the audit of the existing code this iteration changes
+     (actions/audit.md): one row per group, then a heading per group listing its places as
+     path:line, one line each on the job the code does there. Kind: Missing, Broken, Standard or
+     Comment. Decision, the developer's at the gate: agreed, candidate (offered when the next
+     build is scoped) or declined. Delete this section when standards is off or the iteration
+     changes no existing code. -->
+
+| Group | Kind | Places | Decision |
+|---|---|---|---|
+
 ### User interface / front end
 
 <!-- Where the iteration has one. Delete this section if it does not. -->
