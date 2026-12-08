@@ -30,10 +30,16 @@ everything exists.
 Take the next feature, or the change feedback asked for. Write the failing tests first, then the
 code to the design. Honour the design's seams: the adapter stays thin and gets a manual check.
 Where the code must depart from the design, record where and why in **How it works**; a
-departure from what the developer approved is a question for them.
+departure from what the developer approved is a question for them. When `standards:` is
+`on`, write to the design patterns and the code standards, build the audit groups the design
+agreed, and mark each `fixed` in its report in `docs/audits/` as it lands.
 
-**Comments** say why, never what: single-line and terse, matching the surrounding code. **Logging**
-is for debugging and errors only, never narration of normal operation.
+**Comments only when absolutely necessary**: when the code cannot say it, such as a reason that
+is not visible, a workaround, or a constraint from outside. Make the code say it first, with a
+better name or a smaller method. Never what the code does, never the history of a change, never
+code commented out. When one is needed: single-line and terse. **Logging** is for debugging and
+errors only, never narration of normal operation. Where the design says user-facing text is in
+Simplified Technical English, write it with the `/asd-ste100` skill.
 
 ## Verify
 
