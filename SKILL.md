@@ -1,6 +1,6 @@
 ---
 name: europa
-description: The development workflow for building software in builds — scope, then iterations of design, code and review, then one publish; or a lite build for one piece of work. Formerly pipeline: read "pipeline" in older builds and conversations as this. Use for any multi-phase build work, unprompted in any repository containing docs/development/. Use when starting, resuming or putting down work ("let's build X", "I have an idea for", "what's next", "where were we", "resume"); at any mention of a build, an iteration, a phase (scope, requirements, design, code, development, review, publish), a MoSCoW list, a Won't-have, an acceptance or a sign-off; when the developer says "looks good", "approved", "go ahead", "sign it off"; when they say to scrap, abandon or cancel a build or an iteration; when asked to set up a project, go live, or update the project brief; when a commit is due or a merge conflicts in docs/development; and whenever a request implies a feature large enough to need scoping before coding. Optional argument names a phase or action: /europa code.
+description: The development workflow for building software in builds — scope, then iterations of design, code and review, then one publish; or a lite build for one piece of work. Formerly pipeline: read "pipeline" in older builds and conversations as this. Use for any multi-phase build work, unprompted in any repository containing docs/development/. Use when starting, resuming or putting down work ("let's build X", "I have an idea for", "what's next", "where were we", "resume"); at any mention of a build, an iteration, a phase (scope, requirements, design, code, development, review, publish), a MoSCoW list, a Won't-have, an acceptance or a sign-off; when the developer says "looks good", "approved", "go ahead", "sign it off"; when they say to scrap, abandon or cancel a build or an iteration; when asked to set up a project, go live, or update the project brief; when a commit is due or a merge conflicts in docs/development; when asked to audit code against design patterns or code standards; and whenever a request implies a feature large enough to need scoping before coding. Optional argument names a phase or action: /europa code.
 ---
 
 # Europa
@@ -33,6 +33,7 @@ not from memory of an earlier session:
 | `init` | [actions/init.md](actions/init.md) | A project that has never used europa (no `docs/project.md`) |
 | `git` | [actions/git.md](actions/git.md) | Turning pending changes into commits: the groups, the messages, the commands |
 | `resolve` | [actions/resolve.md](actions/resolve.md) | A merge that conflicts in `docs/development/` or the brief |
+| `audit` | [actions/audit.md](actions/audit.md) | Bringing code into line with design patterns and the project's code standards; only when asked |
 
 With no argument, read the file for the phase the build is in; `awaiting-signoff` means
 signoff. A new idea in a set-up project means scope. A one-line fix needs no build: say so and

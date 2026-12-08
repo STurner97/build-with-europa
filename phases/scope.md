@@ -22,9 +22,10 @@ this phase is `1-requirements`, with no outcomes or iteration plan.
 ```
 
 It quotes what the last finished build left: open Won't-haves, review issues it did not take
-on, and its next steps. With the developer's own ideas, these are **candidates**, not scope. Put
-them as a list, each with a suggested priority (Must, Should, Could, or Won't with a
-destination) and the reason. **Each needs the developer's explicit yes** before it becomes a
+on, and its next steps. Add the groups still `open` in any report in `docs/audits/`
+([audit.md](../actions/audit.md)). With the developer's own ideas, these are **candidates**,
+not scope. Put them as a list, each with a suggested priority (Must, Should, Could, or Won't
+with a destination) and the reason. **Each needs the developer's explicit yes** before it becomes a
 requirement. One they turn down goes into Won't-have as Dropped, so it is not offered again. The
 exception is a **fix**, a defect against behaviour an earlier build agreed: it goes in marked
 `fix` in the Agreed column, still shown to the developer.
