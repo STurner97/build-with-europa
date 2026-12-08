@@ -40,6 +40,7 @@ updated: 2026-12-07
 | `step` | no | `write`, `verify` or `accept`, during `3-code` only. A note for a resumed session; nothing checks it |
 | `accepted` | no | The commit the `3-code` sign-off accepted |
 | `forced`, `reopened` | no | Audit trails of `--force` and `--reopen` |
+| `standards` | no | `on` or `off`, a build of iterations only. Written `on` by `new`; `off` only when the developer opts out at the scope gate. On, every iteration audits and builds to the design patterns and code standards ([../actions/audit.md](../actions/audit.md#in-a-build)) |
 | `rolled_back` | no | `<before>..<last>`, written by `abandon` |
 | `updated` | yes | Rewritten by any command that touches the file |
 

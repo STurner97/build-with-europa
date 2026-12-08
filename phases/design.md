@@ -17,6 +17,21 @@ iteration's state file, `takes: M1, M3, S2`. Only ids in the scope (C29). The se
 the work goes on: update `takes:` and the scope's plan together. A requirement the scope lacks
 is an amendment to `1-scope.md`, never taken quietly.
 
+## Audit the code it changes
+
+When the build's `standards:` is `on`, audit the existing code this iteration will change, as
+part of research: [audit](../actions/audit.md) steps 1 to 4, its report in `docs/audits/`. The
+groups are part of the design: write the patterns that code will follow under *Technical
+integration*, and put each group to the developer at the gate. Skip it when `standards:` is
+`off`, in a lite build, or when the iteration changes no existing code.
+
+## Plain English
+
+Once `takes:` is agreed, ask whether to write in Simplified Technical English. If yes, use the
+`/asd-ste100` skill, where it is installed, on this design before it goes to the gate, and on
+the user-facing text the iteration adds or changes: error messages, labels, help text, emails.
+Say so under *User interface*, so code writes that text the same way.
+
 ## Research first
 
 Work through the scope's research topics that bear on this iteration, and anything earlier
@@ -63,8 +78,9 @@ how the developer will accept it.
 ## Lite builds
 
 `europa phase 2-design` makes the build's own `2-design.md`, covering every requirement in the
-scope; no `takes:` and no feature plan. Research, evidence, push-back, the stack, the
-constraints and the seam rule all hold. What differs:
+scope; no `takes:` and no feature plan. The plain-English question (asked at the start),
+research, evidence, push-back, the stack, the constraints and the seam rule all hold. A lite
+build has no `standards:` and never audits. What differs:
 
 - **The design is one section**, sub-headed only where it helps: what it does, back end and
   stack, front end, data, anything it removes.
@@ -78,8 +94,9 @@ constraints and the seam rule all hold. What differs:
 
 ## The gate
 
-Walk the developer through what the iteration takes, any push-back, any stack choice and the
-feature plan, and ask the open questions rather than answering them yourself. In a lite build,
-put the Checks table row by row: which rows they will run, which you will, and whether any
-rating is wrong (a rating they raise moves the row to them). Then [sign-off](../actions/signoff.md).
-No implementation code until they approve.
+If the developer chose Simplified Technical English, rewrite the design with `/asd-ste100`
+first. Walk the developer through what the iteration takes, any push-back, any stack choice, the
+feature plan and each audit group, and ask the open questions rather than answering them
+yourself. In a lite build, put the Checks table row by row: which rows they will run, which you
+will, and whether any rating is wrong (a rating they raise moves the row to them). Then
+[sign-off](../actions/signoff.md). No implementation code until they approve.

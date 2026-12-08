@@ -4,6 +4,7 @@ iteration:
 phase: 1-scope
 status: in-progress
 format: __FORMAT__
+standards: on
 signed_off: 
 gate: __GATE__
 next: __NEXT__

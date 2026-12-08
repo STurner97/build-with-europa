@@ -53,6 +53,12 @@ describing behaviour that moved, and binding decisions this iteration set
 ([../actions/docs.md](../actions/docs.md#europa-docs-decision)). Then rewrite the iteration's
 own documents into current-state form, with history only in their edit logs.
 
+## Code standards
+
+When the build's `standards:` is `on`, audit the code this iteration changed against the design
+patterns and the code standards: [audit](../actions/audit.md) steps 1 to 3, over the
+iteration's own diff. Each shortfall is an issue below, sized and handled like any other.
+
 ## Issues found in review
 
 Document every defect found, with its evidence, then size it and recommend; the developer

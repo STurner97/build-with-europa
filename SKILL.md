@@ -33,7 +33,7 @@ not from memory of an earlier session:
 | `init` | [actions/init.md](actions/init.md) | A project that has never used europa (no `docs/project.md`) |
 | `git` | [actions/git.md](actions/git.md) | Turning pending changes into commits: the groups, the messages, the commands |
 | `resolve` | [actions/resolve.md](actions/resolve.md) | A merge that conflicts in `docs/development/` or the brief |
-| `audit` | [actions/audit.md](actions/audit.md) | Bringing code into line with design patterns and the project's code standards; only when asked |
+| `audit` | [actions/audit.md](actions/audit.md) | Code against design patterns and code standards: in every iteration of a build (`standards: on`), or when asked |
 
 With no argument, read the file for the phase the build is in; `awaiting-signoff` means
 signoff. A new idea in a set-up project means scope. A one-line fix needs no build: say so and

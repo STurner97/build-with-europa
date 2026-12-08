@@ -2716,6 +2716,7 @@ class TestLiteLayout(Base):
         self.assertEqual(fm["phase"], "1-scope")
         self.assertNotIn("iteration", fm, "a lite build has no iteration layer")
         self.assertNotIn("size", fm)
+        self.assertNotIn("standards", fm, "a lite build never audits")
         self.assertIn("scope as a whole", fm["gate"])
         self.assertIn("A lite\nbuild: one piece of work", body)
         from europa_lib import model
@@ -3389,6 +3390,16 @@ class TestSuggestIteration(NestedFixtures):
         text = self.run_cmd("git")[1]
         self.assertIn("modified       %s/2-design.md" % ITER1, text)
         self.assertNotIn("keep out", text)
+
+
+class TestStandards(NestedFixtures):
+    def test_a_full_build_applies_the_standards_until_the_developer_opts_out(self):
+        self.run_cmd("new", "thing")
+        self.assertEqual(state.read(NESTED_STATE)[0]["standards"], "on")
+        fm, body = state.read(NESTED_STATE)
+        fm["standards"] = "off"
+        state.write(NESTED_STATE, fm, body)
+        self.assertEqual(self.run_cmd("check")[0], 0, "an opted-out build is still valid")
 
 
 class TestResolveMerge(unittest.TestCase):
