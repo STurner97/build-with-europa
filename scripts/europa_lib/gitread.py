@@ -5,9 +5,11 @@ Europa suggests commits; the developer makes them. The allow-list, and a test th
 get past it, are what keep that true.
 """
 
+import os
 import subprocess
+import tempfile
 
-READ_ONLY = ("status", "log", "diff", "rev-parse")
+READ_ONLY = ("status", "log", "diff", "rev-parse", "ls-files", "show")
 
 
 class NotReadOnly(Exception):
@@ -26,3 +28,23 @@ def read(root, *argv, tolerate_failure=False):
             return ""
         raise subprocess.CalledProcessError(found.returncode, argv, found.stdout, found.stderr)
     return found.stdout
+
+
+def merge_text(ours, base, theirs, labels):
+    """(three-way merge of three texts, whether it was clean), by `git merge-file -p`: it reads
+    three scratch files and prints the result, touching no repository. Conflicts come back
+    marked with labels (ours, base, theirs)."""
+    with tempfile.TemporaryDirectory() as scratch:
+        paths = []
+        for name, text in zip(labels, (ours, base, theirs)):
+            path = os.path.join(scratch, name)
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(text)
+            paths.append(path)
+        argv = ["git", "merge-file", "-p"]
+        for label in labels:
+            argv += ["-L", label]
+        found = subprocess.run(argv + paths, capture_output=True, text=True)
+    if found.returncode < 0 or found.returncode > 127:
+        raise subprocess.CalledProcessError(found.returncode, argv, found.stdout, found.stderr)
+    return found.stdout, found.returncode == 0

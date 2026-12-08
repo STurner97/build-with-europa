@@ -83,4 +83,5 @@ Aim for under 150 lines, evidence not counted.
 
 Put the release notes and delivery test results to the developer, then
 [sign-off](../actions/signoff.md). It completes the build, tags it `build/<name>` and prints the
-push command. Run `europa suggest` again for the state files it rewrites.
+push command. Give the developer a commit for the state files it rewrites
+([git.md](../actions/git.md)).

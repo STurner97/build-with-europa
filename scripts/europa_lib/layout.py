@@ -203,7 +203,7 @@ def current_build(root, start=None):
                               "europa new <slug>" % ", ".join(done))
         raise LayoutError("no builds yet; start one with: europa new <slug>")
     raise LayoutError("several builds in progress: %s. Name the one you mean as the command's "
-                      "build argument (europa status <build>, europa check <build>, europa suggest "
+                      "build argument (europa status <build>, europa check <build>, europa git "
                       "--build <build>, europa evidence --build <build> <command>), or run the "
                       "command from inside the build's folder"
                       % ", ".join(live))

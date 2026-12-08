@@ -54,10 +54,9 @@ Leave the requirement rows as they stand.
 **5. Correct documentation outside the work's folder** that describes code now gone: the
 README, guides, `docs/project.md`, recorded decisions. Search for what the work introduced.
 
-**6. Check and commit, once.** `europa check`, then `europa suggest --all`, and give the
-developer one commit for the rollback and the record, its subject's words
-`build <name> abandoned, code back to <short before>` (or `iteration <name> of build <name>
-abandoned, …`) in the repo's style.
+**6. Check and commit, once.** `europa check`, then give the developer one commit
+for the rollback and the record ([git.md](git.md)): its subject says what was removed and why,
+in the outcome's words, never the build's id.
 
 **7. Tell the developer** what was rolled back and kept, the `rolled_back` range and how to
 recover a file, and what comes next: a new iteration and the requirements it must take, or a new

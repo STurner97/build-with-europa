@@ -41,8 +41,7 @@ Run the project's test command, never one you invent: `europa project test`. Whe
 decide which is wrong before touching either: a wrong expectation is fixed in the test (and
 `3-code.md` says so), a wrong behaviour in the code. A failure that shows the design or plan is
 wrong goes back to write, or to the developer if it changes what they approved. When the tests
-pass, run `europa suggest` and give the developer the commits; anything under its "check before
-committing" that is run-time output belongs in `.gitignore`.
+pass, give the developer the commits: [git.md](../actions/git.md).
 
 ## Accept
 

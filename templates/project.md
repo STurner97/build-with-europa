@@ -14,7 +14,7 @@
      publish: packages the distributable, or puts the build live.
      main: the branch that goes live, if the team has one. merge: merge, squash or rebase --
        how a build's branch reaches main. commits: the team's commit message convention, a
-       pattern or a link; a dash means europa's caveman format. -->
+       pattern or a link; a dash means best practice (actions/git.md). -->
 
 | Fact | Value |
 |---|---|

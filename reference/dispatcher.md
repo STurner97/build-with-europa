@@ -50,7 +50,7 @@ Runs `check` and refuses on any failure. Records the phase in `signed_off` and t
 recorded as `Not checked: risk accepted (score n)`.
 
 `3-code`, `4-review` and `5-publish` need a clean tree, and on a dirty one record nothing and
-print `suggest`'s output. `3-code` records `HEAD` as `accepted:`. `5-publish` completes the build
+print `git`'s output. `3-code` records `HEAD` as `accepted:`. `5-publish` completes the build
 and tags it `build/<name>` (and each adopted build), warns when not on the brief's `main`, and
 prints the `git push <remote> <tags>` command. It never pushes.
 
@@ -84,10 +84,11 @@ prints the `git push <remote> <tags>` command. It never pushes.
 | C25 | Format 2 on, in publish: everything review owes to publish has a **Delivery test** row with a real result |
 | C26 | Every command the brief records resolves on this machine (`manual: …` is never looked for) |
 | C27 | Builds of iterations, in publish: every M, S and C is in the `takes` of an iteration whose review is signed off, with a passing verdict now |
-| C28 | Builds of iterations: at most one iteration in progress, named by the build's `iteration:` |
+| C28 | Builds of iterations: at most one iteration in progress, named by the build's `iteration:`; no two iterations share a number |
 | C29 | Builds of iterations: every id in `takes` is an M, S or C in `1-scope.md` |
 | C30 | Every `adopted:` build is an old flat build here, not abandoned, review signed off, adopted once; `published_by:` names its adopter |
 | C31 | Lite builds: every rated-check table rates each row 1 to 3 for likelihood and impact with the *Who* the rating gives; the design has a row for every Must; from code on, every row has a result its *Who* allows |
+| C32 | No document in the build holds a merge conflict marker |
 
 **By kind.** In a build of iterations the scope's checks (C7, C8, C22) run on `1-scope.md`, and
 each iteration is held to its own design (C9, C10, over its `takes`), acceptance (C17), review
@@ -115,7 +116,7 @@ recorded. Output over 60 lines is truncated with a count.
 Regenerates `docs/development/README.md` and every navigation header from the state files,
 rewriting only the fenced regions (`<!-- europa:nav -->`, `<!-- europa:index -->`; old
 `pipeline:` and `gravity:` fences are read). Two branches that both changed builds conflict there
-on merge: take either side, run `index`, commit the result.
+on merge: `resolve` settles it.
 
 ### `promote [build] [--slug <slug>]`
 
@@ -129,7 +130,7 @@ not lite, and one whose code has started (phase past design, or a `3-code.md` ex
   `0-iteration.md` in `2-design` and an empty `takes:`. A signed-off design is unsigned. The build
   moves to `iterating`.
 - Each changed document gets a dated edit-log line, and the state file a *what changed* line.
-  Nothing is committed: run `suggest` after.
+  Nothing is committed: run `git` after.
 
 ### `iteration new <slug> [build] [--title "Human title"]`
 
@@ -168,16 +169,35 @@ sections added with `_Not recorded: added by europa format._`. Text is never cha
 Prints a fact from `docs/project.md`, or all of them: `stack`, `test`, `build`, `lint`,
 `delivery`, `deploy`, `publish`, `main`, `merge`, `commits`, `docs`, or any other two-column row.
 Defaults for a dash: `delivery` is `distribute` if `publish` is recorded, else `none`; `merge` is
-`merge`; `commits` is caveman.
+`merge`; `commits` is best practice ([actions/git.md](../actions/git.md)).
 
-### `suggest [--build <name>] [--all]`
+### `git`
 
-Read-only: it reads git through `gitread.py`, which allows only `status`, `log`, `diff` and
-`rev-parse`. Prints the pending file count, the message style and its source (the brief's
-`commits`, else the prefix most recent subjects share), example subjects, then one commit per
-concern: this build's documents as `Docs`, every other file by its top-level folder, each with
-`git add` and `git commit` lines and `<what changed>` to fill in. Run-time output and other
-builds' documents are listed under "check before committing". `--all`: one commit for everything.
+Was `suggest`, which still runs; the old `--build` and `--all` are ignored.
+
+Read-only: it reads git through `gitread.py`, which allows only `status`, `log`, `diff`,
+`rev-parse`, `ls-files` and `show`. Prints the repository root, the message form (the brief's
+`commits` fact, else best practice; history is never copied), and every pending file with its
+state: modified, new, deleted or renamed, staged or part staged. Files kept out of every commit
+are listed apart, with the reason: may hold secrets (judged by name; never opened), run-time
+output (with the `.gitignore` entry), large or binary, or a build another developer owns. It
+never groups files or writes a message: the agent does, from the diff. The method:
+[actions/git.md](../actions/git.md).
+
+### `resolve [--dry-run]`
+
+During a merge, rebase or cherry-pick that stopped on conflicts. For each conflicted document
+in `docs/development/` and the brief, it reads git's three versions (`ls-files -u`, `show
+:N:`), merges them section by section, and writes the result to the working tree. Settled
+without judgement: generated regions; *Edit log* and *What changed during …* (both sides'
+entries, dated ones by date); *Evidence* (both sides' blocks); front matter key by key
+(`updated` takes the later date; the keys that record a gate are one decision); table rows
+keyed by their first cell; whatever `git merge-file` merges cleanly. What is left keeps
+conflict markers around just the part in dispute. A file with no markers left, or changed since
+the merge, is never rewritten, so it can be run again. With nothing left, it runs `index`. It
+never stages or commits: it prints the `git add`. Other conflicted files are listed as code.
+The `Stop` hook stays silent while git has unmerged paths. The method:
+[actions/resolve.md](../actions/resolve.md).
 
 ### `id [--parse <build>]`
 

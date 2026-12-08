@@ -10,10 +10,9 @@ the developer says "looks good", "approved", "go ahead" or "sign it off".
 **1. Validate.** `europa check`, and fix everything it reports. Never ask the developer to
 approve something that fails its own validator.
 
-**2. Commit.** Run `europa suggest` and give the developer the commits, `<what changed>` filled
-in. Code, review and publish are signed off against a commit, so their sign-off refuses a dirty
-tree; by then nothing should be left to commit. Look at `git status` first: run-time output
-(data stores, caches, test output, bytecode) belongs in `.gitignore`, not a commit.
+**2. Commit.** Give the developer the commits: [git.md](git.md). Code, review and publish are
+signed off against a commit, so their sign-off refuses a dirty tree; by then nothing should be
+left to commit.
 
 **3. Mark the state.** Set `status: awaiting-signoff` in the state file of the phase's level:
 the iteration's for design, code and review; the build's for scope, publish, and every phase of
@@ -42,9 +41,10 @@ the build's `owner:` it says so: ask whether the owner should sign instead. Sign
 records `HEAD` as `accepted:`, the exact code the developer accepted. In a lite build it lists
 the risks accepted.
 
-**7. End the session.** Run `europa suggest` for the state files and index the sign-off
-rewrote, make sure `next` says exactly where to start, and tell the developer the model command
-`signoff` printed for the next phase. Entering the next phase is a separate, deliberate step:
+**7. End the session.** Give the developer one documents commit for the state files and index
+the sign-off rewrote ([git.md](git.md)), make sure `next` says exactly where to start, and tell
+the developer the model command `signoff` printed for the next phase. Entering the next phase
+is a separate, deliberate step:
 
 | Signed off | Next |
 |---|---|

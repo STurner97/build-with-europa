@@ -6,7 +6,7 @@ structural instead of aspirational.
 
 import subprocess
 
-from . import argv, cmd_check, cmd_index, cmd_new, cmd_suggest, layout, model, nested, state
+from . import argv, cmd_check, cmd_index, cmd_new, cmd_git, layout, model, nested, state
 
 
 def run(args, out):
@@ -185,13 +185,12 @@ def _dirty_refusal(root, build, phase, completing, out):
     tree would sign off work nobody can check out again."""
     dirty = _dirty(root)
     if dirty:
-        out.fail("this would %s, but the working tree is not clean:"
+        out.fail("this would %s, but the working tree is not clean. Nothing was recorded: "
+                 "give the developer the commits (actions/git.md), and once they have run "
+                 "them, run signoff again."
                  % ("complete the build" if completing else "sign off %s" % phase))
-        for line in dirty.split("\n")[:10]:
-            out.fail("  %s" % line)
-        out.fail("nothing was recorded. The developer commits, then run signoff again:")
         out.fail("")
-        cmd_suggest.run(["--build", build], out)
+        cmd_git.run([], out)
     return bool(dirty)
 
 

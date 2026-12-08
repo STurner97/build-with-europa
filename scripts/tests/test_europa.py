@@ -6,6 +6,7 @@ Each test builds a throwaway git repo, so nothing here touches a real project.
 import datetime
 import io
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -602,7 +603,7 @@ class TestSignoff(Base):
         code, text = self.run_cmd("signoff")
         self.assertEqual(code, 1)
         self.assertIn("not clean", text)
-        self.assertIn("git add --", text)  # the refusal carries `europa suggest`'s output
+        self.assertIn("to commit:", text)  # the refusal carries `europa git`'s list
         self.assertEqual(before, self.read(STATE), "a refused signoff must change nothing")
 
     def test_development_signoff_records_the_accepted_commit(self):
@@ -1384,7 +1385,7 @@ class TestTeam(Base):
 
 
 class TestSuggest(Base):
-    """`suggest` reads git and prints a commit for the developer to run; it never makes one."""
+    """`git` reads git and lists what is pending for the agent to group; it never commits."""
 
     HISTORY = ["Jupiter - Metis - New message category", "Merge branch 'develop' into Dev-Lewis",
                "Jupiter - StudentPortal - Update NEA Appeal form", "Add europa project doc",
@@ -1409,80 +1410,87 @@ class TestSuggest(Base):
 
     def test_clean_tree_has_nothing_to_commit(self):
         self.history()
-        code, text = self.run_cmd("suggest")
+        code, text = self.run_cmd("git")
         self.assertEqual(code, 0)
         self.assertIn("nothing to commit", text)
 
-    def test_message_follows_the_history_and_names_the_app(self):
+    def test_lists_the_files_and_never_groups_or_writes_a_message(self):
         self.history()
         self.write("Metis/Controllers/A.cs", "x\n")
         self.write("StudentPortal/Views/B.cshtml", "y\n")
-        code, text = self.run_cmd("suggest")
+        code, text = self.run_cmd("git")
         self.assertEqual(code, 0)
-        self.assertIn("Jupiter - <App> - <what changed>", text)
-        self.assertIn("4 of the last 6 commits follow it", text)
-        self.assertIn("git commit -m 'Jupiter - Metis - <what changed>'", text)
-        # the history sometimes wrote "Student portal"; the commonest spelling wins
-        self.assertIn("git commit -m 'Jupiter - StudentPortal - <what changed>'", text)
-        self.assertIn("git add -- Metis/Controllers/A.cs", text)
+        self.assertIn("new            Metis/Controllers/A.cs", text)
+        self.assertIn("new            StudentPortal/Views/B.cshtml", text)
+        self.assertNotIn("git commit", text)
+        self.assertNotIn("git add", text)
+        self.assertNotIn("Jupiter - Metis", text, "the history is never copied")
 
-    def test_the_brief_wins_over_the_history(self):
+    def test_best_practice_unless_the_brief_says_otherwise(self):
         self.history()
+        self.write("Metis/A.cs", "x\n")
+        self.assertIn("message form: best practice", self.run_cmd("git")[1])
         self.new_flat("thing")
         self.patch("docs/project.md", "| commits | — |", "| commits | `[<Area>] <what changed>` |")
-        self.write("Metis/A.cs", "x\n")
-        text = self.run_cmd("suggest")[1]
-        self.assertIn("from the brief's `commits` fact", text)
-        self.assertIn("git commit -m '[Metis] <what changed>'", text)
+        text = self.run_cmd("git")[1]
+        self.assertIn("message form: [<Area>] <what changed>  (the brief's `commits` fact)", text)
 
-    def test_docs_code_and_other_builds_are_kept_apart(self):
+    def test_staged_part_staged_and_renamed_are_told_apart(self):
         self.history()
-        self.write("docs/development/%s/1-requirements.md" % BUILD, "mine\n")
-        self.write("docs/development/ZZ261020.main.01.theirs/0-build.md", "theirs\n")
-        self.write("docs/development/README.md", "index\n")
-        self.write("Ganymede/Lib.cs", "g\n")
-        self.write("Metis/Code.cs", "m\n")
-        os.makedirs("docs/development/%s" % BUILD, exist_ok=True)
-        text = self.run_cmd("suggest", "--build", BUILD)[1]
-        self.assertIn("commit 1 of 3: Ganymede", text)
-        self.assertIn("commit 2 of 3: Metis", text)
-        self.assertIn("commit 3 of 3: build documents", text)
-        self.assertIn("'Jupiter - Docs - <what changed>'", text)
-        self.assertIn("docs/development/README.md", text.split("commit 3 of 3")[1])
-        unclear = text.split("check before committing")[1]
-        self.assertIn("another build's documents", unclear)
-        self.assertIn("ZZ261020.main.01.theirs/0-build.md", unclear)
-
-    def test_run_time_output_is_listed_not_suggested(self):
-        self.history()
-        self.write("Metis/bin/Debug/x.dll", "bin\n")
-        self.write("Metis/Code.cs", "m\n")
-        text = self.run_cmd("suggest")[1]
-        head, tail = text.split("check before committing")
-        self.assertNotIn("bin/Debug", head)
-        self.assertIn("Metis/bin/Debug/x.dll", tail)
-
-    def test_no_history_falls_back_to_a_plain_subject(self):
         self.write("a.txt", "a\n")
-        text = self.run_cmd("suggest")[1]
-        self.assertIn("no convention found in 0 commits", text)
-        self.assertIn("git commit -m '<what changed>'", text)
+        self.write("b.txt", "b\n")
+        subprocess.run(["git", "add", "-A"], check=True)
+        subprocess.run(["git", "commit", "-qm", "two"], check=True)
+        self.write("a.txt", "a2\n")
+        subprocess.run(["git", "add", "a.txt"], check=True)
+        self.write("a.txt", "a3\n")
+        subprocess.run(["git", "mv", "b.txt", "c.txt"], check=True)
+        self.write("d.txt", "d\n")
+        text = self.run_cmd("git")[1]
+        self.assertIn("modified, part staged a.txt", text)
+        self.assertIn("renamed, staged b.txt -> c.txt", text)
+        self.assertIn("new            d.txt", text)
+        self.assertIn("already staged", text)
 
-    def test_all_lists_everything_in_one_commit(self):
+    def test_secrets_output_large_and_binary_files_are_kept_out(self):
         self.history()
-        self.write("Metis/A.cs", "x\n")
-        self.write("Ganymede/B.cs", "y\n")
-        text = self.run_cmd("suggest", "--all")[1]
-        self.assertIn("commit 1 of 1", text)
-        self.assertNotIn("commit 2", text)
+        self.write("Metis/Code.cs", "m\n")
+        self.write("Metis/bin/Debug/x.txt", "bin\n")
+        self.write(".env", "TOKEN=do-not-print\n")
+        self.write("Metis/appsettings.Development.json", "{}\n")
+        with open("logo.png", "wb") as fh:
+            fh.write(b"\x89PNG\0\0")
+        with open("dump.sql", "w") as fh:
+            fh.write("x" * (2 * 1024 * 1024))
+        text = self.run_cmd("git")[1]
+        listed, kept = text.split("keep out of every commit")
+        self.assertIn("Metis/Code.cs", listed)
+        for path, why in ((".env", "may hold secrets"),
+                          ("Metis/appsettings.Development.json", "may hold secrets"),
+                          ("Metis/bin/Debug/x.txt", "run-time output: add `bin` to .gitignore"),
+                          ("logo.png", "binary"), ("dump.sql", "large (2.0 MB)")):
+            self.assertNotIn(path, listed)
+            self.assertIn("%s    %s" % (path, why), kept)
+        self.assertNotIn("do-not-print", text)
+
+    def test_a_teammates_build_is_theirs_to_commit(self):
+        self.history()
+        self.new_flat("thing")
+        subprocess.run(["git", "add", "-A"], check=True)
+        subprocess.run(["git", "commit", "-qm", "build"], check=True)
+        self.patch(STATE, "\n---\n", "\n---\n\nedited\n")
+        self.assertNotIn("keep out", self.run_cmd("git")[1], "my own build is mine to commit")
+        subprocess.run(["git", "config", "user.name", "Lewis Jones"], check=True)
+        text = self.run_cmd("git")[1]
+        kept = text.split("keep out of every commit")[1]
+        self.assertIn("t's build: theirs to commit", kept)
 
     def test_suggesting_changes_nothing(self):
         self.history()
         self.write("Metis/A.cs", "x\n")
         self.write("seed.txt", "edited\n")
         before = self.git_state()
-        self.run_cmd("suggest")
-        self.run_cmd("suggest", "--all")
+        self.run_cmd("git")
         self.assertEqual(self.git_state(), before)
 
     def test_git_is_only_read(self):
@@ -1490,10 +1498,16 @@ class TestSuggest(Base):
         for verb in ("commit", "add", "push", "tag", "reset", "checkout", "stash", "merge"):
             with self.assertRaises(gitread.NotReadOnly):
                 gitread.read(".", verb)
-        with open(os.path.join(os.path.dirname(gitread.__file__), "cmd_suggest.py"),
-                  encoding="utf-8") as fh:
-            source = fh.read()
-        self.assertNotIn("subprocess", source)  # every git call goes through the allow-list
+        for name in ("cmd_git.py", "cmd_resolve.py"):
+            with open(os.path.join(os.path.dirname(gitread.__file__), name),
+                      encoding="utf-8") as fh:
+                source = fh.read()
+            self.assertNotIn("subprocess", source, "%s: every git call goes through gitread" % name)
+
+    def test_the_old_name_still_runs(self):
+        self.history()
+        self.write("Metis/A.cs", "x\n")
+        self.assertEqual(self.run_cmd("suggest")[1], self.run_cmd("git")[1])
 
 
 
@@ -3217,6 +3231,219 @@ class TestSeveralBuilds(Base):
         self.assertEqual(code, 1)
         self.assertIn("no build named nope", text)
         self.assertEqual(self.run_cmd("evidence", "--build")[0], 2)
+
+
+class TestResolve(NestedFixtures):
+    """`resolve` settles merge conflicts in europa's documents that need no judgement, leaves the
+    rest marked, and never stages or commits."""
+
+    SCOPE = NESTED_DIR + "/1-scope.md"
+
+    def git(self, *argv, check=True):
+        return subprocess.run(["git"] + list(argv), capture_output=True, text=True, check=check)
+
+    def branches(self, mine, theirs):
+        """A scoped build on main; `theirs` edits on branch other, `mine` on main, then main
+        merges other. Each is a function that edits the working tree."""
+        self.scoped()
+        self.commit()
+        self.git("checkout", "-q", "-b", "other")
+        theirs()
+        self.commit()
+        self.git("checkout", "-q", "main")
+        mine()
+        self.commit()
+        merged = self.git("merge", "-q", "other", check=False)
+        self.assertNotEqual(merged.returncode, 0, "the merge was meant to conflict")
+
+    def set_fm(self, key, value, path=NESTED_STATE):
+        fm, body = state.read(path)
+        fm[key] = value
+        state.write(path, fm, body)
+
+    def entry(self, date, text, path=SCOPE):
+        self.patch(path, "## Edit log\n\n", "## Edit log\n\n- **%s** — %s\n" % (date, text))
+
+    def add_entry(self, date, text, path=SCOPE):
+        body = self.read(path)
+        at = body.index("## Edit log")
+        end = body.find("\n## ", at + 1)
+        end = len(body) if end < 0 else end
+        section = body[at:end].rstrip("\n") + "\n- **%s** — %s\n" % (date, text)
+        self.write(path, body[:at] + section + ("\n" + body[end:].lstrip("\n") if end < len(body)
+                                                 else ""))
+
+    def unmerged_paths(self):
+        return set(self.git("diff", "--name-only", "--diff-filter=U").stdout.split())
+
+    def test_nothing_to_resolve(self):
+        self.scoped()
+        code, text = self.run_cmd("resolve")
+        self.assertEqual(code, 0)
+        self.assertIn("no merge conflicts", text)
+
+    def test_logs_dates_and_the_index_need_no_judgement(self):
+        def mine():
+            self.add_entry("2026-12-09", "main's change")
+            self.set_fm("updated", "2026-12-09")
+            self.set_fm("title", "Mine")
+            self.run_cmd("index")
+
+        def theirs():
+            self.add_entry("2026-12-08", "other's change\n  that wraps")
+            self.set_fm("updated", "2026-12-08")
+            self.set_fm("gate", "theirs")
+            self.run_cmd("index")
+        self.branches(mine, theirs)
+        before = (self.head(), self.unmerged_paths())
+        self.assertIn(self.SCOPE, before[1])
+        code, text = self.run_cmd("resolve")
+        self.assertEqual(code, 0, text)
+        self.assertNotIn("left for the developer", text)
+        scope = self.read(self.SCOPE)
+        self.assertNotIn("<<<<<<<", scope)
+        self.assertLess(scope.index("other's change\n  that wraps"), scope.index("main's change"),
+                        "entries in date order, a wrapped entry kept whole")
+        fm = self.build_fm()
+        self.assertEqual(fm["updated"], "2026-12-09")
+        self.assertEqual((fm["title"], fm["gate"]), ("Mine", "theirs"),
+                         "keys changed on one side only both survive")
+        self.assertIn("git add -- ", text)
+        # it never stages and never commits
+        self.assertEqual((self.head(), self.unmerged_paths()), before)
+        self.git("add", "-A")
+        self.assertEqual(self.run_cmd("check")[1].count("C32"), 0)
+
+    def test_a_real_disagreement_is_left_marked_and_hand_work_is_never_overwritten(self):
+        self.branches(lambda: self.set_fm("next", "mine"), lambda: self.set_fm("next", "theirs"))
+        code, text = self.run_cmd("resolve")
+        self.assertEqual(code, 0, text)
+        self.assertIn("left for the developer", text)
+        self.assertIn("front matter: next", text)
+        state_text = self.read(NESTED_STATE)
+        self.assertIn("<<<<<<< ours\nnext: mine\n=======\nnext: theirs\n>>>>>>> theirs\n",
+                      state_text)
+        self.assertEqual(state_text.count("<<<<<<<"), 1, "only the key in dispute is marked")
+        code, text = self.run_cmd("check")
+        self.assertIn("C32", text)
+        # the developer half-settles it by hand; resolve leaves that alone
+        self.write(NESTED_STATE, state_text.replace("next: theirs", "next: decided"))
+        text = self.run_cmd("resolve")[1]
+        self.assertIn("edited since the merge", text)
+        self.assertIn("next: decided", self.read(NESTED_STATE))
+        # and once no markers remain, it counts as resolved by hand
+        fixed = re.sub(r"<<<<<<< ours\n.*?>>>>>>> theirs\n", "next: decided\n",
+                       self.read(NESTED_STATE), flags=re.S)
+        self.write(NESTED_STATE, fixed)
+        text = self.run_cmd("resolve")[1]
+        self.assertIn("resolved by hand", text)
+        self.assertIn("git add -- ", text)
+
+    def test_brief_facts_merge_row_by_row(self):
+        def mine():
+            self.patch("docs/project.md", "| lint | — |", "| lint | ruff |")
+        def theirs():
+            self.patch("docs/project.md", "| build | — |", "| build | make |")
+        self.branches(mine, theirs)
+        self.assertIn("docs/project.md", self.unmerged_paths())
+        text = self.run_cmd("resolve")[1]
+        brief = self.read("docs/project.md")
+        self.assertNotIn("<<<<<<<", brief, text)
+        self.assertIn("| lint | ruff |", brief)
+        self.assertIn("| build | make |", brief)
+
+    def test_code_is_listed_not_touched(self):
+        def mine():
+            self.write("app.py", "mine\n")
+        def theirs():
+            self.write("app.py", "theirs\n")
+        self.write("app.py", "base\n")
+        self.branches(mine, theirs)
+        before = self.read("app.py")
+        text = self.run_cmd("resolve")[1]
+        self.assertIn("not europa's documents", text)
+        self.assertIn("app.py", text)
+        self.assertEqual(self.read("app.py"), before)
+
+    def test_two_iterations_with_one_number_are_caught(self):
+        import shutil
+        self.scoped()
+        self.run_cmd("iteration", "new", "first")
+        shutil.copytree(ITER1, NESTED_DIR + "/01-other")
+        text = self.run_cmd("check")[1]
+        self.assertIn("01-first and 01-other share the number 01", text)
+
+    def test_the_hook_waits_while_a_merge_is_under_way(self):
+        from europa_lib import cmd_check
+        self.branches(lambda: self.set_fm("next", "mine"), lambda: self.set_fm("next", "theirs"))
+        self.assertEqual(cmd_check.gate(layout.repo_root(), "t"), [])
+
+
+class TestSuggestIteration(NestedFixtures):
+    def test_an_iterations_documents_are_listed_like_any_file(self):
+        self.scoped()
+        self.commit()
+        self.run_cmd("iteration", "new", "first")
+        self.commit()
+        self.patch(ITER1 + "/2-design.md", "## Edit log\n", "## Edit log\n\n- **2026-12-07** — x\n")
+        text = self.run_cmd("git")[1]
+        self.assertIn("modified       %s/2-design.md" % ITER1, text)
+        self.assertNotIn("keep out", text)
+
+
+class TestResolveMerge(unittest.TestCase):
+    """The section merge itself, on texts."""
+
+    def merge(self, ours, base, theirs):
+        from europa_lib import cmd_resolve
+        return cmd_resolve.merge_document(ours, base, theirs)
+
+    def test_evidence_from_both_sides_is_kept_whole(self):
+        base = "# D\n\n## Evidence\n\n```console\n$ a\n```\n"
+        ours = base + "\n```console\n$ b\n```\n"
+        theirs = base + "\n```console\n$ c\n```\n"
+        text, notes, open_ = self.merge(ours, base, theirs)
+        self.assertEqual(open_, [])
+        self.assertEqual(text.count("```"), 6)
+        self.assertLess(text.index("$ b"), text.index("$ c"))
+
+    def test_rows_in_several_tables_of_one_section(self):
+        base = ("## Requirements\n\n### Must\n\n| # | R |\n|---|---|\n| M1 | a |\n| M2 | b |\n\n"
+                "### Should\n\n| # | R |\n|---|---|\n| S1 | c |\n")
+        ours = base.replace("| M1 | a |", "| M1 | a2 |")
+        theirs = base.replace("| M2 | b |", "| M2 | b2 |\n| M3 | new |")
+        text, _, open_ = self.merge(ours, base, theirs)
+        self.assertEqual(open_, [])
+        self.assertIn("| M1 | a2 |\n| M2 | b2 |\n| M3 | new |\n", text)
+
+    def test_the_same_row_changed_both_ways_is_left(self):
+        base = "## Facts\n\n| Fact | Value |\n|---|---|\n| test | — |\n"
+        text, _, open_ = self.merge(base.replace("—", "a"), base, base.replace("—", "b"))
+        self.assertEqual(open_, ["## Facts: test"], "the row in dispute is named")
+        self.assertIn("<<<<<<< ours", text)
+
+    def test_the_gate_keys_are_one_decision(self):
+        base = "---\nphase: 2-design\nstatus: in-progress\nsigned_off: 1-scope\nnext: a\n---\n# B\n"
+        ours = base.replace("status: in-progress", "status: awaiting-signoff")
+        theirs = base.replace("signed_off: 1-scope", "signed_off: 1-scope, 2-design")
+        text, _, open_ = self.merge(ours, base, theirs)
+        self.assertEqual(open_, ["front matter: phase, status, signed_off (one decision)"])
+        self.assertIn("<<<<<<< ours\nphase: 2-design\nstatus: awaiting-signoff\n"
+                      "signed_off: 1-scope\n=======\nphase: 2-design\nstatus: in-progress\n"
+                      "signed_off: 1-scope, 2-design\n>>>>>>> theirs\n", text)
+        # one side changing the gate and the other only next: both kept
+        theirs = base.replace("next: a", "next: b")
+        text, _, open_ = self.merge(ours, base, theirs)
+        self.assertEqual(open_, [])
+        self.assertIn("status: awaiting-signoff\nsigned_off: 1-scope\nnext: b\n", text)
+
+    def test_generated_regions_never_conflict(self):
+        base = "# I\n\n<!-- europa:index -->\nold\n<!-- /europa:index -->\n\nprose\n"
+        text, notes, open_ = self.merge(base.replace("old", "mine"), base,
+                                        base.replace("old", "theirs"))
+        self.assertEqual(open_, [])
+        self.assertIn("mine", text)
+        self.assertIn("generated regions: europa index rewrites them", notes)
 
 
 if __name__ == "__main__":

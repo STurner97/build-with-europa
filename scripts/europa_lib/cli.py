@@ -10,7 +10,7 @@ import sys
 
 from . import (cmd_abandon, cmd_candidates, cmd_check, cmd_evidence, cmd_format, cmd_hook, cmd_id,
                cmd_index, cmd_iteration, cmd_new, cmd_next, cmd_phase, cmd_project, cmd_promote,
-               cmd_signoff, cmd_status, cmd_suggest, layout, state)
+               cmd_git, cmd_resolve, cmd_signoff, cmd_status, layout, state)
 
 COMMANDS = {
     "new": (cmd_new, "scaffold a build, before anything else happens"),
@@ -28,9 +28,14 @@ COMMANDS = {
     "format": (cmd_format, "bring documents to the current templates' layout"),
     "index": (cmd_index, "regenerate the development index and navigation headers"),
     "project": (cmd_project, "read a fact from the project's own documentation"),
-    "suggest": (cmd_suggest, "suggest the files and message for a commit; never makes one"),
+    "git": (cmd_git, "what is waiting to be committed, and the files to keep out; never commits"),
+    "resolve": (cmd_resolve, "settle merge conflicts in europa's documents that need no judgement"),
     "hook": (cmd_hook, "install or remove the sign-off gate"),
 }
+
+
+# Old names still run, so older sessions and build documents that cite them keep working.
+ALIASES = {"suggest": "git"}
 
 
 class Out:
@@ -56,7 +61,7 @@ def main(argv, out=None):
         _help(out)
         return 0 if argv else 2
 
-    name = argv[0]
+    name = ALIASES.get(argv[0], argv[0])
     if name not in COMMANDS:
         out.fail("no such subcommand: %s" % name)
         _help(out)

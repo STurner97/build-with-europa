@@ -1,6 +1,6 @@
 ---
 name: europa
-description: The development workflow for building software in builds — scope, then iterations of design, code and review, then one publish; or a lite build for one piece of work. Formerly pipeline: read "pipeline" in older builds and conversations as this. Use for any multi-phase build work, unprompted in any repository containing docs/development/. Use when starting, resuming or putting down work ("let's build X", "I have an idea for", "what's next", "where were we", "resume"); at any mention of a build, an iteration, a phase (scope, requirements, design, code, development, review, publish), a MoSCoW list, a Won't-have, an acceptance or a sign-off; when the developer says "looks good", "approved", "go ahead", "sign it off"; when they say to scrap, abandon or cancel a build or an iteration; when asked to set up a project, go live, or update the project brief; and whenever a request implies a feature large enough to need scoping before coding. Optional argument names a phase or action: /europa code.
+description: The development workflow for building software in builds — scope, then iterations of design, code and review, then one publish; or a lite build for one piece of work. Formerly pipeline: read "pipeline" in older builds and conversations as this. Use for any multi-phase build work, unprompted in any repository containing docs/development/. Use when starting, resuming or putting down work ("let's build X", "I have an idea for", "what's next", "where were we", "resume"); at any mention of a build, an iteration, a phase (scope, requirements, design, code, development, review, publish), a MoSCoW list, a Won't-have, an acceptance or a sign-off; when the developer says "looks good", "approved", "go ahead", "sign it off"; when they say to scrap, abandon or cancel a build or an iteration; when asked to set up a project, go live, or update the project brief; when a commit is due or a merge conflicts in docs/development; and whenever a request implies a feature large enough to need scoping before coding. Optional argument names a phase or action: /europa code.
 ---
 
 # Europa
@@ -31,6 +31,8 @@ not from memory of an earlier session:
 | `abandon` | [actions/abandon.md](actions/abandon.md) | Stopping a build or an iteration for good |
 | `docs` | [actions/docs.md](actions/docs.md) | The project brief, a state file, a binding decision, the index |
 | `init` | [actions/init.md](actions/init.md) | A project that has never used europa (no `docs/project.md`) |
+| `git` | [actions/git.md](actions/git.md) | Turning pending changes into commits: the groups, the messages, the commands |
+| `resolve` | [actions/resolve.md](actions/resolve.md) | A merge that conflicts in `docs/development/` or the brief |
 
 With no argument, read the file for the phase the build is in; `awaiting-signoff` means
 signoff. A new idea in a set-up project means scope. A one-line fix needs no build: say so and
@@ -86,11 +88,9 @@ in the state file of its level, put the question to the developer, and stop. `eu
 refuses an unsigned predecessor and a `Stop` hook blocks a turn that leaves bookkeeping adrift:
 release it by fixing what it reports, never by switching it off.
 
-**Never commit.** Not code, documents, state files, the index or a rollback. Run
-`europa suggest`, fill in `<what changed>` in the style its examples show, and give the
-developer the commits. Do it after the scope and each design are written, when tests pass,
-before any sign-off, and after a sign-off rewrites state files. Never run the `git add` or
-`git commit` it prints.
+**Never commit.** Not code, documents, state files, the index or a rollback. When a commit is
+due, follow [actions/git.md](actions/git.md): group the pending files by change, write each
+message, and give the developer the commands. Never run them yourself.
 
 **Project facts live in `docs/project.md`**, read with `europa project <fact>`: the stack, the
 test, build and deploy commands, how a change reaches users, branch and commit conventions.
@@ -173,7 +173,8 @@ reference, including every check code: [reference/dispatcher.md](reference/dispa
 | `check [build]` | Validate. Run before asking for sign-off |
 | `signoff [build]` | Record the developer's sign-off of the phase in progress |
 | `evidence [--build <b>] <command…>` | Run a command; quote it and its output in the phase document |
-| `suggest [--build <b>] [--all]` | The commits the developer should make. Read-only |
+| `git` | What is waiting to be committed, and the files to keep out. Read-only (was `suggest`) |
+| `resolve [--dry-run]` | Settle merge conflicts in europa's documents that need no judgement. Never stages |
 | `candidates [--all]` | What the last finished build left for the next |
 | `abandon [build] [--iteration <n>] [--dry-run] [--keep <path>]` | Stop for good; keep documents, roll back code |
 | `project [fact]` | Read a project fact |

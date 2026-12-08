@@ -11,7 +11,7 @@ import re
 import shutil
 import subprocess
 
-from . import build_id, layout, model, nested, state
+from . import build_id, cmd_resolve, layout, model, nested, state
 
 MOSCOW_HEADINGS = [
     (re.compile(r"^#{2,4}\s+Must\s+have", re.I), "M"),
@@ -84,6 +84,32 @@ def bookkeeping_only(problems):
 
 def validate(root, build):
     """Every problem with one build, as (code, message)."""
+    markers = [("C32", "%s still has merge conflict markers; europa resolve settles what it can"
+                 % name) for name in _conflict_markers(root, build)]
+    if any(message.startswith("0-build.md ") for _, message in markers):
+        return markers  # the state file cannot be read until they are gone
+    return markers + _validate(root, build)
+
+
+def _conflict_markers(root, build):
+    """The build's documents, relative to its folder, that hold a merge conflict marker."""
+    folder = layout.build_dir(root, build)
+    found = []
+    for here, _, files in os.walk(folder):
+        for name in sorted(files):
+            if not name.endswith(".md"):
+                continue
+            try:
+                with open(os.path.join(here, name), encoding="utf-8") as fh:
+                    text = fh.read()
+            except (OSError, UnicodeDecodeError):
+                continue
+            if cmd_resolve.has_markers(text):
+                found.append(os.path.relpath(os.path.join(here, name), folder))
+    return sorted(found)
+
+
+def _validate(root, build):
     problems = []
     path = layout.state_path(root, build)
     if not os.path.exists(path):
@@ -535,6 +561,14 @@ def _one_in_progress(fm, iterations):
         if name != current:
             problems.append(("C28", "%s is in progress but the build's iteration: does not name "
                                     "it" % name))
+    numbers = {}
+    for name in iterations:
+        numbers.setdefault(build_id.iteration_number(name), []).append(name)
+    for number, names in sorted(numbers.items()):
+        if len(names) > 1:
+            # two branches each started the next iteration; one must be renumbered by hand
+            problems.append(("C28", "%s share the number %02d; renumber one (git mv) and its "
+                                    "links" % (" and ".join(sorted(names)), number)))
     return problems
 
 
@@ -1332,11 +1366,15 @@ def gate(root, me):
     """What the Stop hook blocks on: (build, code, message) across the builds this developer
     owns. A teammate's merged-in build is its owner's to finish, and is left to their sessions;
     a build with no owner predates owners and is everyone's."""
+    if cmd_resolve.unmerged(root):
+        return []  # a merge is under way: europa resolve, then the developer, settle it
     blocking = []
     for build in layout.builds(root):
         try:
             fm, _ = state.read(layout.state_path(root, build))
         except (OSError, state.StateError):
+            blocking += [(build, code, message) for code, message in validate(root, build)
+                         if code == "C32"]
             continue
         owner = fm.get("owner", "")
         if owner and me and owner != me:
