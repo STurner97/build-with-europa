@@ -48,10 +48,13 @@ its parts and write the rest by the rules below. Without one, best practice:
 3. **No internal references.** No requirement, feature, issue or check ids (M4, F2, I1, MC3), no
    build ids or titles, no phase or workflow terms (`3-code`, design agreed, review, sign-off),
    and no file names unless the file itself is the subject.
-4. **Specific verbs.** Never `Update`, `Fix` or `Change` on their own, and never `misc`,
+4. **Nothing about time.** No date, day, "today", "tomorrow", "now", "for the release", "after
+   the incident" or "identified on 21-07-2026". A commit records what changed; git records when,
+   and a time word is wrong by the next day.
+5. **Specific verbs.** Never `Update`, `Fix` or `Change` on their own, and never `misc`,
    `tweaks` or `WIP`.
-5. **One line, no body.**
-6. **Nothing the project does not use**: no `feat:` prefixes, emoji or ticket numbers unless the
+6. **One line, no body.**
+7. **Nothing the project does not use**: no `feat:` prefixes, emoji or ticket numbers unless the
    brief's form has them.
 
 | Weak | Better |
@@ -61,6 +64,8 @@ its parts and write the rest by the rules below. Without one, best practice:
 | `Invoice export: design signed off` | `Plan overnight invoice exports` |
 | `Review: I1 fixed, final acceptance passed` | `Round invoice totals once, after adding lines` |
 | `Update docs` | `List the config change invoice exports need` |
+| `Go-live set for tomorrow` | `Plan the invoice export go-live` |
+| `Fix issue identified on 21-07-2026` | `Stop invoice totals doubling VAT` |
 
 ## 4. Hand over
 

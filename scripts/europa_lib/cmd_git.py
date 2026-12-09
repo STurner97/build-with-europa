@@ -13,7 +13,7 @@ import re
 from . import cmd_check, gitread, layout, state
 
 BEST_PRACTICE = ("best practice: an imperative subject (\"Add...\", \"Stop...\"), capitalised, "
-                 "about 50 characters, no full stop, no body")
+                 "about 50 characters, no full stop, no body, nothing about time (dates, today, tomorrow)")
 # Run-time output that is not meant for the repository: a .gitignore entry, never a commit.
 ARTEFACTS = ("bin", "obj", "node_modules", "__pycache__", ".vs", ".idea", "TestResults",
              "*.log", "*.pyc", "*.user", "*.suo", "*.db", "*.sqlite", "*.tmp", ".DS_Store")
@@ -162,4 +162,4 @@ def message_form(root):
         return BEST_PRACTICE
     ticked = re.search(r"`([^`]+)`", value)
     form = (ticked.group(1) if ticked else value).strip()
-    return "%s  (the brief's `commits` fact); the rest by best practice, no body" % form
+    return "%s  (the brief's `commits` fact); the rest by best practice, no body, nothing about time" % form
