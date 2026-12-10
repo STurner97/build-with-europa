@@ -11,8 +11,8 @@ If no build exists for this idea, recommend lite or iterations with the reason
 ~/.claude/skills/europa/scripts/europa phase 1-scope
 ```
 
-A fresh session reads the build's state file, `docs/project.md`, and whatever the candidates
-point at; nothing else from earlier builds unless a candidate needs it. In an **old flat build**
+A fresh session reads the build's state file, `docs/project.md`, whatever the candidates point
+at, and the earlier builds `europa history` finds for the idea. In an **old flat build**
 this phase is `1-requirements`, with no outcomes or iteration plan.
 
 ## Start from the candidates
@@ -29,6 +29,22 @@ needs the developer's explicit yes** before it becomes a requirement. One they t
 into Won't-have as Dropped, so it is not offered again. The exception is a **fix**, a defect
 against behaviour an earlier build agreed: it goes in marked `fix` in the Agreed column, still
 shown to the developer.
+
+## Earlier work in the same area
+
+`candidates` covers only the last finished build. Before you propose a requirement, find every
+build that worked where this idea will:
+
+```
+~/.claude/skills/europa/scripts/europa history <path or word>...
+```
+
+Give it the folders and files the idea will change, and the words a document about it would
+use ("waitlist", not "students"). Prefer paths: a broad word matches most builds. For each
+build it lists, read its scope's Won't-have, its design's decisions, and the code document's
+*How it works*. A requirement that reverses an earlier decision, or brings back something
+an earlier build dropped, says so openly, with that build's reason; the developer decides. When
+history finds nothing, say so: the area has no recorded design.
 
 ## A conversation, not a form
 

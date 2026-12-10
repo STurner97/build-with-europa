@@ -1,6 +1,6 @@
 ---
 name: europa
-description: The development workflow for building software in builds — scope, then iterations of design, code and review, then one publish; or a lite build for one piece of work. Formerly pipeline: read "pipeline" in older builds and conversations as this. Use for any multi-phase build work, unprompted in any repository containing docs/development/. Use when starting, resuming or putting down work ("let's build X", "I have an idea for", "what's next", "where were we", "resume"); at any mention of a build, an iteration, a phase (scope, requirements, design, code, development, review, publish), a MoSCoW list, a Won't-have, an acceptance or a sign-off; when the developer says "looks good", "approved", "go ahead", "sign it off"; when they say to scrap, abandon or cancel a build or an iteration; when asked to set up a project, go live, or update the project brief; when a commit is due or a merge conflicts in docs/development; when asked to audit code against design patterns or code standards; and whenever a request implies a feature large enough to need scoping before coding. Optional argument names a phase or action: /europa code.
+description: The development workflow for building software in builds — scope, then iterations of design, code and review, then one publish; or a lite build for one piece of work. Formerly pipeline: read "pipeline" in older builds and conversations as this. Use for any multi-phase build work, unprompted in any repository containing docs/development/: starting, resuming or putting down work; any mention of a build, an iteration, a phase, a MoSCoW list, a Won't-have, an acceptance or a sign-off, including the developer approving a phase; scrapping a build or an iteration; setting up a project, going live or updating the project brief; a commit due or a merge conflict in docs/development; auditing code against design patterns or code standards; and any request for a feature large enough to need scoping first. Optional argument names a phase or action: /europa code.
 ---
 
 # Europa
@@ -101,8 +101,10 @@ step only a person can do is `manual: <who does what>`: prepare it, verify it, n
 **Evidence, not assertion.** Every claim about a system you do not control quotes the command
 and output that prove it, captured with `europa evidence`. A failed command is evidence too.
 
-**Read before you write.** Read the project's documentation and recorded decisions first. A
-recorded decision binds until the developer changes it; never dismiss documentation as legacy.
+**Read before you write.** Read the project's documentation and recorded decisions first, and
+the earlier builds that worked in the same area: `europa history` finds them, in scope and in
+design. A recorded decision binds until the developer changes it; never dismiss documentation
+as legacy.
 
 **Suggest, never assume.** Every requirement is the developer's. Where something reads two ways,
 write both readings and ask.
@@ -177,6 +179,7 @@ reference, including every check code: [reference/dispatcher.md](reference/dispa
 | `git` | What is waiting to be committed, and the files to keep out. Read-only (was `suggest`) |
 | `resolve [--dry-run]` | Settle merge conflicts in europa's documents that need no judgement. Never stages |
 | `candidates [--all]` | What the last finished build left for the next |
+| `history <path\|word>...` | Earlier builds that changed those files or wrote about them. Read them first |
 | `abandon [build] [--iteration <n>] [--dry-run] [--keep <path>]` | Stop for good; keep documents, roll back code |
 | `project [fact]` | Read a project fact |
 | `index` | Regenerate the development index and navigation |

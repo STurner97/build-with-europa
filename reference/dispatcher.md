@@ -158,6 +158,17 @@ rollback without committing, sets `status: abandoned` and `next`, records `rolle
 Read-only. Quotes what the last finished build (or, with `--all`, every one) left: unsettled
 Won't-have rows, review issues sized outside the build, and review's next steps.
 
+### `history <path|word>... [--build <build>]`
+
+Read-only. Every earlier build that changed a file whose path contains a term, or whose
+documents name one, case ignored, newest first by its latest commit. A file term is looked for
+in documents by its name alone. A build's files are those changed outside `docs/development`
+from the first commit of its folder to its `accepted:` commit, or its folder's last commit while
+it has none; builds that ran side by side can show each other's files. For each build it prints
+the folder, where it stands, its title, up to five matching files, and each document that names
+a term with the number of lines that do. It leaves out the build asking: the current build, or
+the one named with `--build`.
+
 ### `format [build] [--upgrade] [--dry-run]`
 
 Old flat builds: known sections into template order, renamed headings renamed, missing required

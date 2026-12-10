@@ -6,7 +6,8 @@ implementation code until the developer approves it. Model: **opus**.
 
 `europa iteration new <slug>` creates the iteration's folder and its `2-design.md`. A fresh
 session reads the build's and the iteration's state files, `1-scope.md` (its research list above
-all), earlier iterations' designs this one builds on, and `docs/project.md`. In an **old flat
+all), earlier iterations' designs this one builds on, earlier builds that changed the same code,
+and `docs/project.md`. In an **old flat
 build** the design covers every Must in `1-requirements.md`, and there is no `takes:`.
 
 ## Choose what the iteration takes
@@ -36,9 +37,14 @@ Say so under *User interface*, so code writes that text the same way.
 ## Research first
 
 Work through the scope's research topics that bear on this iteration, and anything earlier
-iterations left open, before designing. Every claim about a system you do not control is backed
-by `europa evidence <command>`, which appends the command and its verbatim output to the design;
-`check` needs at least one evidence block (C10). Method: [../reference/research.md](../reference/research.md).
+iterations left open, before designing. Once the design names the files it will change, run
+`europa history` on them: scope searched by idea, design by code, and the two find different
+builds. Read each build it lists that scope did not, above all the code document's *How it
+works*: what looks wrong but is deliberate there binds this design too.
+
+Every claim about a system you do not control is backed by `europa evidence <command>`, which
+appends the command and its verbatim output to the design; `check` needs at least one evidence
+block (C10). Method: [../reference/research.md](../reference/research.md).
 
 ## Push back openly
 

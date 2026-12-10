@@ -8,9 +8,10 @@ a worse agent, not a better script.
 
 import sys
 
-from . import (cmd_abandon, cmd_candidates, cmd_check, cmd_evidence, cmd_format, cmd_hook, cmd_id,
-               cmd_index, cmd_iteration, cmd_new, cmd_next, cmd_phase, cmd_project, cmd_promote,
-               cmd_git, cmd_resolve, cmd_signoff, cmd_status, layout, state)
+from . import (cmd_abandon, cmd_candidates, cmd_check, cmd_evidence, cmd_format, cmd_history,
+               cmd_hook, cmd_id, cmd_index, cmd_iteration, cmd_new, cmd_next, cmd_phase,
+               cmd_project, cmd_promote, cmd_git, cmd_resolve, cmd_signoff, cmd_status, layout,
+               state)
 
 COMMANDS = {
     "new": (cmd_new, "scaffold a build, before anything else happens"),
@@ -23,6 +24,7 @@ COMMANDS = {
     "signoff": (cmd_signoff, "record the developer's sign-off of the current phase"),
     "abandon": (cmd_abandon, "stop a build for good: keep its documents, roll back its code"),
     "candidates": (cmd_candidates, "what earlier builds left for the next one to consider"),
+    "history": (cmd_history, "earlier builds that changed or wrote about a path or a word"),
     "check": (cmd_check, "validate the bookkeeping and the documents"),
     "evidence": (cmd_evidence, "run a command and quote it verbatim into the phase document"),
     "format": (cmd_format, "bring documents to the current templates' layout"),

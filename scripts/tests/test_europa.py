@@ -3472,5 +3472,85 @@ class TestResolveMerge(unittest.TestCase):
         self.assertIn("generated regions: europa index rewrites them", notes)
 
 
+class TestHistory(Base):
+    """history: earlier builds that changed a path or wrote about a word, for a new build to read
+    before it proposes anything."""
+
+    def build(self, slug):
+        self.run_cmd("new", slug, "--lite", "--title", slug.capitalize())
+        return [b for b in os.listdir("docs/development") if b.endswith("." + slug)][0]
+
+    def code(self, path, text="x"):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        self.write(path, text)
+        self.commit()
+
+    def accept(self, build):
+        path = "docs/development/%s/0-build.md" % build
+        fm, body = state.read(path)
+        fm["accepted"] = self.head()
+        state.write(path, fm, body)
+        self.commit()
+
+    def test_a_path_finds_the_build_that_changed_it_up_to_its_accepted_commit(self):
+        registers = self.build("registers")
+        self.commit()
+        self.code("App/Registers/Marks.cs")
+        self.accept(registers)
+        self.code("App/Registers/Later.cs")
+        code, text = self.run_cmd("history", "App/Registers", "--build", "none")
+        self.assertEqual(code, 0, text)
+        self.assertIn("docs/development/%s/  in progress, 1-scope: Registers" % registers, text)
+        self.assertIn("changed  App/Registers/Marks.cs\n", text)
+        self.assertNotIn("Later.cs", text, "a change after the accepted commit is not the build's")
+
+    def test_an_unaccepted_build_ends_at_the_last_commit_of_its_folder(self):
+        marks = self.build("marks")
+        self.commit()
+        self.code("App/Marks.cs")
+        self.code("docs/development/%s/3-code.md" % marks, "# Code\n")
+        self.code("App/Unrelated.cs")
+        text = self.run_cmd("history", "App/", "--build", "none")[1]
+        self.assertIn("changed  App/Marks.cs", text)
+        self.assertNotIn("Unrelated.cs", text)
+
+    def test_a_word_finds_documents_that_name_it_but_not_generated_or_commented_text(self):
+        first = self.build("first")
+        second = self.build("second")
+        self.write("docs/development/%s/2-design.md" % first,
+                   "# Design\n\n<!-- europa:nav -->\nWaitlist link\n<!-- /europa:nav -->\n"
+                   "<!-- the Waitlist prompt -->\nThe waitlist keeps order.\nWAITLIST again.\n")
+        self.write("docs/development/%s/2-design.md" % second,
+                   "# Design\n\n<!-- pipeline:nav -->\nwaitlist\n<!-- /pipeline:nav -->\n")
+        self.commit()
+        text = self.run_cmd("history", "waitlist", "--build", "none")[1]
+        self.assertIn("read     2-design.md (2)", text, "case ignored, nav and comments not")
+        self.assertNotIn(second, text)
+
+    def test_a_file_is_searched_for_in_documents_by_its_name(self):
+        first = self.build("first")
+        self.write("docs/development/%s/3-code.md" % first, "# Code\n\nSee `Marks.cs`.\n")
+        self.commit()
+        text = self.run_cmd("history", "App/Registers/Marks.cs", "--build", "none")[1]
+        self.assertIn("read     3-code.md (1)", text)
+
+    def test_the_build_asking_is_left_out_and_builds_come_newest_first(self):
+        old = self.build("old")
+        new = self.build("new")
+        asking = self.build("asking")
+        for build in (old, new, asking):
+            self.code("docs/development/%s/1-scope.md" % build, "# Scope\n\nExports.\n")
+        text = self.run_cmd("history", "exports", "--build", asking)[1]
+        self.assertIn("(leaving out %s)" % asking, text)
+        self.assertNotIn("docs/development/%s/" % asking, text)
+        self.assertLess(text.index(new), text.index(old))
+
+    def test_nothing_found_and_no_terms(self):
+        self.build("only")
+        self.assertIn("no earlier build changed a file or wrote a document matching: zebra",
+                      self.run_cmd("history", "zebra")[1])
+        self.assertEqual(self.run_cmd("history")[0], 2)
+
+
 if __name__ == "__main__":
     unittest.main()
