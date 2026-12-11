@@ -6,12 +6,13 @@ stated in the europa skill rather than discovered here.
 """
 
 import datetime
+import json
 import os
 import re
 import shutil
 import subprocess
 
-from . import build_id, cmd_resolve, layout, model, nested, state
+from . import build_id, cmd_resolve, docs, gitread, layout, model, nested, state
 
 MOSCOW_HEADINGS = [
     (re.compile(r"^#{2,4}\s+Must\s+have", re.I), "M"),
@@ -88,7 +89,135 @@ def validate(root, build):
                  % name) for name in _conflict_markers(root, build)]
     if any(message.startswith("0-build.md ") for _, message in markers):
         return markers  # the state file cannot be read until they are gone
-    return markers + _validate(root, build)
+    lost = _vanished(root, build)
+    damage = _damaged(root, build)
+    if not damage:
+        return markers + lost + _validate(root, build)
+    if any(message.startswith("0-build.md ") for _, message in damage):
+        return markers + damage + lost  # the state file cannot be read until it is restored
+    # the completeness checks would read the loss as work not yet done, and ask for new content
+    return markers + damage + lost + bookkeeping_only(_validate(root, build))
+
+
+# A phase or state document, by name: 1-scope.md, 0-iteration.md.
+PHASE_DOCUMENT = re.compile(r"^\d-[a-z-]+\.md$")
+HEADING = re.compile(r"^#{2,4}\s+(.+?)\s*$")
+
+
+def _damaged(root, build):
+    """C33: a document emptied or cut short, as a bad write leaves it. Truncation takes the tail,
+    so a document of a build of iterations or a lite build that lacks its template's last heading
+    is cut short. Old flat builds are only tested for emptiness: their templates have changed."""
+    folder = layout.build_dir(root, build)
+    try:
+        fm = state.read(layout.state_path(root, build))[0]
+        kind = "lite" if model.is_lite(fm) else "nested" if model.has_iterations(fm) else None
+    except (OSError, state.StateError):
+        kind = None
+    problems = []
+    for here, folders, files in os.walk(folder):
+        folders.sort()
+        for name in sorted(files):
+            if not PHASE_DOCUMENT.match(name):
+                continue
+            path = os.path.join(here, name)
+            label = os.path.relpath(path, folder)
+            text = _read(path)
+            if not text.strip():
+                problems.append(("C33", "%s is empty. Restore it from git or from the session "
+                                        "that wrote it; never write it afresh to satisfy check"
+                                 % label))
+                continue
+            wanted = _template_headings(kind, name)
+            have = _headings(text)
+            if not wanted or wanted[-1] in have:
+                continue
+            missing = [h for h in wanted if h not in have]
+            problems.append(("C33", "%s ends without its %r heading, so it looks cut short "
+                                    "(missing: %s). Restore it from git or from the session that "
+                                    "wrote it; never write the missing sections afresh"
+                             % (label, wanted[-1], ", ".join(missing))))
+    return problems
+
+
+def _template_headings(kind, name):
+    """The section headings of the template a document was made from, in order; [] if none."""
+    if name.startswith("0-"):
+        return []  # a state file is read by its front matter, not its sections
+    if kind == "lite":
+        template = "lite/%s" % name
+    elif kind == "nested" and name in ("1-scope.md", "5-publish.md"):
+        template = "build/%s" % name
+    elif kind == "nested":
+        template = "iteration/%s" % name
+    else:
+        return []
+    if not os.path.exists(os.path.join(docs.TEMPLATES, template)):
+        return []
+    names = []
+    for line in state.strip_comments(docs.template(template, {})).split("\n"):
+        match = HEADING.match(line)
+        if match:
+            names.append(_heading_name(match.group(1)))
+    return names
+
+
+def _headings(text):
+    return {_heading_name(m.group(1)) for m in map(HEADING.match, text.split("\n")) if m}
+
+
+def _heading_name(heading):
+    """A heading as compared: before any dash aside, under its current name, any case."""
+    name = re.split(r"\s+[—–-]\s+", heading.replace("’", "'"))[0].strip()
+    return model.HEADING_ALIASES.get(name, name).lower()
+
+
+def _vanished(root, build):
+    """C34: a requirement id the scope once held is gone, and no dated Edit log line names it.
+    Coverage (C27) counts only the rows that remain, so a deleted row would otherwise pass. Each
+    check adds the ids it sees to an untracked list under the repository's git folder."""
+    folder = layout.build_dir(root, build)
+    scope = next((os.path.join(folder, name) for name in ("1-scope.md", "1-requirements.md")
+                  if os.path.exists(os.path.join(folder, name))), None)
+    git_dir = gitread.read(root, "rev-parse", "--absolute-git-dir", tolerate_failure=True).strip()
+    if scope is None or not git_dir:
+        return []
+    memory = os.path.join(git_dir, "europa", "requirement-ids", "%s.json" % build)
+    text = _read(scope)
+    present = {m.group(1) for m in map(ROW_ID.match, text.split("\n")) if m}
+    known = _remembered(memory)
+    if not present <= known:
+        _remember(memory, known | present)
+    logged = "\n".join(line for line in _section(text, EDIT_LOG_HEADING) or []
+                       if DATED_ENTRY.match(line))
+    gone = [rid for rid in sorted(known - present, key=lambda rid: ("MSCW".index(rid[0]),
+                                                                  int(rid[1:])))
+            if not re.search(r"\b%s\b" % rid, logged)]
+    if not gone:
+        return []
+    return [("C34", "%s %s in %s and %s gone, and no dated Edit log line names %s. Restore what "
+                    "was lost; for a row the developer dropped, say so in the Edit log "
+                    "(- **YYYY-MM-DD** — %s dropped: why)"
+             % (", ".join(gone), "was" if len(gone) == 1 else "were", os.path.basename(scope),
+                "is" if len(gone) == 1 else "are", "it" if len(gone) == 1 else "them", gone[0]))]
+
+
+def _remembered(path):
+    """The ids recorded for a scope. A missing or unreadable record is an empty one: it costs a
+    missed C34, never a false one."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return set(json.load(fh))
+    except (OSError, ValueError, TypeError):
+        return set()
+
+
+def _remember(path, ids):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    scratch = path + ".tmp"
+    with open(scratch, "w", encoding="utf-8") as fh:
+        json.dump(sorted(ids), fh)
+    os.replace(scratch, path)
 
 
 def _conflict_markers(root, build):
@@ -1374,7 +1503,7 @@ def gate(root, me):
             fm, _ = state.read(layout.state_path(root, build))
         except (OSError, state.StateError):
             blocking += [(build, code, message) for code, message in validate(root, build)
-                         if code == "C32"]
+                         if code in ("C32", "C33")]
             continue
         owner = fm.get("owner", "")
         if owner and me and owner != me:

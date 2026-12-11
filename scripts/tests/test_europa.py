@@ -2352,6 +2352,63 @@ class TestNestedChecks(NestedFixtures):
         self.assertIn("C16", self.codes())
 
 
+class TestDamage(NestedFixtures):
+    """C33 and C34: a document a bad write emptied or cut short, and a requirement that vanished
+    without a word, are reported as damage to restore, not as work to write."""
+
+    SCOPE = NESTED_DIR + "/1-scope.md"
+
+    def drafted(self):
+        self.run_cmd("new", "thing")
+        self.good_brief()
+        self.run_cmd("phase", "1-scope")
+        self.good_scope(extra=(("M2", "Must have"),))
+        text = self.run_cmd("check")[1]
+        self.assertNotIn("C33", text)
+        self.assertNotIn("C34", text)
+
+    def test_an_emptied_scope_is_damage_and_names_what_it_held(self):
+        self.drafted()
+        self.write(self.SCOPE, "")
+        text = self.run_cmd("check")[1]
+        self.assertIn("C33  1-scope.md is empty. Restore it", text)
+        self.assertIn("C34  M1, M2, W1 were in 1-scope.md and are gone", text)
+        for code in ("C7", "C8", "C19"):
+            self.assertNotIn(code, text, "the loss is not work still to write")
+
+    def test_a_scope_cut_short_is_damage(self):
+        self.drafted()
+        text = self.read(self.SCOPE)
+        self.write(self.SCOPE, text[:text.index("### Won't have")])
+        found = self.run_cmd("check")[1]
+        self.assertIn("C33  1-scope.md ends without its 'edit log' heading", found)
+        self.assertIn("won't have", found)
+        self.assertIn("C34  W1 was in 1-scope.md", found)
+
+    def test_a_row_deleted_without_a_word_fails_until_the_edit_log_says_why(self):
+        self.drafted()
+        self.write(self.SCOPE, "\n".join(l for l in self.read(self.SCOPE).split("\n")
+                                         if not l.startswith("| M2 |")))
+        self.assertIn("C34  M2 was in 1-scope.md and is gone", self.run_cmd("check")[1])
+        self.patch(self.SCOPE, "## Edit log\n",
+                   "## Edit log\n\n- **2026-12-11** — M2 dropped: the developer ruled it out\n")
+        self.assertNotIn("C34", self.run_cmd("check")[1])
+
+    def test_an_emptied_state_file_is_damage_alone_and_the_gate_blocks_it(self):
+        from europa_lib import cmd_check
+        self.drafted()
+        self.write(NESTED_STATE, "")
+        text = self.run_cmd("check")[1]
+        self.assertIn("C33  0-build.md is empty", text)
+        self.assertNotIn("C1 ", text)
+        self.assertIn("C33", [code for _, code, _ in cmd_check.gate(layout.repo_root(), "t")])
+
+    def test_a_heading_with_an_aside_still_counts(self):
+        self.drafted()
+        self.patch(self.SCOPE, "## Edit log\n", "## Edit log — what changed, and why\n")
+        self.assertNotIn("C33", self.run_cmd("check")[1])
+
+
 class TestAdopt(NestedFixtures):
     """Old flat builds adopted as iterations, going live with the build."""
 

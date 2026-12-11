@@ -4,7 +4,8 @@
 
 Every command prints what it changed, one line each; is idempotent; exits `0` on success, `1` on
 a validation failure, `2` on a usage error; touches only front matter (except `evidence`, which
-appends, and `format`, which moves sections); and **never invents content**.
+appends, and `format`, which moves sections); and **never invents content**. Outside the
+documents it writes only the untracked id list of C34, under the git folder.
 
 A command that takes an optional build uses the folder you are in, else the only unfinished
 build, else the only unfinished build owned by the current git user. With several, it says so:
@@ -89,6 +90,8 @@ prints the `git push <remote> <tags>` command. It never pushes.
 | C30 | Every `adopted:` build is an old flat build here, not abandoned, review signed off, adopted once; `published_by:` names its adopter |
 | C31 | Lite builds: every rated-check table rates each row 1 to 3 for likelihood and impact with the *Who* the rating gives; the design has a row for every Must; from code on, every row has a result its *Who* allows |
 | C32 | No document in the build holds a merge conflict marker |
+| C33 | No phase or state document is empty; in a build of iterations or a lite build, no phase document lacks its template's last heading (it was cut short) |
+| C34 | Every requirement id the scope has held is still in it, or a dated **Edit log** line names it |
 
 **By kind.** In a build of iterations the scope's checks (C7, C8, C22) run on `1-scope.md`, and
 each iteration is held to its own design (C9, C10, over its `takes`), acceptance (C17), review
@@ -104,6 +107,15 @@ owed. HTML comments, fenced blocks and inline code are stripped before checking.
 while a phase is in progress: `signoff` enforces them, the `Stop` hook ignores them while a phase
 is `in-progress` or `blocked`. **C26** is about the machine, not the work: reported, never
 blocked on by the hook. An abandoned build is held to C1–C6, C11–C15 and C18 only.
+
+**Damage** (C33, C34) is a bad write, not unfinished work, so the hook blocks on it in any
+phase. While a document is damaged the completeness checks are left out, because they would
+read the loss as sections still to write; an empty `0-build.md` is reported alone. The fix is
+to restore the document from git or from the session that wrote it, never to write new
+content. For C34, `check` adds each scope's ids to an untracked list,
+`europa/requirement-ids/<build>.json` in the repository's git folder. An id is reported only
+once that list has seen it. Deleting the list forgets only ids already gone; the next `check`
+records the scope as it stands.
 
 ### `evidence [--build <build>] <command…>`
 

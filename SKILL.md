@@ -151,6 +151,13 @@ nothing from an earlier session that is not written down.
   `europa iteration new` only: never write or guess one.
 - **Keep the templates' shape**: `check` matches text (rows start `| M1 |`, questions are
   `O<n>`). Answer the HTML-comment prompts, then delete them. No `TODO` or `TBD` at a gate.
+- **Change a document with the Edit tool**, one exact passage at a time: it fails loudly when
+  the text is not there and cannot leave a file blank. Never rewrite a whole document from a
+  script. Until the developer's first commit, a document has no other copy. If a script must
+  write one, it writes a temporary file, checks it (headings, row ids), then renames it into
+  place, and it fails rather than write anything else. When `check` reports a document damaged
+  (C33) or a requirement gone (C34), restore what was there from git or this session; never
+  write new content to clear the check.
 - **A green `check` means the bookkeeping is consistent, not that the documents are right.** A
   design that contradicts itself or a stale paragraph is yours to catch.
 - Hard wrap at 95 columns at clause boundaries, so diffs stay reviewable. Relative links.
