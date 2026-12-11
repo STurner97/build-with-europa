@@ -1,6 +1,6 @@
 ---
 name: europa
-description: The development workflow for building software in builds — scope, then iterations of design, code and review, then one publish; or a lite build for one piece of work. Formerly pipeline: read "pipeline" in older builds and conversations as this. Use for any multi-phase build work, unprompted in any repository containing docs/development/: starting, resuming or putting down work; any mention of a build, an iteration, a phase, a MoSCoW list, a Won't-have, an acceptance or a sign-off, including the developer approving a phase; scrapping a build or an iteration; setting up a project, going live or updating the project brief; a commit due or a merge conflict in docs/development; auditing code against design patterns or code standards; and any request for a feature large enough to need scoping first. Optional argument names a phase or action: /europa code.
+description: The development workflow for building software in builds — scope, then iterations of design, code and review, then one publish; or a lite build for one piece of work. Formerly pipeline: read "pipeline" in older builds and conversations as this. Use for any multi-phase build work, unprompted in any repository containing docs/development/: starting, resuming or putting down work; any mention of a build, an iteration, a phase, a MoSCoW list, a Won't-have, an acceptance or a sign-off, including the developer approving a phase; scrapping a build or an iteration; setting up a project, going live or updating the project brief; a commit due or a merge conflict in docs/development; auditing code against design patterns or code standards; improving Europa itself after a session showed a gap; and any request for a feature large enough to need scoping first. Optional argument names a phase or action: /europa code.
 ---
 
 # Europa
@@ -34,6 +34,7 @@ not from memory of an earlier session:
 | `git` | [actions/git.md](actions/git.md) | Turning pending changes into commits: the groups, the messages, the commands |
 | `resolve` | [actions/resolve.md](actions/resolve.md) | A merge that conflicts in `docs/development/` or the brief |
 | `audit` | [actions/audit.md](actions/audit.md) | Code against design patterns and code standards: in every iteration of a build (`standards: on`), or when asked |
+| `improve` | [actions/improve.md](actions/improve.md) | Changing Europa itself after this session showed a gap: a rule or check that let a mistake through, or a step that was awkward |
 
 With no argument, read the file for the phase the build is in; `awaiting-signoff` means
 signoff. A new idea in a set-up project means scope. A one-line fix needs no build: say so and
