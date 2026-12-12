@@ -36,9 +36,12 @@
 
 ## Manual checks
 
-<!-- For code behind a seam that cannot be unit tested. The agent runs every command; the
-     developer does only what needs a person -- an in-game action, a look at a screen -- and
-     reports what they see. Record real results, never "should pass". -->
+<!-- For code behind a seam that cannot be unit tested. The agent prepares and runs everything it
+     can; the developer does only what needs a person -- a click, a choice in a dialog, a look at
+     a screen -- and reports what they see. Each row is one line. Below the table, each check the
+     developer does has a walkthrough: `### Check <n>: <what it proves>` with Setup (full paths),
+     numbered Steps (where, the exact value, what to expect), Report and Cleanup. The code phase
+     explains it. Record real results, never "should pass". -->
 
 | # | Check | How | Result |
 |---|---|---|---|

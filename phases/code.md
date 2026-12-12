@@ -56,12 +56,34 @@ shared test environment. A step that deletes or overwrites (a limit that evicts,
 replaces, a cleanup) runs on throwaway data made for the test, or after a backup you have taken
 and named; say which before running it. Other people's data is never throwaway.
 
-You drive: build it, start it, run every command, read every result. Tell the developer the
-exact moment you need them and what to do ("submit the form twice and tell me what the banner
-says"); never hand them a script to run and paste back. Record each requirement in the
-acceptance table with how it was shown and a real verdict, `Pass`, `Pass with a limit` or
-`Failed`, never "should pass". A check that could not be exercised is recorded as that; the
-developer decides whether it is acceptable.
+You drive: build it, start it where you can, run every command, read every result, and prepare
+everything the checks need: folders, test files and throwaway data, each at a path you name. The
+developer does only what needs a person: a click, a choice in a dialog, a look at a screen. A
+list of commands to run and paste back is not a check; you run them and read the output. Record
+each requirement in the acceptance table with how it was shown and a real verdict, `Pass`,
+`Pass with a limit` or `Failed`, never "should pass". A check that could not be exercised is
+recorded as that; the developer decides whether it is acceptable.
+
+**Write each developer check as a walkthrough.** A lite build follows its own rules below. In
+a full build, every manual check the developer must do gets a heading `### Check <n>: <what it
+proves>` in `3-code.md`, below the *Manual checks* table. The table row stays one line and
+points to it. The walkthrough has:
+
+- **Setup**: what you have already done, with the full path of every folder and file. Where
+  only the developer can start the app, because you cannot see or drive its window, give the
+  command in full, with the folder to run it in and what shows when it is up.
+- **Steps**: numbered, one action each. Say where it happens (the window, the menu, the field),
+  give the exact value to type or choose, and write what to expect straight after it, with the
+  exact text of any message and the default of any dialog. Never "pick a suitable folder", "edit a
+  rule" or "do the same for": give the path, the name, the value. Order the steps so that an
+  earlier one cannot spoil a later one, such as a second window or a file already written.
+- **Report**: what to tell you. It is "passes", or the step number and what they saw instead.
+- **Cleanup**, when the check leaves files or data behind: the paths, and who removes them.
+
+Give the same walkthrough in your reply, in the order it is done, not a summary of the
+document. Write it for someone who has not read the design. Do every step you can yourself first,
+and mark an expectation you could not verify as not run by you. When the developer asks what a
+step means, the step was too vague: rewrite it in the document, not only in the reply.
 
 **Triage every piece of feedback** into the feedback table, one of three ways, with your
 recommendation; the developer chooses:
