@@ -175,6 +175,7 @@ reference, including every check code: [reference/dispatcher.md](reference/dispa
 | Command | Use |
 |---|---|
 | `status [build]` | Where everything stands. Run first |
+| `update --check` | Before `new`: is a newer Europa available? Never pulls |
 | `new <slug> [--lite] [--title "…"]` | Start a build. The developer chooses lite or not |
 | `promote [build] [--slug <slug>]` | Lite to iterations, in scope or design only. The developer decides |
 | `iteration new <slug> [build]` | Start the next iteration |

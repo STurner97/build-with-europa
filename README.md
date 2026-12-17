@@ -45,6 +45,15 @@ seen before, Claude starts with the project brief. To see where every build stan
 
 ## Update
 
+Claude checks for a newer Europa before it starts each new build, and offers to update it. To
+see what is new yourself, without changing anything:
+
+```
+~/.claude/skills/europa/scripts/europa update --check
+```
+
+To update:
+
 ```
 git -C ~/.claude/skills/europa pull
 ```

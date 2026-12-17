@@ -5,13 +5,33 @@
 Every command prints what it changed, one line each; is idempotent; exits `0` on success, `1` on
 a validation failure, `2` on a usage error; touches only front matter (except `evidence`, which
 appends, and `format`, which moves sections); and **never invents content**. Outside the
-documents it writes only the untracked id list of C34, under the git folder.
+documents it writes only the untracked id list of C34, under the git folder, and the
+remote-tracking refs that `update` fetches into Europa's own checkout.
 
 A command that takes an optional build uses the folder you are in, else the only unfinished
 build, else the only unfinished build owned by the current git user. With several, it says so:
 name the build.
 
 ## Commands
+
+### `update [--check]`
+
+Run immediately before `new`, and at no other time. **It never pulls.** It works on Europa's
+own checkout, found from the script's path, never the project or the cwd. It fetches the
+upstream of the checked-out branch, with a 15-second limit and no credential prompt, then
+prints one of:
+
+- `europa is up to date (<sha>)`.
+- Behind, with nothing ahead and a clean working tree: the count, the newer commits
+  (`git log --oneline HEAD..@{u}`), `safe to fast-forward`, and the exact
+  `git -C <checkout> pull --ff-only`. Only this case prints a pull command.
+- Behind with local changes: the newer commits, `no pull offered` and the changed paths.
+- Ahead, or diverged: the counts and `no pull offered`.
+
+No git, no checkout of its own, no upstream branch, no network, a refused login or a timeout
+each print one line ending `carrying on`. It always exits `0`, except `2` for an unknown flag.
+Without `--check` it does the same. What the agent does with the output:
+[phases/scope.md](../phases/scope.md).
 
 ### `new <slug> [--lite] [--title "Human title"]`
 

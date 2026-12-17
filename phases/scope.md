@@ -4,7 +4,20 @@ Turn an idea into an agreed, bounded scope: the problems the build solves, the o
 reach, the MoSCoW requirements that deliver them, and an explicit Won't-have list. Model: **opus**.
 
 If no build exists for this idea, recommend lite or iterations with the reason
-([../reference/lite.md](../reference/lite.md#choosing-it)), let the developer choose, then:
+([../reference/lite.md](../reference/lite.md#choosing-it)), and let the developer choose. Then,
+immediately before `new`, check for a newer Europa:
+
+```
+~/.claude/skills/europa/scripts/europa update --check
+```
+
+It never pulls, and a line ending `carrying on` means go on to `new`. When it prints a
+`git -C … pull --ff-only` command, show the developer the newer commits and offer to update
+Europa first. Only that case offers a pull: one that says `no pull offered` is reported, not
+acted on. If the developer agrees, run that exact command. After a successful pull, read
+`~/.claude/skills/europa/SKILL.md` and this file again with the file-reading tool, and any
+other Europa file already read in this session, so the updated rules apply in this session.
+The dispatcher and files not yet read need nothing more. Whether or not Europa was updated:
 
 ```
 ~/.claude/skills/europa/scripts/europa new <slug> [--lite] --title "…"

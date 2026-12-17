@@ -3609,5 +3609,172 @@ class TestHistory(Base):
         self.assertEqual(self.run_cmd("history")[0], 2)
 
 
+class TestUpdate(Base):
+    """A bare repository stands in for the upstream, `seed` for whoever publishes to it and
+    `europa` for the checkout being checked. No network: the remote is a local path. The cwd
+    is the Base project repository, so a check that read the cwd would report on it."""
+
+    def setUp(self):
+        super().setUp()
+        from europa_lib import cmd_update
+        self.cmd_update = cmd_update
+        self.default = cmd_update.CHECKOUT_FROM
+        self.addCleanup(setattr, cmd_update, "CHECKOUT_FROM", self.default)
+        self.place = tempfile.mkdtemp()
+        self.upstream = os.path.join(self.place, "up.git")
+        self.seed = os.path.join(self.place, "seed")
+        self.europa = os.path.realpath(os.path.join(self.place, "europa"))
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", self.upstream], check=True)
+        self.clone(self.seed)
+        self.publish("SKILL.md", "first")
+        self.clone(self.europa)
+        cmd_update.CHECKOUT_FROM = self.europa
+
+    def git(self, where, *argv):
+        return subprocess.run(["git", "-C", where] + list(argv), capture_output=True, text=True,
+                              check=True).stdout
+
+    def clone(self, where):
+        subprocess.run(["git", "clone", "-q", self.upstream, where], check=True,
+                       capture_output=True)
+        for key, value in (("user.email", "t@t"), ("user.name", "t")):
+            self.git(where, "config", key, value)
+
+    def commit(self, where, name, subject):
+        with open(os.path.join(where, name), "a", encoding="utf-8") as fh:
+            fh.write(subject + "\n")
+        self.git(where, "add", "-A")
+        self.git(where, "commit", "-qm", subject)
+
+    def publish(self, name, subject):
+        self.commit(self.seed, name, subject)
+        self.git(self.seed, "push", "-q", "origin", "main")
+
+    def checkout_state(self):
+        return (self.git(self.europa, "rev-parse", "HEAD"),
+                self.git(self.europa, "status", "--porcelain"))
+
+    def test_the_default_is_europas_own_folder(self):
+        self.assertEqual(self.default, os.path.dirname(os.path.realpath(self.cmd_update.__file__)))
+        self.assertTrue(os.path.isfile(os.path.join(self.default, "..", "..", "SKILL.md")))
+
+    def test_up_to_date(self):
+        code, text = self.run_cmd("update", "--check")
+        self.assertEqual(code, 0)
+        head = self.git(self.europa, "rev-parse", "--short", "HEAD").strip()
+        self.assertEqual(text.strip(), "europa is up to date (%s)" % head)
+
+    def test_behind_with_a_clean_tree_offers_the_pull_and_never_pulls(self):
+        self.publish("SKILL.md", "Add the second thing")
+        self.publish("README.md", "Add the third thing")
+        before = self.checkout_state()
+        code, text = self.run_cmd("update", "--check")
+        self.assertEqual(code, 0)
+        self.assertIn("europa is 2 commits behind origin/main", text)
+        self.assertIn("Add the second thing", text)
+        self.assertIn("Add the third thing", text)
+        self.assertIn("safe to fast-forward", text)
+        self.assertIn("git -C %s pull --ff-only" % self.europa, text)
+        self.assertEqual(self.checkout_state(), before)
+
+    def test_without_check_it_checks_and_a_wrong_flag_is_refused(self):
+        self.publish("SKILL.md", "second")
+        self.assertEqual(self.run_cmd("update")[1], self.run_cmd("update", "--check")[1])
+        code, text = self.run_cmd("update", "--pull")
+        self.assertEqual(code, 2)
+        self.assertIn("usage: europa update [--check]", text)
+
+    def test_behind_with_local_changes_offers_no_pull(self):
+        self.publish("SKILL.md", "second")
+        for name in ("SKILL.md", "notes.md"):
+            with open(os.path.join(self.europa, name), "a", encoding="utf-8") as fh:
+                fh.write("edited\n")
+        before = self.checkout_state()
+        code, text = self.run_cmd("update", "--check")
+        self.assertEqual(code, 0)
+        self.assertIn("europa is 1 commit behind origin/main", text)
+        self.assertIn("second", text)
+        self.assertIn("no pull offered until these local changes are committed or set aside", text)
+        self.assertIn("SKILL.md", text)
+        self.assertIn("notes.md", text)
+        self.assertNotIn("pull --ff-only", text)
+        self.assertEqual(self.checkout_state(), before)
+
+    def test_ahead_offers_no_pull(self):
+        self.commit(self.europa, "SKILL.md", "mine")
+        code, text = self.run_cmd("update", "--check")
+        self.assertEqual(code, 0)
+        self.assertIn("europa is 1 commit ahead of origin/main", text)
+        self.assertIn("no pull offered", text)
+        self.assertNotIn("pull --ff-only", text)
+
+    def test_diverged_offers_no_pull(self):
+        self.commit(self.europa, "notes.md", "mine")
+        self.publish("SKILL.md", "theirs")
+        before = self.checkout_state()
+        code, text = self.run_cmd("update", "--check")
+        self.assertEqual(code, 0)
+        self.assertIn("diverged from origin/main: 1 commit ahead and 1 commit behind", text)
+        self.assertIn("theirs", text)
+        self.assertIn("no pull offered", text)
+        self.assertNotIn("pull --ff-only", text)
+        self.assertEqual(self.checkout_state(), before)
+
+    def test_no_upstream_is_one_line(self):
+        self.git(self.europa, "branch", "--unset-upstream")
+        code, text = self.run_cmd("update", "--check")
+        self.assertEqual(code, 0)
+        self.assertEqual(text.strip().count("\n"), 0)
+        self.assertIn("no upstream branch", text)
+        self.assertIn("carrying on", text)
+
+    def test_an_unreachable_upstream_is_one_line(self):
+        self.git(self.europa, "remote", "set-url", "origin", os.path.join(self.place, "gone.git"))
+        code, text = self.run_cmd("update", "--check")
+        self.assertEqual(code, 0)
+        self.assertEqual(text.strip().count("\n"), 0)
+        self.assertIn("could not reach the upstream", text)
+
+    def test_a_remote_that_never_answers_is_cut_off(self):
+        slow = os.path.join(self.place, "slow-ssh")
+        self.write(slow, "#!/bin/sh\nsleep 10\n")
+        os.chmod(slow, 0o755)
+        previous = os.environ.get("GIT_SSH_COMMAND")
+        os.environ["GIT_SSH_COMMAND"] = slow
+        self.addCleanup(lambda: os.environ.pop("GIT_SSH_COMMAND", None) if previous is None
+                        else os.environ.__setitem__("GIT_SSH_COMMAND", previous))
+        self.addCleanup(setattr, self.cmd_update, "FETCH_SECONDS", self.cmd_update.FETCH_SECONDS)
+        self.cmd_update.FETCH_SECONDS = 1
+        self.git(self.europa, "remote", "set-url", "origin", "ssh://example.invalid/x")
+        started = datetime.datetime.now()
+        code, text = self.run_cmd("update", "--check")
+        self.assertLess((datetime.datetime.now() - started).total_seconds(), 5)
+        self.assertEqual(code, 0)
+        self.assertEqual(text.strip().count("\n"), 0)
+        self.assertIn("no answer in 1 s", text)
+
+    def test_not_a_checkout_is_one_line(self):
+        self.cmd_update.CHECKOUT_FROM = tempfile.mkdtemp()
+        code, text = self.run_cmd("update", "--check")
+        self.assertEqual(code, 0)
+        self.assertEqual(text.strip().count("\n"), 0)
+        self.assertIn("not a git checkout", text)
+
+    def test_a_copy_inside_another_repository_is_not_checked(self):
+        self.cmd_update.CHECKOUT_FROM = self.tmp
+        code, text = self.run_cmd("update", "--check")
+        self.assertEqual(code, 0)
+        self.assertIn("not a git checkout of its own", text)
+
+    def test_git_missing_is_one_line(self):
+        path = os.environ.get("PATH", "")
+        self.addCleanup(os.environ.__setitem__, "PATH", path)
+        os.environ["PATH"] = tempfile.mkdtemp()
+        code, text = self.run_cmd("update", "--check")
+        self.assertEqual(code, 0)
+        self.assertEqual(text.strip().count("\n"), 0)
+        self.assertIn("carrying on", text)
+
+
 if __name__ == "__main__":
     unittest.main()

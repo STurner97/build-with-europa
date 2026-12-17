@@ -2,18 +2,19 @@
 
 Contracts every subcommand keeps: prints what it changed, one line per change; is idempotent;
 exits 0 success / 1 validation failure / 2 usage error; touches only front matter, never prose,
-except evidence which appends; and never invents content -- a script that writes requirements is
-a worse agent, not a better script.
+except evidence which appends, and update which fetches into Europa's own checkout; and never
+invents content -- a script that writes requirements is a worse agent, not a better script.
 """
 
 import sys
 
 from . import (cmd_abandon, cmd_candidates, cmd_check, cmd_evidence, cmd_format, cmd_history,
                cmd_hook, cmd_id, cmd_index, cmd_iteration, cmd_new, cmd_next, cmd_phase,
-               cmd_project, cmd_promote, cmd_git, cmd_resolve, cmd_signoff, cmd_status, layout,
-               state)
+               cmd_project, cmd_promote, cmd_git, cmd_resolve, cmd_signoff, cmd_status,
+               cmd_update, layout, state)
 
 COMMANDS = {
+    "update": (cmd_update, "before new: is a newer Europa available upstream? Never pulls"),
     "new": (cmd_new, "scaffold a build, before anything else happens"),
     "id": (cmd_id, "preview the id the next build would get, or parse an existing one"),
     "status": (cmd_status, "where every build stands, and what is next"),
